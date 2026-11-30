@@ -1,0 +1,663 @@
+{
+  "date": "2026-11-27",
+  "source": "9ec3f9265fd3e7dd564d1768f5678c91919d1c0f",
+  "local": "saas-boilerplate",
+  "cloud": "iroko / rgrxlygtmvavqzkjyywg",
+  "postgres": "17.6",
+  "migrations": {
+    "repo": 186,
+    "local": 186,
+    "cloud": 186,
+    "all_versions_equal": true,
+    "last": "20261126190000"
+  },
+  "aggregation_sql": "SELECT schema_name,kind,count(*)::int AS n,md5(string_agg(to_jsonb(i)::text,E'\\n' ORDER BY object_name COLLATE \"C\")) AS fingerprint FROM inventory i GROUP BY schema_name,kind ORDER BY schema_name,kind",
+  "inventory_groups": {
+    "local": [
+      {
+        "schema_name": "audit",
+        "kind": "sequence",
+        "n": 1,
+        "fingerprint": "62532233c30ebebc0b71ea70edbc7ffd"
+      },
+      {
+        "schema_name": "audit",
+        "kind": "table",
+        "n": 1,
+        "fingerprint": "6ecef10427008b1c9b43557218a78982"
+      },
+      {
+        "schema_name": "audit",
+        "kind": "view",
+        "n": 1,
+        "fingerprint": "defd347291c51981fa8d67ba4555e33d"
+      },
+      {
+        "schema_name": "billing",
+        "kind": "function",
+        "n": 2,
+        "fingerprint": "64e71068c6dc2596f2af6c03d60ff76e"
+      },
+      {
+        "schema_name": "billing",
+        "kind": "sequence",
+        "n": 1,
+        "fingerprint": "e045e25822ac841d7e00b9dbf28e759c"
+      },
+      {
+        "schema_name": "billing",
+        "kind": "table",
+        "n": 14,
+        "fingerprint": "6280fadd2c35400f7f58ccd9ad45e14c"
+      },
+      {
+        "schema_name": "billing",
+        "kind": "view",
+        "n": 1,
+        "fingerprint": "51913125e3d53ea995796de3a22debb9"
+      },
+      {
+        "schema_name": "private",
+        "kind": "function",
+        "n": 53,
+        "fingerprint": "b6a0a7fb428ab4179325f7ab0d1253cb"
+      },
+      {
+        "schema_name": "private",
+        "kind": "table",
+        "n": 8,
+        "fingerprint": "63d31adc258cb73f8f4b7ab162f7382a"
+      },
+      {
+        "schema_name": "public",
+        "kind": "function",
+        "n": 94,
+        "fingerprint": "5758e5c0f2e5e736fa02be7b238d48a3"
+      },
+      {
+        "schema_name": "public",
+        "kind": "sequence",
+        "n": 1,
+        "fingerprint": "160ec2cd237ad2dc81aefb4daf89a8c5"
+      },
+      {
+        "schema_name": "public",
+        "kind": "table",
+        "n": 20,
+        "fingerprint": "7769268e12d5419a06c52f8be1fc59fb"
+      }
+    ],
+    "cloud": [
+      {
+        "schema_name": "audit",
+        "kind": "sequence",
+        "n": 1,
+        "fingerprint": "62532233c30ebebc0b71ea70edbc7ffd"
+      },
+      {
+        "schema_name": "audit",
+        "kind": "table",
+        "n": 1,
+        "fingerprint": "6ecef10427008b1c9b43557218a78982"
+      },
+      {
+        "schema_name": "audit",
+        "kind": "view",
+        "n": 1,
+        "fingerprint": "defd347291c51981fa8d67ba4555e33d"
+      },
+      {
+        "schema_name": "billing",
+        "kind": "function",
+        "n": 2,
+        "fingerprint": "64e71068c6dc2596f2af6c03d60ff76e"
+      },
+      {
+        "schema_name": "billing",
+        "kind": "sequence",
+        "n": 1,
+        "fingerprint": "e045e25822ac841d7e00b9dbf28e759c"
+      },
+      {
+        "schema_name": "billing",
+        "kind": "table",
+        "n": 14,
+        "fingerprint": "6280fadd2c35400f7f58ccd9ad45e14c"
+      },
+      {
+        "schema_name": "billing",
+        "kind": "view",
+        "n": 1,
+        "fingerprint": "51913125e3d53ea995796de3a22debb9"
+      },
+      {
+        "schema_name": "private",
+        "kind": "function",
+        "n": 53,
+        "fingerprint": "b6a0a7fb428ab4179325f7ab0d1253cb"
+      },
+      {
+        "schema_name": "private",
+        "kind": "table",
+        "n": 8,
+        "fingerprint": "63d31adc258cb73f8f4b7ab162f7382a"
+      },
+      {
+        "schema_name": "public",
+        "kind": "function",
+        "n": 94,
+        "fingerprint": "5758e5c0f2e5e736fa02be7b238d48a3"
+      },
+      {
+        "schema_name": "public",
+        "kind": "sequence",
+        "n": 1,
+        "fingerprint": "160ec2cd237ad2dc81aefb4daf89a8c5"
+      },
+      {
+        "schema_name": "public",
+        "kind": "table",
+        "n": 20,
+        "fingerprint": "7769268e12d5419a06c52f8be1fc59fb"
+      }
+    ]
+  },
+  "scope": "Sólo campos seleccionados por db-catalog.sql, dependencias de plataforma por separado. Excluye definiciones y uso de índices.",
+  "controls": {
+    "local": [
+      {
+        "type": "default_acl",
+        "object": "public/S",
+        "owner": "postgres",
+        "detail": "{postgres=rwU/postgres,anon=w/postgres,authenticated=w/postgres,service_role=w/postgres}"
+      },
+      {
+        "type": "default_acl",
+        "object": "public/S",
+        "owner": "supabase_admin",
+        "detail": "{postgres=rwU/supabase_admin,anon=rwU/supabase_admin,authenticated=rwU/supabase_admin,service_role=rwU/supabase_admin}"
+      },
+      {
+        "type": "default_acl",
+        "object": "public/f",
+        "owner": "postgres",
+        "detail": "{postgres=X/postgres}"
+      },
+      {
+        "type": "default_acl",
+        "object": "public/f",
+        "owner": "supabase_admin",
+        "detail": "{postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}"
+      },
+      {
+        "type": "default_acl",
+        "object": "public/r",
+        "owner": "postgres",
+        "detail": "{postgres=arwdDxtm/postgres,service_role=Dxtm/postgres}"
+      },
+      {
+        "type": "default_acl",
+        "object": "public/r",
+        "owner": "supabase_admin",
+        "detail": "{postgres=arwdDxtm/supabase_admin,anon=arwdDxtm/supabase_admin,authenticated=arwdDxtm/supabase_admin,service_role=arwdDxtm/supabase_admin}"
+      },
+      {
+        "type": "role",
+        "object": "anon",
+        "owner": "",
+        "detail": "{\"inherit\": true, \"bypassrls\": false, \"superuser\": false}"
+      },
+      {
+        "type": "role",
+        "object": "authenticated",
+        "owner": "",
+        "detail": "{\"inherit\": true, \"bypassrls\": false, \"superuser\": false}"
+      },
+      {
+        "type": "role",
+        "object": "authenticator",
+        "owner": "",
+        "detail": "{\"inherit\": false, \"bypassrls\": false, \"superuser\": false}"
+      },
+      {
+        "type": "role",
+        "object": "postgres",
+        "owner": "",
+        "detail": "{\"inherit\": true, \"bypassrls\": true, \"superuser\": false}"
+      },
+      {
+        "type": "role",
+        "object": "service_role",
+        "owner": "",
+        "detail": "{\"inherit\": true, \"bypassrls\": true, \"superuser\": false}"
+      },
+      {
+        "type": "schema",
+        "object": "audit",
+        "owner": "postgres",
+        "detail": "{\"usage\": [\"authenticated\", \"service_role\"], \"create\": []}"
+      },
+      {
+        "type": "schema",
+        "object": "billing",
+        "owner": "postgres",
+        "detail": "{\"usage\": [\"anon\", \"authenticated\", \"service_role\"], \"create\": []}"
+      },
+      {
+        "type": "schema",
+        "object": "private",
+        "owner": "postgres",
+        "detail": "{\"usage\": [\"authenticated\"], \"create\": []}"
+      },
+      {
+        "type": "schema",
+        "object": "public",
+        "owner": "pg_database_owner",
+        "detail": "{\"usage\": [\"anon\", \"authenticated\", \"service_role\"], \"create\": []}"
+      },
+      {
+        "type": "storage_policy",
+        "object": "Accounts can delete their own robot configs",
+        "owner": "storage.objects",
+        "detail": "DELETE:{authenticated}:e196fc3a116505af3560428622c00de2"
+      },
+      {
+        "type": "storage_policy",
+        "object": "Accounts can insert their own robot configs",
+        "owner": "storage.objects",
+        "detail": "INSERT:{authenticated}:fe76bcfea46d7fe317c39fe564ffd76e"
+      },
+      {
+        "type": "storage_policy",
+        "object": "Accounts can read their own robot configs",
+        "owner": "storage.objects",
+        "detail": "SELECT:{public}:dcf02f506773c1d2d68ef9af35f37a29"
+      },
+      {
+        "type": "storage_policy",
+        "object": "Accounts can update their own robot configs",
+        "owner": "storage.objects",
+        "detail": "UPDATE:{authenticated}:36297dcde89fad17a65aea439a8ea02a"
+      },
+      {
+        "type": "storage_policy",
+        "object": "avatars_delete_own",
+        "owner": "storage.objects",
+        "detail": "DELETE:{authenticated}:cdcea838e2775d6758de887e2b99a04c"
+      },
+      {
+        "type": "storage_policy",
+        "object": "avatars_insert_own",
+        "owner": "storage.objects",
+        "detail": "INSERT:{authenticated}:8f69616fd307a5afd6d54d25d2f7bb4e"
+      },
+      {
+        "type": "storage_policy",
+        "object": "avatars_select_own_folder",
+        "owner": "storage.objects",
+        "detail": "SELECT:{authenticated}:cdcea838e2775d6758de887e2b99a04c"
+      },
+      {
+        "type": "storage_policy",
+        "object": "avatars_update_own",
+        "owner": "storage.objects",
+        "detail": "UPDATE:{authenticated}:c693aa2cc4a731c78d373e350fa168e4"
+      },
+      {
+        "type": "storage_policy",
+        "object": "documents_delete_own_or_admin",
+        "owner": "storage.objects",
+        "detail": "DELETE:{authenticated}:59b7616c8ac3ea445b657fef4901b79b"
+      },
+      {
+        "type": "storage_policy",
+        "object": "documents_insert_editor",
+        "owner": "storage.objects",
+        "detail": "INSERT:{authenticated}:051582d2ff459989ac25ff45ffedebbd"
+      },
+      {
+        "type": "storage_policy",
+        "object": "documents_select_member",
+        "owner": "storage.objects",
+        "detail": "SELECT:{authenticated}:228bf3fe2aab5a4c346d6a718b395e8e"
+      },
+      {
+        "type": "storage_policy",
+        "object": "documents_update_own_or_admin",
+        "owner": "storage.objects",
+        "detail": "UPDATE:{authenticated}:1cfc3fe875c0840abdc86d303aa3461f"
+      },
+      {
+        "type": "storage_policy",
+        "object": "org_assets_delete_admin",
+        "owner": "storage.objects",
+        "detail": "DELETE:{authenticated}:589555d3456a6bdbd6cff82a917a5b09"
+      },
+      {
+        "type": "storage_policy",
+        "object": "org_assets_insert_admin",
+        "owner": "storage.objects",
+        "detail": "INSERT:{authenticated}:6abb2b24e63f65cdce82529399fb5bd2"
+      },
+      {
+        "type": "storage_policy",
+        "object": "org_assets_select_member",
+        "owner": "storage.objects",
+        "detail": "SELECT:{authenticated}:cf23dbfb199bf1774d96ccdc584e76d7"
+      },
+      {
+        "type": "storage_policy",
+        "object": "org_assets_update_admin",
+        "owner": "storage.objects",
+        "detail": "UPDATE:{authenticated}:6b5607b3ed48dc5cb5df39c05200e030"
+      }
+    ],
+    "cloud": [
+      {
+        "type": "default_acl",
+        "object": "public/S",
+        "owner": "postgres",
+        "detail": "{postgres=rwU/postgres,anon=w/postgres,authenticated=w/postgres,service_role=w/postgres}"
+      },
+      {
+        "type": "default_acl",
+        "object": "public/S",
+        "owner": "supabase_admin",
+        "detail": "{postgres=rwU/supabase_admin,anon=rwU/supabase_admin,authenticated=rwU/supabase_admin,service_role=rwU/supabase_admin}"
+      },
+      {
+        "type": "default_acl",
+        "object": "public/f",
+        "owner": "postgres",
+        "detail": "{postgres=X/postgres}"
+      },
+      {
+        "type": "default_acl",
+        "object": "public/f",
+        "owner": "supabase_admin",
+        "detail": "{postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}"
+      },
+      {
+        "type": "default_acl",
+        "object": "public/r",
+        "owner": "postgres",
+        "detail": "{postgres=arwdDxtm/postgres,service_role=Dxtm/postgres}"
+      },
+      {
+        "type": "default_acl",
+        "object": "public/r",
+        "owner": "supabase_admin",
+        "detail": "{postgres=arwdDxtm/supabase_admin,anon=arwdDxtm/supabase_admin,authenticated=arwdDxtm/supabase_admin,service_role=arwdDxtm/supabase_admin}"
+      },
+      {
+        "type": "role",
+        "object": "anon",
+        "owner": "",
+        "detail": "{\"inherit\": true, \"bypassrls\": false, \"superuser\": false}"
+      },
+      {
+        "type": "role",
+        "object": "authenticated",
+        "owner": "",
+        "detail": "{\"inherit\": true, \"bypassrls\": false, \"superuser\": false}"
+      },
+      {
+        "type": "role",
+        "object": "authenticator",
+        "owner": "",
+        "detail": "{\"inherit\": false, \"bypassrls\": false, \"superuser\": false}"
+      },
+      {
+        "type": "role",
+        "object": "postgres",
+        "owner": "",
+        "detail": "{\"inherit\": true, \"bypassrls\": true, \"superuser\": false}"
+      },
+      {
+        "type": "role",
+        "object": "service_role",
+        "owner": "",
+        "detail": "{\"inherit\": true, \"bypassrls\": true, \"superuser\": false}"
+      },
+      {
+        "type": "schema",
+        "object": "audit",
+        "owner": "postgres",
+        "detail": "{\"usage\": [\"authenticated\", \"service_role\"], \"create\": []}"
+      },
+      {
+        "type": "schema",
+        "object": "billing",
+        "owner": "postgres",
+        "detail": "{\"usage\": [\"anon\", \"authenticated\", \"service_role\"], \"create\": []}"
+      },
+      {
+        "type": "schema",
+        "object": "private",
+        "owner": "postgres",
+        "detail": "{\"usage\": [\"authenticated\"], \"create\": []}"
+      },
+      {
+        "type": "schema",
+        "object": "public",
+        "owner": "pg_database_owner",
+        "detail": "{\"usage\": [\"anon\", \"authenticated\", \"service_role\"], \"create\": []}"
+      },
+      {
+        "type": "storage_policy",
+        "object": "Accounts can delete their own robot configs",
+        "owner": "storage.objects",
+        "detail": "DELETE:{authenticated}:e196fc3a116505af3560428622c00de2"
+      },
+      {
+        "type": "storage_policy",
+        "object": "Accounts can insert their own robot configs",
+        "owner": "storage.objects",
+        "detail": "INSERT:{authenticated}:fe76bcfea46d7fe317c39fe564ffd76e"
+      },
+      {
+        "type": "storage_policy",
+        "object": "Accounts can read their own robot configs",
+        "owner": "storage.objects",
+        "detail": "SELECT:{public}:dcf02f506773c1d2d68ef9af35f37a29"
+      },
+      {
+        "type": "storage_policy",
+        "object": "Accounts can update their own robot configs",
+        "owner": "storage.objects",
+        "detail": "UPDATE:{authenticated}:36297dcde89fad17a65aea439a8ea02a"
+      },
+      {
+        "type": "storage_policy",
+        "object": "avatars_delete_own",
+        "owner": "storage.objects",
+        "detail": "DELETE:{authenticated}:cdcea838e2775d6758de887e2b99a04c"
+      },
+      {
+        "type": "storage_policy",
+        "object": "avatars_insert_own",
+        "owner": "storage.objects",
+        "detail": "INSERT:{authenticated}:8f69616fd307a5afd6d54d25d2f7bb4e"
+      },
+      {
+        "type": "storage_policy",
+        "object": "avatars_select_own_folder",
+        "owner": "storage.objects",
+        "detail": "SELECT:{authenticated}:cdcea838e2775d6758de887e2b99a04c"
+      },
+      {
+        "type": "storage_policy",
+        "object": "avatars_update_own",
+        "owner": "storage.objects",
+        "detail": "UPDATE:{authenticated}:c693aa2cc4a731c78d373e350fa168e4"
+      },
+      {
+        "type": "storage_policy",
+        "object": "documents_delete_own_or_admin",
+        "owner": "storage.objects",
+        "detail": "DELETE:{authenticated}:59b7616c8ac3ea445b657fef4901b79b"
+      },
+      {
+        "type": "storage_policy",
+        "object": "documents_insert_editor",
+        "owner": "storage.objects",
+        "detail": "INSERT:{authenticated}:051582d2ff459989ac25ff45ffedebbd"
+      },
+      {
+        "type": "storage_policy",
+        "object": "documents_select_member",
+        "owner": "storage.objects",
+        "detail": "SELECT:{authenticated}:228bf3fe2aab5a4c346d6a718b395e8e"
+      },
+      {
+        "type": "storage_policy",
+        "object": "documents_update_own_or_admin",
+        "owner": "storage.objects",
+        "detail": "UPDATE:{authenticated}:1cfc3fe875c0840abdc86d303aa3461f"
+      },
+      {
+        "type": "storage_policy",
+        "object": "org_assets_delete_admin",
+        "owner": "storage.objects",
+        "detail": "DELETE:{authenticated}:589555d3456a6bdbd6cff82a917a5b09"
+      },
+      {
+        "type": "storage_policy",
+        "object": "org_assets_insert_admin",
+        "owner": "storage.objects",
+        "detail": "INSERT:{authenticated}:6abb2b24e63f65cdce82529399fb5bd2"
+      },
+      {
+        "type": "storage_policy",
+        "object": "org_assets_select_member",
+        "owner": "storage.objects",
+        "detail": "SELECT:{authenticated}:cf23dbfb199bf1774d96ccdc584e76d7"
+      },
+      {
+        "type": "storage_policy",
+        "object": "org_assets_update_admin",
+        "owner": "storage.objects",
+        "detail": "UPDATE:{authenticated}:6b5607b3ed48dc5cb5df39c05200e030"
+      }
+    ]
+  },
+  "extra_checks": {
+    "local": {
+      "pg": "17.6",
+      "presence_policies": 2,
+      "presence_hash": "dade80323f819382657b7487ab834082",
+      "db_stats_reset": null,
+      "document_fk": "documents_project_account_fkey: FOREIGN KEY (project_id, account_id) REFERENCES projects(id, account_id) ON DELETE CASCADE",
+      "profile_columns": 21,
+      "profile_triggers": "CREATE TRIGGER on_profile_created AFTER INSERT ON public.profiles FOR EACH ROW EXECUTE FUNCTION private.handle_new_profile()\nCREATE TRIGGER set_updated_at BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()\nCREATE TRIGGER trg_profiles_audit AFTER INSERT OR DELETE OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION private.audit_log()\nCREATE TRIGGER trg_profiles_validate_locale_timezone BEFORE INSERT OR UPDATE OF locale, timezone ON public.profiles FOR EACH ROW EXECUTE FUNCTION private.validate_profile_locale_timezone()"
+    },
+    "cloud": {
+      "pg": "17.6",
+      "presence_policies": 2,
+      "presence_hash": "dade80323f819382657b7487ab834082",
+      "db_stats_reset": null,
+      "document_fk": "documents_project_account_fkey: FOREIGN KEY (project_id, account_id) REFERENCES projects(id, account_id) ON DELETE CASCADE",
+      "profile_columns": 21,
+      "profile_triggers": "CREATE TRIGGER on_profile_created AFTER INSERT ON public.profiles FOR EACH ROW EXECUTE FUNCTION private.handle_new_profile()\nCREATE TRIGGER set_updated_at BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()\nCREATE TRIGGER trg_profiles_audit AFTER INSERT OR DELETE OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION private.audit_log()\nCREATE TRIGGER trg_profiles_validate_locale_timezone BEFORE INSERT OR UPDATE OF locale, timezone ON public.profiles FOR EACH ROW EXECUTE FUNCTION private.validate_profile_locale_timezone()"
+    }
+  },
+  "column_only_privileges": {
+    "equal": true,
+    "observed_both": [
+      {
+        "s": "public",
+        "t": "accounts",
+        "role": "service_role",
+        "op": "SELECT",
+        "cols": "id, type, name, slug"
+      },
+      {
+        "s": "public",
+        "t": "profiles",
+        "role": "authenticated",
+        "op": "UPDATE",
+        "cols": "id, given_name, family_name, display_name, avatar_url, locale, timezone, phone_number, onboarding_completed, metadata, created_at, updated_at, deleted_at, birth_date, bio, website_url, company, pending_deletion, analytics_consent, active_account_id"
+      },
+      {
+        "s": "public",
+        "t": "webhook_endpoints",
+        "role": "service_role",
+        "op": "SELECT",
+        "cols": "id, account_id, version"
+      }
+    ]
+  },
+  "pg_rest_role_override_schemas": null,
+  "data_api": {
+    "local_container_PGRST_DB_SCHEMAS": "public",
+    "managed_config_diff": {
+      "path": [
+        "api",
+        "schemas"
+      ],
+      "local": [
+        "comparison_marker"
+      ],
+      "remote": [
+        "public"
+      ]
+    },
+    "scope": "El marcador pertenece al TOML temporal usado sólo como entrada local de config diff. Sin escritura en Cloud o configuración del proyecto."
+  },
+  "storage_buckets_and_pre_request": {
+    "local": [
+      {
+        "kind": "bucket",
+        "name": "avatars",
+        "value": "true"
+      },
+      {
+        "kind": "bucket",
+        "name": "documents",
+        "value": "false"
+      },
+      {
+        "kind": "bucket",
+        "name": "org-assets",
+        "value": "true"
+      },
+      {
+        "kind": "postgrest_role",
+        "name": "pgrst.db_pre_request",
+        "value": "public.check_request"
+      },
+      {
+        "kind": "bucket",
+        "name": "robot_configs",
+        "value": "false"
+      }
+    ],
+    "cloud": [
+      {
+        "kind": "bucket",
+        "name": "avatars",
+        "value": "true"
+      },
+      {
+        "kind": "bucket",
+        "name": "documents",
+        "value": "false"
+      },
+      {
+        "kind": "bucket",
+        "name": "org-assets",
+        "value": "true"
+      },
+      {
+        "kind": "postgrest_role",
+        "name": "pgrst.db_pre_request",
+        "value": "public.check_request"
+      },
+      {
+        "kind": "bucket",
+        "name": "robot_configs",
+        "value": "false"
+      }
+    ]
+  }
+}

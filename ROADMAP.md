@@ -1,5 +1,12 @@
 # Iroko MVP Freeze Roadmap
 
+## Seguimiento de PostgreSQL y Supabase — 2026-11-27
+
+El [plan de remediación de base de datos](docs/exec-plans/active/2026-11-27-remediacion-postgresql-supabase.md)
+ordena el trabajo derivado de la auditoría. T1 cubre DB-01 en local; la entrega Cloud
+tiene su propio criterio de entrada. El plan de QA de acceso/cuenta y la aceptación
+de Mercado Pago en 011/011f conservan sus alcances.
+
 ## Salida técnica016 y cola vigente — 2026-11-17
 
 **016 completado en su alcance enmendado por el propietario.**

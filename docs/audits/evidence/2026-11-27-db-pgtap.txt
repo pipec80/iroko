@@ -1,0 +1,52 @@
+Lote A
+node scripts/run-reconciliation-db-test.mjs supabase/tests/database/04_function_security.test.sql supabase/tests/database/05_grants.test.sql supabase/tests/database/07_profiles_self_read.test.sql supabase/tests/database/08_audit_log_viewer.test.sql supabase/tests/database/11_billing.test.sql supabase/tests/database/16_org_assets_storage.test.sql supabase/tests/database/18_presence_rls.test.sql supabase/tests/database/21_onboarding.test.sql supabase/tests/database/24_gdpr.test.sql supabase/tests/database/25_teams_and_active_account.test.sql supabase/tests/database/29_rbac_matrix.test.sql supabase/tests/database/32_tenant_isolation_regression.test.sql supabase/tests/database/44_minimum_grants.test.sql supabase/tests/database/59_initial_organization.test.sql
+Target: local stack (127.0.0.1:54322)
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/04_function_security.test.sql ............ ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/05_grants.test.sql ....................... ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/07_profiles_self_read.test.sql ........... ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/08_audit_log_viewer.test.sql ............. ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/11_billing.test.sql ...................... ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/16_org_assets_storage.test.sql ........... ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/18_presence_rls.test.sql ................. ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/21_onboarding.test.sql ................... ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/24_gdpr.test.sql ......................... ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/25_teams_and_active_account.test.sql ..... ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/29_rbac_matrix.test.sql .................. ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/32_tenant_isolation_regression.test.sql .. ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/44_minimum_grants.test.sql ............... ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/59_initial_organization.test.sql ......... ok
+Files=14, Tests=229,  4 wallclock secs ( 0.15 usr  0.07 sys +  0.24 cusr  0.20 csys =  0.66 CPU)
+Result: PASS
+exit 0
+
+Lote B
+node scripts/run-reconciliation-db-test.mjs supabase/tests/database/10_webhooks.test.sql supabase/tests/database/14_email_queue.test.sql supabase/tests/database/28_invitation_flow.test.sql supabase/tests/database/30_membership_lifecycle.test.sql supabase/tests/database/36_billing_checkout_intents.test.sql supabase/tests/database/37_billing_recovery.test.sql supabase/tests/database/46_webhook_validation_context_grants.test.sql supabase/tests/database/48_account_api_admission.test.sql supabase/tests/database/49_account_api_summary_grants.test.sql
+Target: local stack (127.0.0.1:54322)
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/10_webhooks.test.sql ........................... ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/14_email_queue.test.sql ........................ ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/28_invitation_flow.test.sql .................... ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/30_membership_lifecycle.test.sql ............... ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/36_billing_checkout_intents.test.sql ........... ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/37_billing_recovery.test.sql ................... ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/46_webhook_validation_context_grants.test.sql .. ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/48_account_api_admission.test.sql .............. ok
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/49_account_api_summary_grants.test.sql ......... ok
+Files=9, Tests=187,  1 wallclock secs ( 0.06 usr  0.03 sys +  0.07 cusr  0.06 csys =  0.22 CPU)
+Result: PASS
+exit 0
+
+Piloto DB-01
+node scripts/run-reconciliation-db-test.mjs supabase/tests/database/audit_20261127_profile.test.sql
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/audit_20261127_profile.test.sql .. ok
+Files=1, Tests=6,  1 wallclock secs ( 0.03 usr  0.01 sys +  0.01 cusr  0.00 csys =  0.05 CPU)
+Result: PASS
+Target: local stack (127.0.0.1:54322)
+exit 0
+
+Cupo equipos
+node scripts/run-reconciliation-db-test.mjs supabase/tests/database/57_team_quota_concurrency.test.sql
+/_PROYECTOS_DOCKERS/saasboilerplate/supabase/tests/database/57_team_quota_concurrency.test.sql .. ok
+Files=1, Tests=5,  0 wallclock secs ( 0.01 usr +  0.01 sys =  0.02 CPU)
+Result: PASS
+Target: local stack (127.0.0.1:54322)
+exit 0

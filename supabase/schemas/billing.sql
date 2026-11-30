@@ -309,6 +309,7 @@ ALTER VIEW "billing"."v_mrr_by_plan" OWNER TO "postgres";
 
 CREATE OR REPLACE FUNCTION "billing"."assert_provider_price_matches_plan"() RETURNS "trigger"
     LANGUAGE "plpgsql"
+    SET "search_path" TO ''
     AS $$
 DECLARE
   v_plan_price integer;
@@ -1079,8 +1080,16 @@ $$;
 REVOKE ALL ON FUNCTION private.classify_existing_billing_checkout_intents() FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION private.attach_billing_checkout_remote(
-  p_intent_id uuid, p_external_subscription_id text, p_checkout_url text
-) RETURNS text LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+  p_intent_id uuid,
+  p_external_subscription_id text,
+  p_checkout_url text
+)
+RETURNS text
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
 DECLARE
   v_intent billing.checkout_intents%ROWTYPE;
   v_customer_id uuid;
@@ -1095,8 +1104,11 @@ BEGIN
     AND (char_length(p_checkout_url) > 2048 OR p_checkout_url !~ '^https://') THEN
     RAISE EXCEPTION 'billing_checkout_url_invalid';
   END IF;
-  SELECT * INTO v_intent FROM billing.checkout_intents
-  WHERE id = p_intent_id FOR UPDATE;
+
+  SELECT * INTO v_intent
+  FROM billing.checkout_intents
+  WHERE id = p_intent_id
+  FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'billing_checkout_intent_not_found'; END IF;
   IF v_intent.status NOT IN ('reserved', 'pending', 'needs_review') THEN
     RAISE EXCEPTION 'billing_checkout_intent_not_attachable';
@@ -1105,39 +1117,47 @@ BEGIN
     AND v_intent.external_subscription_id <> btrim(p_external_subscription_id) THEN
     RAISE EXCEPTION 'billing_checkout_remote_identity_mismatch';
   END IF;
-  SELECT customer.account_id, subscription.plan_id
-  INTO v_existing_account_id, v_existing_plan_id
-  FROM billing.subscriptions AS subscription
-  INNER JOIN billing.customers AS customer ON customer.id = subscription.customer_id
-  WHERE subscription.provider = v_intent.provider
-    AND subscription.external_subscription_id = btrim(p_external_subscription_id);
-  IF v_existing_account_id IS NOT NULL
-    AND (v_existing_account_id <> v_intent.account_id OR v_existing_plan_id <> v_intent.plan_id) THEN
-    RAISE EXCEPTION 'billing_checkout_remote_identity_already_claimed';
-  END IF;
+
   INSERT INTO billing.customers (account_id, provider)
   VALUES (v_intent.account_id, v_intent.provider)
   ON CONFLICT (account_id, provider) DO UPDATE SET updated_at = now()
   RETURNING id INTO v_customer_id;
+
   INSERT INTO billing.subscriptions (
     customer_id, plan_id, status, provider, external_subscription_id
   ) VALUES (
     v_customer_id, v_intent.plan_id, 'incomplete', v_intent.provider,
     btrim(p_external_subscription_id)
-  ) ON CONFLICT (provider, external_subscription_id)
-    WHERE external_subscription_id IS NOT NULL DO NOTHING;
-  SELECT status INTO v_subscription_status FROM billing.subscriptions
-  WHERE provider = v_intent.provider
-    AND external_subscription_id = btrim(p_external_subscription_id);
+  )
+  ON CONFLICT (provider, external_subscription_id)
+    WHERE external_subscription_id IS NOT NULL
+  DO NOTHING;
+
+  SELECT customer.account_id, subscription.plan_id, subscription.status
+  INTO v_existing_account_id, v_existing_plan_id, v_subscription_status
+  FROM billing.subscriptions AS subscription
+  JOIN billing.customers AS customer ON customer.id = subscription.customer_id
+  WHERE subscription.provider = v_intent.provider
+    AND subscription.external_subscription_id = btrim(p_external_subscription_id)
+  FOR SHARE OF subscription;
+
+  IF NOT FOUND OR v_existing_account_id IS DISTINCT FROM v_intent.account_id
+    OR v_existing_plan_id IS DISTINCT FROM v_intent.plan_id THEN
+    RAISE EXCEPTION 'billing_checkout_remote_identity_already_claimed';
+  END IF;
+
   UPDATE billing.checkout_intents
   SET external_subscription_id = btrim(p_external_subscription_id),
-    checkout_url = COALESCE(p_checkout_url, checkout_url), lease_expires_at = NULL,
-    failure_code = NULL,
-    status = CASE
-      WHEN v_subscription_status IN ('active', 'trialing', 'past_due', 'paused') THEN 'confirmed'
-      WHEN v_subscription_status IN ('canceled', 'unpaid') THEN 'canceled'
-      ELSE 'pending' END
+      checkout_url = COALESCE(p_checkout_url, checkout_url),
+      lease_expires_at = NULL,
+      failure_code = NULL,
+      status = CASE
+        WHEN v_subscription_status IN ('active', 'trialing', 'past_due', 'paused') THEN 'confirmed'
+        WHEN v_subscription_status IN ('canceled', 'unpaid') THEN 'canceled'
+        ELSE 'pending'
+      END
   WHERE id = p_intent_id;
+
   RETURN 'attached';
 END;
 $$;
@@ -1325,3 +1345,38 @@ FROM anon, authenticated;
 -- Apply the same boundary to tables created by postgres in this schema.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA billing
   REVOKE REFERENCES, TRIGGER, TRUNCATE, MAINTAIN ON TABLES FROM anon, authenticated;
+
+CREATE INDEX payment_attempts_provider_invoice_identity_idx
+  ON billing.payment_attempts (provider, external_invoice_id)
+  WHERE external_invoice_id IS NOT NULL AND subscription_id IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION billing.assert_event_invoice_identity(
+  p_provider text, p_external_invoice_id text, p_subscription_id uuid
+)
+RETURNS void
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF NULLIF(btrim(p_external_invoice_id), '') IS NULL THEN
+    RETURN;
+  END IF;
+
+  -- Serialize invoice and attempt writes for the same provider identity.
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    jsonb_build_array('billing_invoice_identity', p_provider, p_external_invoice_id)::text, 0
+  ));
+
+  IF EXISTS (
+    SELECT 1
+    FROM billing.payment_attempts
+    WHERE provider = p_provider AND external_invoice_id = p_external_invoice_id
+      AND subscription_id IS NOT NULL AND subscription_id <> p_subscription_id
+  ) THEN
+    RAISE EXCEPTION 'billing_invoice_identity_conflict' USING ERRCODE = 'P4B01';
+  END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION billing.assert_event_invoice_identity(text, text, uuid)
+  FROM PUBLIC, anon, authenticated, service_role;

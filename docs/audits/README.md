@@ -1,5 +1,9 @@
 # Auditorías y evidencia
 
+[Auditoría PostgreSQL y Supabase del 27 de noviembre](2026-11-27-db-audit.md).
+DB-01 conserva P2. Incluye el inventario de 197 objetos, el contraste de catálogos
+local y Cloud, la disposición de Advisors y los resultados pgTAP locales.
+
 Este directorio conserva informes fechados y evidencia de las revisiones de
 Iroko. Se mantiene la convención existente `AAAA-MM-DD-tema.md`: no se mueven
 informes históricos ni se rompen sus enlaces para crear una carpeta nueva.

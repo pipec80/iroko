@@ -8,7 +8,7 @@
 -- Run with: pnpm supa:test
 
 BEGIN;
-SELECT plan(25);
+SELECT plan(42);
 
 -- ── Seed: un team con owner + admin + member, y otro team aparte ──────────
 INSERT INTO auth.users (id, email, raw_user_meta_data, created_at, updated_at,
@@ -109,6 +109,32 @@ SELECT is(
       AND user_id = '00000000-0000-0000-0000-000000004003'),
   'viewer', 'el UPDATE de change_member_role surtió efecto');
 
+INSERT INTO public.accounts_memberships (account_id, user_id, role)
+VALUES ('00000000-0000-0000-0000-000000004100', '00000000-0000-0000-0000-000000004004', 'viewer');
+SET LOCAL role authenticated;
+SELECT is(
+  public.remove_member('00000000-0000-0000-0000-000000004100',
+    '00000000-0000-0000-0000-000000004004'),
+  true, 'a current admin can remove a viewer');
+RESET role;
+
+UPDATE public.accounts_memberships SET role = 'member'
+WHERE account_id = '00000000-0000-0000-0000-000000004100'
+  AND user_id = '00000000-0000-0000-0000-000000004002';
+SET LOCAL role authenticated;
+SELECT throws_like(
+  $$SELECT public.change_member_role('00000000-0000-0000-0000-000000004100',
+      '00000000-0000-0000-0000-000000004003'::uuid, 'member'::public.membership_role)$$,
+  '%Only owner or admin%', 'a former admin cannot change roles with the same claims');
+SELECT throws_like(
+  $$SELECT public.remove_member('00000000-0000-0000-0000-000000004100',
+      '00000000-0000-0000-0000-000000004003')$$,
+  '%Only owner or admin%', 'a former admin cannot remove members with the same claims');
+RESET role;
+UPDATE public.accounts_memberships SET role = 'admin'
+WHERE account_id = '00000000-0000-0000-0000-000000004100'
+  AND user_id = '00000000-0000-0000-0000-000000004002';
+
 -- 8. owner sí puede promover a member/viewer hasta admin.
 SELECT pg_temp.act_as('00000000-0000-0000-0000-000000004001');
 SET LOCAL role authenticated;
@@ -154,6 +180,10 @@ SELECT lives_ok(
   $$SELECT public.transfer_ownership('00000000-0000-0000-0000-000000004100',
       '00000000-0000-0000-0000-000000004002'::uuid)$$,
   'el owner transfiere ownership a un admin existente');
+SELECT throws_like(
+  $$SELECT public.transfer_ownership('00000000-0000-0000-0000-000000004100',
+      '00000000-0000-0000-0000-000000004003'::uuid)$$,
+  '%Only the current owner%', 'the previous owner cannot transfer ownership with the same claims');
 RESET role;
 
 -- 13-14. Efecto: el nuevo es owner, el anterior quedó admin — la cuenta NUNCA
@@ -238,7 +268,16 @@ VALUES ('00000000-0000-0000-0000-000000004100', '00000000-0000-0000-0000-0000000
 
 SELECT pg_temp.act_as('00000000-0000-0000-0000-000000004004');
 SET LOCAL role authenticated;
+SELECT lives_ok(
+  $$SELECT public.switch_account('00000000-0000-0000-0000-000000004100'::uuid)$$,
+  'a current member can switch to the team');
 SELECT public.leave_team('00000000-0000-0000-0000-000000004100'::uuid);
+SELECT throws_like(
+  $$SELECT public.switch_account('00000000-0000-0000-0000-000000004100'::uuid)$$,
+  '%not_a_member%', 'the same authenticated actor cannot switch to the team after leaving');
+SELECT throws_like(
+  $$SELECT public.leave_team('00000000-0000-0000-0000-000000004100'::uuid)$$,
+  '%not_a_member%', 'the same authenticated actor cannot leave the team twice');
 RESET role;
 
 SELECT is(
@@ -264,11 +303,67 @@ SELECT throws_like(
   '%Only owner or admin%', 'quien no es owner/admin no puede revocar');
 RESET role;
 
--- 23. El owner (ahora 4002, tras la transferencia) sí puede revocar.
+-- The original owner is now an admin. Keep their claims across the downgrade.
+-- A transactional plan fixture leaves room to test authorization separately from seat limits.
+INSERT INTO billing.customers (account_id, provider)
+VALUES ('00000000-0000-0000-0000-000000004100', 'mercadopago');
+INSERT INTO billing.subscriptions (customer_id, plan_id, status, provider, external_subscription_id)
+SELECT c.id, p.id, 'active', 'mercadopago', 'membership-lifecycle-30'
+FROM billing.customers c CROSS JOIN billing.plans p
+WHERE c.account_id = '00000000-0000-0000-0000-000000004100'
+  AND c.provider = 'mercadopago' AND p.slug = 'pro' AND p."interval" = 'month';
+
+SELECT pg_temp.act_as('00000000-0000-0000-0000-000000004001');
+SET LOCAL role authenticated;
+SELECT lives_ok(
+  $$SELECT public.revoke_invitation('00000000-0000-0000-0000-000000004900')$$,
+  'a current admin can revoke a pending invitation');
+SELECT lives_ok(
+  $$SELECT public.invite_members('00000000-0000-0000-0000-000000004100',
+    ARRAY['admin-invite-lifecycle@example.invalid'], 'viewer')$$,
+  'a current admin can invite a viewer');
+SELECT lives_ok(statement, description)
+FROM (VALUES
+  ($$SELECT public.rename_account('00000000-0000-0000-0000-000000004100', 'Renamed Team')$$,
+   'a current admin can rename the team'),
+  ($$SELECT public.update_account_info('00000000-0000-0000-0000-000000004100', 'Lifecycle Team', 'lifecycle-team')$$,
+   'a current admin can update the team details'),
+  ($$SELECT public.set_account_logo('00000000-0000-0000-0000-000000004100', 'org-assets/00000000-0000-0000-0000-000000004100/logo.png')$$,
+   'a current admin can update the team logo')
+) AS cases(statement, description);
+RESET role;
+SELECT set_config('test.lifecycle_invitation_id', (
+  SELECT id::text FROM public.invitations
+  WHERE account_id = '00000000-0000-0000-0000-000000004100'
+    AND email = 'admin-invite-lifecycle@example.invalid'
+), true);
+UPDATE public.accounts_memberships SET role = 'member'
+WHERE account_id = '00000000-0000-0000-0000-000000004100'
+  AND user_id = '00000000-0000-0000-0000-000000004001';
+SET LOCAL role authenticated;
+SELECT throws_like(
+  $$SELECT public.invite_members('00000000-0000-0000-0000-000000004100',
+    ARRAY['another-invite-lifecycle@example.invalid'], 'viewer')$$,
+  '%Only owner or admin%', 'a former admin cannot invite with the same claims');
+SELECT throws_like(
+  $$SELECT public.revoke_invitation(current_setting('test.lifecycle_invitation_id')::uuid)$$,
+  '%Only owner or admin%', 'a former admin cannot revoke with the same claims');
+SELECT throws_like(statement, '%not_authorized%', description)
+FROM (VALUES
+  ($$SELECT public.rename_account('00000000-0000-0000-0000-000000004100', 'Renamed Team')$$,
+   'a former admin cannot rename the team with the same claims'),
+  ($$SELECT public.update_account_info('00000000-0000-0000-0000-000000004100', 'Lifecycle Team', 'lifecycle-team')$$,
+   'a former admin cannot update the team details with the same claims'),
+  ($$SELECT public.set_account_logo('00000000-0000-0000-0000-000000004100', NULL)$$,
+   'a former admin cannot remove the team logo with the same claims')
+) AS cases(statement, description);
+RESET role;
+
+-- The owner can still revoke the invitation generated above.
 SELECT pg_temp.act_as('00000000-0000-0000-0000-000000004002');
 SET LOCAL role authenticated;
 SELECT lives_ok(
-  $$SELECT public.revoke_invitation('00000000-0000-0000-0000-000000004900'::uuid)$$,
+  $$SELECT public.revoke_invitation(current_setting('test.lifecycle_invitation_id')::uuid)$$,
   'el owner revoca la invitación pendiente');
 RESET role;
 

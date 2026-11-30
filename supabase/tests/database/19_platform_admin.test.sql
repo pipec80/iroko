@@ -7,7 +7,7 @@
 -- Run with: pnpm supa:test
 
 BEGIN;
-SELECT plan(15);
+SELECT plan(21);
 
 -- ── Seed three users: an admin, a non-admin, and an extra owner used only
 --    to populate a team account (handle_new_profile auto-creates a personal
@@ -190,6 +190,19 @@ SELECT throws_ok(
   'get_platform_audit_logs rejects p_limit=0'
 );
 
+RESET role;
+DELETE FROM public.platform_admins
+WHERE user_id = '00000000-0000-0000-0000-000000000901';
+SET LOCAL role authenticated;
+SELECT throws_ok(statement, 'not_platform_admin', description)
+FROM (VALUES
+  ($$SELECT * FROM public.admin_list_accounts()$$, 'revoked platform admin cannot list accounts'),
+  ($$SELECT * FROM public.get_admin_account('00000000-0000-0000-0000-000000000950')$$, 'revoked platform admin cannot look up an account'),
+  ($$SELECT * FROM public.get_platform_audit_logs()$$, 'revoked platform admin cannot read platform audit logs'),
+  ($$SELECT public.begin_impersonation_session('00000000-0000-0000-0000-000000000902', 'Test role revocation')$$, 'revoked platform admin cannot begin impersonation'),
+  ($$SELECT public.broadcast_alert_email('Test alert', 'Test alert body')$$, 'revoked platform admin cannot queue email'),
+  ($$SELECT public.publish_announcement('info', 'Test alert')$$, 'revoked platform admin cannot publish announcements')
+) AS cases(statement, description);
 RESET role;
 SELECT * FROM finish();
 ROLLBACK;

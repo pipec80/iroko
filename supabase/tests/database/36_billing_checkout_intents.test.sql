@@ -1,6 +1,6 @@
 -- pgTAP: durable checkout coordination, permissions and lifecycle.
 BEGIN;
-SELECT plan(38);
+SELECT plan(40);
 
 SELECT has_table('billing', 'checkout_intents', 'checkout intents table exists');
 SELECT has_function('public', 'reserve_billing_checkout', ARRAY['uuid', 'uuid', 'text'], 'reserve RPC exists');
@@ -177,10 +177,11 @@ INSERT INTO billing.subscriptions (
   (SELECT id FROM billing.plans WHERE slug = 'pro' AND "interval" = 'month'),
   'active', 'mercadopago', 'preapproval-foreign-resolver'
 );
-SELECT is_empty(
+SELECT throws_ok(
   $$ SELECT * FROM public.resolve_billing_checkout_reference(
        '00000000-0000-0000-0000-000000003610', 'preapproval-foreign-resolver') $$,
-  'account A cannot resolve a preapproval owned by account B'
+  'P4B01', 'billing_subscription_identity_conflict',
+  'a known foreign preapproval is distinguished from an absent preapproval'
 );
 SELECT is(
   (SELECT count(*)::integer
@@ -401,6 +402,35 @@ SELECT throws_ok(
   'end users cannot attach or claim an intent'
 );
 RESET role;
+
+-- Model a subscription winning the unique key after the intent's initial lookup.
+CREATE FUNCTION pg_temp.seed_competing_checkout_subscription() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO billing.subscriptions (customer_id, plan_id, status, provider, external_subscription_id)
+  SELECT id, NEW.plan_id, 'active', NEW.provider, NEW.external_subscription_id
+  FROM billing.customers
+  WHERE account_id = '00000000-0000-0000-0000-000000003630' AND provider = NEW.provider;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER fixture_competing_checkout_subscription BEFORE INSERT ON billing.subscriptions
+FOR EACH ROW WHEN (NEW.external_subscription_id = 'preapproval-competing-36' AND NEW.status = 'incomplete')
+EXECUTE FUNCTION pg_temp.seed_competing_checkout_subscription();
+
+SELECT throws_ok(
+  format(
+    $$SELECT public.attach_billing_checkout_remote(%L, 'preapproval-competing-36', NULL)$$,
+    (SELECT id FROM billing.checkout_intents WHERE account_id = '00000000-0000-0000-0000-000000003640')
+  ),
+  'P0001', 'billing_checkout_remote_identity_already_claimed',
+  'a conflicting subscription inserted after the first lookup cannot confirm the intent'
+);
+SELECT results_eq($$
+  SELECT status, external_subscription_id FROM billing.checkout_intents
+  WHERE account_id = '00000000-0000-0000-0000-000000003640'
+$$, $$VALUES ('reserved'::text, NULL::text)$$,
+  'the losing checkout intent stays reserved and unlinked');
 
 SELECT * FROM finish();
 ROLLBACK;

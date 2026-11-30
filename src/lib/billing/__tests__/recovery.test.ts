@@ -42,42 +42,53 @@ describe('recoverBillingResources', () => {
           data: [{ ...job, lease_token: '00000000-0000-4000-8000-000000000372' }],
           error: null,
         };
-      if (name === 'resolve_billing_checkout_reference')
-        return { data: [{ account_id: '00000000-0000-4000-8000-000000000373' }], error: null };
       return { data: [{ status: 'resolved', anomaly_created: false }], error: null };
     });
   });
-  it('applies correlated recovered events exclusively through the token-owned transaction', async () => {
-    const event = {
-      provider: 'mercadopago',
-      type: 'invoice_paid',
-      accountId: 'checkout-reference',
-      externalEventId: 'event',
-      externalSubscriptionId: 'subscription',
-      externalInvoiceId: 'invoice',
-      externalPaymentId: job.resource_id,
-      amountPaid: 19990,
-      currency: 'CLP',
-      paidAt: '2026-09-09T12:00:00Z',
-      raw: {},
-    };
-    mocks.recoverResource.mockResolvedValue({ kind: 'event', event });
-    await expect(
-      recoverBillingResources({ batchSize: 20, maxDurationMs: 45000 }),
-    ).resolves.toMatchObject({ resolved: 1 });
-    expect(mocks.rpc).toHaveBeenCalledWith('apply_billing_recovery_result', {
-      p_job_id: job.id,
-      p_lease_token: '00000000-0000-4000-8000-000000000372',
-      p_result: {
-        kind: 'event',
-        event: { ...event, accountId: '00000000-0000-4000-8000-000000000373' },
-      },
-    });
-    expect(mocks.reduceBillingEvent).not.toHaveBeenCalled();
-    expect(mocks.rpc.mock.calls.some(([name]) => name === 'complete_billing_recovery_job')).toBe(
-      false,
-    );
-  });
+  it.each([false, true])(
+    'correlates and applies recovered events inside the lease transaction (anomaly: %s)',
+    async (anomalyCreated) => {
+      const event = {
+        provider: 'mercadopago',
+        type: 'invoice_paid',
+        accountId: '00000000-0000-4000-8000-000000000373',
+        externalEventId: 'event',
+        externalSubscriptionId: 'subscription',
+        externalInvoiceId: 'invoice',
+        externalPaymentId: job.resource_id,
+        amountPaid: 19990,
+        currency: 'CLP',
+        paidAt: '2026-09-09T12:00:00Z',
+        raw: {},
+      };
+      mocks.recoverResource.mockResolvedValue({ kind: 'event', event });
+      mocks.rpc
+        .mockResolvedValueOnce({
+          data: [{ ...job, lease_token: '00000000-0000-4000-8000-000000000372' }],
+          error: null,
+        })
+        .mockResolvedValueOnce({
+          data: [{ status: 'resolved', anomaly_created: anomalyCreated }],
+          error: null,
+        });
+      await expect(
+        recoverBillingResources({ batchSize: 20, maxDurationMs: 45000 }),
+      ).resolves.toMatchObject({ resolved: 1, anomalous: Number(anomalyCreated) });
+      expect(mocks.rpc).toHaveBeenCalledWith('apply_billing_recovery_result', {
+        p_job_id: job.id,
+        p_lease_token: '00000000-0000-4000-8000-000000000372',
+        p_result: {
+          kind: 'event',
+          event,
+        },
+      });
+      expect(mocks.rpc).toHaveBeenCalledTimes(2);
+      expect(mocks.reduceBillingEvent).not.toHaveBeenCalled();
+      expect(mocks.rpc.mock.calls.some(([name]) => name === 'complete_billing_recovery_job')).toBe(
+        false,
+      );
+    },
+  );
   it.each(['pending', 'event', 'anomaly', 'error'])(
     'skips lost lease for %s without a second persistence attempt',
     async (kind) => {
@@ -90,7 +101,7 @@ describe('recoverBillingResources', () => {
             event: {
               provider: 'mercadopago',
               type: 'invoice_paid',
-              accountId: 'reference',
+              accountId: '00000000-0000-4000-8000-000000000373',
               externalEventId: 'event',
               externalSubscriptionId: 'subscription',
               externalInvoiceId: 'invoice',
@@ -105,9 +116,7 @@ describe('recoverBillingResources', () => {
       );
       if (kind === 'error') mocks.recoverResource.mockRejectedValue(new Error('provider timeout'));
       mocks.rpc.mockImplementation((name: string) =>
-        name === 'resolve_billing_checkout_reference' ?
-          { data: [{ account_id: '00000000-0000-4000-8000-000000000373' }], error: null }
-        : name === 'claim_billing_recovery_jobs' ?
+        name === 'claim_billing_recovery_jobs' ?
           { data: [{ ...job, lease_token: '00000000-0000-4000-8000-000000000372' }], error: null }
         : { data: null, error: { message: 'billing_recovery_lease_not_owned' } },
       );

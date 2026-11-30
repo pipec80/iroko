@@ -2,7 +2,7 @@
 -- Run with: pnpm supa:test
 
 BEGIN;
-SELECT plan(11);
+SELECT plan(14);
 
 INSERT INTO auth.users (id, email, raw_user_meta_data, created_at, updated_at,
   confirmation_token, email_confirmed_at, recovery_token, aud, role)
@@ -140,6 +140,26 @@ SELECT is(
   'active',
   'an expired Mercado Pago row remains active without the retired database-only cancellation route'
 );
+
+UPDATE billing.subscriptions SET status = 'active', current_period_end = '2030-01-01'
+WHERE provider = 'mercadopago' AND external_subscription_id = 'pa_provisional_940';
+
+SET LOCAL role service_role;
+SELECT throws_ok(format($$
+  SELECT public.create_billing_provisional_subscription(
+    '00000000-0000-0000-0000-000000000851', %L, 'pa_provisional_940')
+$$, :'pro_monthly_plan_id'), 'P0001', 'billing_checkout_remote_identity_already_claimed',
+  'a provisional write cannot reassign a subscription to another account');
+SELECT is(public.create_billing_provisional_subscription(
+  '00000000-0000-0000-0000-000000000940', :'pro_monthly_plan_id', 'pa_provisional_940'
+), 'applied', 'a matching retry remains accepted after activation');
+RESET role;
+SELECT results_eq($$
+  SELECT c.account_id, s.status::text, s.current_period_end
+  FROM billing.subscriptions s JOIN billing.customers c ON c.id = s.customer_id
+  WHERE s.provider = 'mercadopago' AND s.external_subscription_id = 'pa_provisional_940'
+$$, $$VALUES ('00000000-0000-0000-0000-000000000940'::uuid, 'active'::text, '2030-01-01'::timestamptz)$$,
+  'provisional writes preserve the original account and active paid period');
 
 SELECT * FROM finish();
 ROLLBACK;

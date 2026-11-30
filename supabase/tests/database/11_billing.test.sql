@@ -3,7 +3,7 @@
 -- Run with: pnpm supa:test
 
 BEGIN;
-SELECT plan(37);
+SELECT plan(54);
 
 INSERT INTO auth.users (id, email, raw_user_meta_data, created_at, updated_at,
   confirmation_token, email_confirmed_at, recovery_token, aud, role)
@@ -409,6 +409,111 @@ SELECT is(
   (SELECT status FROM billing.payment_attempts WHERE provider = 'mock' AND external_payment_id = 'pi_failed_v2'),
   'recovered', 'payment recovery does not duplicate the payment attempt'
 );
+
+SET LOCAL role service_role;
+SELECT is(public.apply_subscription_created(
+  'stripe', 'evt_identity_fixture_b', '00000000-0000-0000-0000-000000000930',
+  current_setting('app.test_pro_plan_id')::uuid, 'sub_identity_fixture_b', 'active',
+  NULL, NULL, false, NULL, '{}'
+), 'applied', 'second account has its own subscription in the same provider');
+
+SELECT throws_ok($$
+  SELECT public.apply_subscription_created(
+    'stripe', 'evt_identity_conflict_subscription', '00000000-0000-0000-0000-000000000930',
+    current_setting('app.test_pro_plan_id')::uuid, 'sub_v2_933', 'active',
+    NULL, NULL, false, NULL, '{}'
+  )
+$$, 'P4B01', 'billing_subscription_identity_conflict', 'subscription cannot be moved to another account');
+
+SELECT throws_ok($$
+  SELECT public.apply_invoice_paid(
+    'stripe', 'evt_identity_conflict_invoice', '00000000-0000-0000-0000-000000000930',
+    'sub_identity_fixture_b', 'in_v2_933', NULL, 9000, 'USD', NULL, NULL, now(), NULL, NULL, '{}'
+  )
+$$, 'P4B01', 'billing_invoice_identity_conflict', 'an existing invoice cannot be overwritten by another account');
+
+SELECT throws_ok($$
+  SELECT public.apply_invoice_paid(
+    'stripe', 'evt_identity_conflict_payment', '00000000-0000-0000-0000-000000000930',
+    'sub_identity_fixture_b', 'in_identity_fixture_b', 'pi_v2_933', 9000, 'USD',
+    NULL, NULL, now(), NULL, NULL, '{}'
+  )
+$$, 'P4B01', 'billing_payment_identity_conflict', 'an existing payment cannot be moved to another account');
+SELECT throws_ok($$
+  SELECT public.apply_invoice_payment_failed(
+    'stripe', 'evt_identity_conflict_failed', '00000000-0000-0000-0000-000000000930',
+    'sub_identity_fixture_b', 'in_v2_933', 'pi_fixture_failed_b', 'failed', 9000, 'USD',
+    now(), NULL, NULL, '{}'
+  )
+$$, 'P4B01', 'billing_invoice_identity_conflict', 'failed payment cannot use another account invoice');
+SELECT throws_ok($$
+  SELECT public.apply_payment_recovered(
+    'stripe', 'evt_identity_conflict_recovered', '00000000-0000-0000-0000-000000000930',
+    'sub_identity_fixture_b', 'in_identity_fixture_b', 'pi_v2_933', 'recovered', 9000, 'USD',
+    now(), '{}'
+  )
+$$, 'P4B01', 'billing_payment_identity_conflict', 'recovery cannot use another account payment');
+RESET role;
+
+SELECT results_eq($$
+  SELECT c.account_id, i.amount_paid, pa.amount
+  FROM billing.subscriptions s
+  JOIN billing.customers c ON c.id = s.customer_id
+  JOIN billing.invoices i ON i.subscription_id = s.id AND i.customer_id = c.id
+  JOIN billing.payment_attempts pa ON pa.subscription_id = s.id AND pa.invoice_id = i.id
+  WHERE s.provider = 'stripe' AND s.external_subscription_id = 'sub_v2_933'
+    AND i.external_invoice_id = 'in_v2_933' AND pa.external_payment_id = 'pi_v2_933'
+$$, $$VALUES ('00000000-0000-0000-0000-000000000933'::uuid, 2500, 2500)$$,
+  'rejected events preserve the original account, invoice and payment');
+SELECT is((SELECT count(*)::int FROM billing.events WHERE provider = 'stripe'
+  AND external_event_id LIKE 'evt_identity_conflict_%'), 0,
+  'rejected events leave no processed event reservation');
+SELECT is((SELECT count(*)::int FROM billing.invoices WHERE provider = 'stripe'
+  AND external_invoice_id = 'in_identity_fixture_b'), 0,
+  'payment conflict rolls back the invoice created earlier in the same event');
+
+SET LOCAL role service_role;
+SELECT is(public.apply_invoice_paid(
+  'stripe', 'evt_identity_conflict_invoice', '00000000-0000-0000-0000-000000000933',
+  'sub_v2_933', 'in_v2_933', 'pi_v2_933', 2500, 'USD', NULL, NULL, now(), NULL, NULL, '{}'
+), 'applied', 'the conflicting event id can be retried with the original account');
+SELECT is(public.apply_invoice_paid(
+  'stripe', 'evt_identity_conflict_invoice', '00000000-0000-0000-0000-000000000933',
+  'sub_v2_933', 'in_v2_933', 'pi_v2_933', 2500, 'USD', NULL, NULL, now(), NULL, NULL, '{}'
+), 'duplicate', 'a successful retry is idempotent');
+SELECT is(public.apply_subscription_created(
+  'mock', 'evt_identity_other_provider', '00000000-0000-0000-0000-000000000930',
+  current_setting('app.test_pro_plan_id')::uuid, 'sub_v2_933', 'active',
+  NULL, NULL, false, NULL, '{}'
+), 'applied', 'the same subscription id is valid under a different provider');
+RESET role;
+
+SET LOCAL role service_role;
+SELECT is(public.apply_invoice_payment_failed(
+  'stripe', 'evt_early_invoice_a', '00000000-0000-0000-0000-000000000933',
+  'sub_v2_933', 'in_early_fixture', 'pi_early_a', 'failed', 2500, 'USD',
+  now(), NULL, NULL, '{}'
+), 'applied', 'an attempt can precede its invoice');
+SELECT throws_ok($$
+  SELECT public.apply_invoice_paid('stripe', 'evt_early_invoice_paid_b',
+    '00000000-0000-0000-0000-000000000930', 'sub_identity_fixture_b', 'in_early_fixture',
+    'pi_early_b', 9000, 'USD', NULL, NULL, now(), NULL, NULL, '{}')
+$$, 'P4B01', 'billing_invoice_identity_conflict', 'another account cannot create the invoice already referenced by an attempt');
+SELECT throws_ok($$
+  SELECT public.apply_payment_recovered('stripe', 'evt_early_invoice_recovered_b',
+    '00000000-0000-0000-0000-000000000930', 'sub_identity_fixture_b', 'in_early_fixture',
+    'pi_early_b', 'recovered', 9000, 'USD', now(), '{}')
+$$, 'P4B01', 'billing_invoice_identity_conflict', 'another account cannot claim the pending invoice with a different payment id');
+SELECT is(public.apply_invoice_paid(
+  'stripe', 'evt_early_invoice_paid_a', '00000000-0000-0000-0000-000000000933',
+  'sub_v2_933', 'in_early_fixture', 'pi_early_a', 2500, 'USD',
+  NULL, NULL, now(), NULL, NULL, '{}'
+), 'applied', 'the matching invoice can arrive later and complete the prior attempt');
+SELECT throws_ok($$
+  SELECT public.apply_subscription_canceled('stripe', 'evt_foreign_subscription_cancel',
+    '00000000-0000-0000-0000-000000000930', 'sub_v2_933', now(), now(), '{}')
+$$, 'P4B01', 'billing_subscription_identity_conflict', 'another account cannot cancel a known subscription');
+RESET role;
 
 SELECT * FROM finish();
 ROLLBACK;

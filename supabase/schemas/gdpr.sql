@@ -4,11 +4,9 @@
 -- Dos RPCs sobre la infraestructura existente:
 --   - export_my_data(): un snapshot jsonb de todo lo que este proyecto sabe
 --     del caller (Art. 15 GDPR, derecho de acceso).
---   - delete_my_account(): wrapper sobre request_account_deletion() (ya
---     existente) con el guardrail de "no dejar una cuenta de equipo sin
---     owner" y revocación inmediata de sesiones activas (Art. 17, derecho al
---     olvido). request_account_deletion() no se toca -- otros callers no se
---     rompen.
+--   - delete_my_account(): supresión propia con protección del último
+--     propietario y revocación de sesiones persistidas. La firma histórica
+--     request_account_deletion() delega a esta misma operación.
 --
 -- Nota de diseño (export): resources_created_summary da solo CONTEOS de
 -- api_keys, no su contenido -- ese contenido es de la cuenta (tenant), no
@@ -108,7 +106,7 @@ REVOKE ALL ON FUNCTION public.export_my_data() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.export_my_data() TO authenticated;
 
 -- ============================================================================
--- delete_my_account: wrapper GDPR sobre request_account_deletion()
+-- delete_my_account: operación canónica de supresión propia
 -- ============================================================================
 
 CREATE OR REPLACE FUNCTION public.delete_my_account()
@@ -125,9 +123,6 @@ BEGIN
     RAISE EXCEPTION 'not_authenticated' USING ERRCODE = '42501';
   END IF;
 
-  -- Bloquear si el caller es el único owner de alguna cuenta de EQUIPO.
-  -- La cuenta personal no cuenta: siempre tiene un único owner (el mismo
-  -- usuario) y la maneja request_account_deletion() más abajo.
   SELECT string_agg(a.name || ' (' || a.slug || ')', ', ' ORDER BY a.name)
   INTO v_blocking_accounts
   FROM public.accounts_memberships m
@@ -143,17 +138,22 @@ BEGIN
       USING ERRCODE = 'P0001', DETAIL = v_blocking_accounts;
   END IF;
 
-  -- Reutiliza el flujo de soft-delete ya probado (profile + account personal).
-  PERFORM public.request_account_deletion();
+  UPDATE public.profiles
+  SET
+    deleted_at        = now(),
+    pending_deletion  = true,
+    updated_at        = now()
+  WHERE id = v_uid;
 
-  -- Extra GDPR: revocar TODAS las sesiones activas ya, no esperar a que
-  -- expiren solas.
+  UPDATE public.accounts
+  SET deleted_at = now(), updated_at = now()
+  WHERE created_by = v_uid AND type = 'personal' AND deleted_at IS NULL;
+
   DELETE FROM auth.sessions WHERE user_id = v_uid;
 END;
 $$;
 
-COMMENT ON FUNCTION public.delete_my_account() IS
-  'Borrado GDPR (Art. 17) del caller: bloquea si es único owner de alguna cuenta de equipo (sole_owner_must_transfer, DETAIL = nombres de las cuentas bloqueantes), si no wrapea request_account_deletion() y revoca todas sus sesiones activas. F3-C3.';
+COMMENT ON FUNCTION public.delete_my_account() IS 'Self-service deletion with last-owner protection, soft-deletion and revocation of persisted sessions.';
 
 REVOKE ALL ON FUNCTION public.delete_my_account() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.delete_my_account() TO authenticated;

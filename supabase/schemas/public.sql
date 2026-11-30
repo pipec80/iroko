@@ -751,10 +751,25 @@ ALTER FUNCTION "public"."list_account_invoices"("p_account_id" "uuid", "p_limit"
 COMMENT ON FUNCTION "public"."list_account_invoices"("p_account_id" "uuid", "p_limit" integer, "p_cursor_created_at" timestamp with time zone, "p_cursor_id" "uuid") IS 'Facturas de la cuenta paginadas por keyset (owner/admin).';
 
 
-CREATE OR REPLACE FUNCTION "public"."apply_subscription_created"("p_provider" "text", "p_external_event_id" "text", "p_account_id" "uuid", "p_plan_id" "uuid", "p_external_subscription_id" "text", "p_status" "billing"."subscription_status", "p_current_period_start" timestamp with time zone, "p_current_period_end" timestamp with time zone, "p_cancel_at_period_end" boolean, "p_external_customer_id" "text", "p_payload" "jsonb") RETURNS "text"
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO ''
-    AS $$
+CREATE OR REPLACE FUNCTION public.apply_subscription_created(
+  p_provider                 text,
+  p_external_event_id        text,
+  p_account_id               uuid,
+  p_plan_id                  uuid,
+  p_external_subscription_id text,
+  p_status                   billing.subscription_status,
+  p_current_period_start     timestamptz,
+  p_current_period_end       timestamptz,
+  p_cancel_at_period_end     boolean,
+  p_external_customer_id     text,
+  p_payload                  jsonb
+)
+RETURNS text
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
 DECLARE
   v_customer_id uuid;
 BEGIN
@@ -764,35 +779,61 @@ BEGIN
     RAISE EXCEPTION 'billing_required_provider_event_or_subscription_id_missing';
   END IF;
 
-  INSERT INTO billing.events (event_type, provider, external_event_id, payload, processed_at)
-  VALUES ('subscription_created', p_provider, p_external_event_id,
-          COALESCE(p_payload, '{}'::jsonb), now())
+  INSERT INTO billing.events (
+    event_type,
+    provider,
+    external_event_id,
+    payload,
+    processed_at
+  )
+  VALUES (
+    'subscription_created',
+    p_provider,
+    p_external_event_id,
+    COALESCE(p_payload, '{}'::jsonb),
+    now()
+  )
   ON CONFLICT (provider, external_event_id) DO NOTHING;
+
   IF NOT FOUND THEN
     RETURN 'duplicate';
   END IF;
 
   INSERT INTO billing.customers (account_id, provider, external_id)
-  VALUES (p_account_id, p_provider, NULLIF(btrim(p_external_customer_id), ''))
+  VALUES (
+    p_account_id,
+    p_provider,
+    NULLIF(btrim(p_external_customer_id), '')
+  )
   ON CONFLICT (account_id, provider) DO UPDATE
   SET external_id = COALESCE(EXCLUDED.external_id, billing.customers.external_id),
       updated_at = now()
   RETURNING id INTO v_customer_id;
 
   INSERT INTO billing.subscriptions (
-    customer_id, plan_id, status, current_period_start, current_period_end,
-    cancel_at_period_end, provider, external_subscription_id
+    customer_id,
+    plan_id,
+    status,
+    current_period_start,
+    current_period_end,
+    cancel_at_period_end,
+    provider,
+    external_subscription_id
   )
   VALUES (
-    v_customer_id, p_plan_id, p_status, p_current_period_start,
-    p_current_period_end, p_cancel_at_period_end, p_provider,
+    v_customer_id,
+    p_plan_id,
+    p_status,
+    p_current_period_start,
+    p_current_period_end,
+    p_cancel_at_period_end,
+    p_provider,
     p_external_subscription_id
   )
   ON CONFLICT (provider, external_subscription_id)
     WHERE external_subscription_id IS NOT NULL
   DO UPDATE
-  SET customer_id = EXCLUDED.customer_id,
-      plan_id = EXCLUDED.plan_id,
+  SET plan_id = EXCLUDED.plan_id,
       status = EXCLUDED.status,
       current_period_start = CASE
         WHEN EXCLUDED.current_period_start IS NOT NULL
@@ -816,7 +857,12 @@ BEGIN
           THEN EXCLUDED.current_period_end
         ELSE billing.subscriptions.current_period_end
       END,
-      cancel_at_period_end = EXCLUDED.cancel_at_period_end;
+      cancel_at_period_end = EXCLUDED.cancel_at_period_end
+  WHERE billing.subscriptions.customer_id = EXCLUDED.customer_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'billing_subscription_identity_conflict' USING ERRCODE = 'P4B01';
+  END IF;
 
   RETURN 'applied';
 END;
@@ -830,13 +876,32 @@ COMMENT ON FUNCTION "public"."apply_subscription_created"("p_provider" "text", "
 
 
 
-CREATE OR REPLACE FUNCTION "public"."apply_invoice_paid"("p_provider" "text", "p_external_event_id" "text", "p_account_id" "uuid", "p_external_subscription_id" "text", "p_external_invoice_id" "text", "p_external_payment_id" "text", "p_amount_paid" integer, "p_currency" character(3), "p_period_start" timestamp with time zone, "p_period_end" timestamp with time zone, "p_paid_at" timestamp with time zone, "p_hosted_url" "text", "p_pdf_url" "text", "p_payload" "jsonb") RETURNS "text"
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO ''
-    AS $$
+CREATE OR REPLACE FUNCTION public.apply_invoice_paid(
+  p_provider                 text,
+  p_external_event_id        text,
+  p_account_id               uuid,
+  p_external_subscription_id text,
+  p_external_invoice_id      text,
+  p_external_payment_id      text,
+  p_amount_paid              integer,
+  p_currency                 char(3),
+  p_period_start             timestamptz,
+  p_period_end               timestamptz,
+  p_paid_at                  timestamptz,
+  p_hosted_url               text,
+  p_pdf_url                  text,
+  p_payload                  jsonb
+)
+RETURNS text
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
 DECLARE
   v_customer_id     uuid;
   v_subscription_id uuid;
+  v_subscription_account_id uuid;
   v_invoice_id      uuid;
 BEGIN
   IF NULLIF(btrim(p_provider), '') IS NULL
@@ -850,44 +915,80 @@ BEGIN
     RAISE EXCEPTION 'billing_invoice_amount_must_be_nonnegative';
   END IF;
 
-  SELECT subscription.id, subscription.customer_id
-  INTO v_subscription_id, v_customer_id
+  SELECT subscription.id, subscription.customer_id, customer.account_id
+  INTO v_subscription_id, v_customer_id, v_subscription_account_id
   FROM billing.subscriptions AS subscription
   INNER JOIN billing.customers AS customer
     ON customer.id = subscription.customer_id
   WHERE subscription.provider = p_provider
-    AND subscription.external_subscription_id = p_external_subscription_id
-    AND customer.account_id = p_account_id;
+    AND subscription.external_subscription_id = p_external_subscription_id;
+
   IF v_subscription_id IS NULL THEN
     RAISE EXCEPTION 'billing_subscription_not_found';
   END IF;
+  IF v_subscription_account_id IS DISTINCT FROM p_account_id THEN
+    RAISE EXCEPTION 'billing_subscription_identity_conflict' USING ERRCODE = 'P4B01';
+  END IF;
 
   INSERT INTO billing.events (
-    customer_id, event_type, provider, external_event_id, payload, processed_at
+    customer_id,
+    event_type,
+    provider,
+    external_event_id,
+    payload,
+    processed_at
   )
   VALUES (
-    v_customer_id, 'invoice_paid', p_provider, p_external_event_id,
-    COALESCE(p_payload, '{}'::jsonb), now()
+    v_customer_id,
+    'invoice_paid',
+    p_provider,
+    p_external_event_id,
+    COALESCE(p_payload, '{}'::jsonb),
+    now()
   )
   ON CONFLICT (provider, external_event_id) DO NOTHING;
+
   IF NOT FOUND THEN
     RETURN 'duplicate';
   END IF;
 
+  PERFORM billing.assert_event_invoice_identity(p_provider, p_external_invoice_id, v_subscription_id);
+
   INSERT INTO billing.invoices (
-    customer_id, subscription_id, provider, status, currency, total,
-    amount_paid, period_start, period_end, paid_at, external_invoice_id,
-    hosted_url, pdf_url
+    customer_id,
+    subscription_id,
+    provider,
+    status,
+    currency,
+    total,
+    amount_paid,
+    period_start,
+    period_end,
+    paid_at,
+    external_invoice_id,
+    hosted_url,
+    pdf_url
   )
   VALUES (
-    v_customer_id, v_subscription_id, p_provider, 'paid', p_currency,
-    p_amount_paid, p_amount_paid, p_period_start, p_period_end, p_paid_at,
-    p_external_invoice_id, p_hosted_url, p_pdf_url
+    v_customer_id,
+    v_subscription_id,
+    p_provider,
+    'paid',
+    p_currency,
+    p_amount_paid,
+    p_amount_paid,
+    p_period_start,
+    p_period_end,
+    p_paid_at,
+    p_external_invoice_id,
+    p_hosted_url,
+    p_pdf_url
   )
   ON CONFLICT (provider, external_invoice_id)
     WHERE external_invoice_id IS NOT NULL
   DO UPDATE
-  SET status = EXCLUDED.status,
+  SET subscription_id = EXCLUDED.subscription_id,
+      status = EXCLUDED.status,
       currency = EXCLUDED.currency,
       total = EXCLUDED.total,
       amount_paid = EXCLUDED.amount_paid,
@@ -896,28 +997,60 @@ BEGIN
       paid_at = EXCLUDED.paid_at,
       hosted_url = EXCLUDED.hosted_url,
       pdf_url = EXCLUDED.pdf_url
+  WHERE billing.invoices.customer_id = EXCLUDED.customer_id
+    AND (billing.invoices.subscription_id IS NULL
+      OR billing.invoices.subscription_id = EXCLUDED.subscription_id)
   RETURNING id INTO v_invoice_id;
 
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'billing_invoice_identity_conflict' USING ERRCODE = 'P4B01';
+  END IF;
+
   INSERT INTO billing.payment_attempts (
-    provider, subscription_id, invoice_id, external_payment_id,
-    external_invoice_id, status, amount, currency, attempted_at, metadata
+    provider,
+    subscription_id,
+    invoice_id,
+    external_payment_id,
+    external_invoice_id,
+    status,
+    amount,
+    currency,
+    attempted_at,
+    metadata
   )
   VALUES (
-    p_provider, v_subscription_id, v_invoice_id,
-    NULLIF(btrim(p_external_payment_id), ''), p_external_invoice_id, 'paid',
-    p_amount_paid, p_currency, p_paid_at, COALESCE(p_payload, '{}'::jsonb)
+    p_provider,
+    v_subscription_id,
+    v_invoice_id,
+    NULLIF(btrim(p_external_payment_id), ''),
+    p_external_invoice_id,
+    'paid',
+    p_amount_paid,
+    p_currency,
+    p_paid_at,
+    COALESCE(p_payload, '{}'::jsonb)
   )
   ON CONFLICT (provider, external_payment_id)
     WHERE external_payment_id IS NOT NULL
   DO UPDATE
-  SET subscription_id = EXCLUDED.subscription_id,
-      invoice_id = EXCLUDED.invoice_id,
+  SET invoice_id = EXCLUDED.invoice_id,
       external_invoice_id = EXCLUDED.external_invoice_id,
       status = EXCLUDED.status,
       amount = EXCLUDED.amount,
       currency = EXCLUDED.currency,
       attempted_at = EXCLUDED.attempted_at,
-      metadata = EXCLUDED.metadata;
+      metadata = EXCLUDED.metadata
+  WHERE billing.payment_attempts.subscription_id = EXCLUDED.subscription_id
+    AND (billing.payment_attempts.invoice_id IS NULL
+      OR EXCLUDED.invoice_id IS NULL
+      OR billing.payment_attempts.invoice_id = EXCLUDED.invoice_id)
+    AND (billing.payment_attempts.external_invoice_id IS NULL
+      OR EXCLUDED.external_invoice_id IS NULL
+      OR billing.payment_attempts.external_invoice_id = EXCLUDED.external_invoice_id);
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'billing_payment_identity_conflict' USING ERRCODE = 'P4B01';
+  END IF;
 
   UPDATE billing.subscriptions AS subscription
   SET current_period_start = CASE
@@ -1482,35 +1615,22 @@ COMMENT ON FUNCTION "public"."replace_robot_config"("p_account_id" "uuid", "p_ro
 
 
 
-CREATE OR REPLACE FUNCTION "public"."request_account_deletion"() RETURNS "void"
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO ''
-    AS $$
-DECLARE
-  v_uid uuid := (SELECT auth.uid());
-BEGIN
-  IF v_uid IS NULL THEN
-    RAISE EXCEPTION 'not_authenticated' USING ERRCODE = '42501';
-  END IF;
-
-  UPDATE public.profiles
-  SET
-    deleted_at       = now(),
-    pending_deletion = true,
-    updated_at       = now()
-  WHERE id = v_uid;
-
-  UPDATE public.accounts
-  SET deleted_at = now(), updated_at = now()
-  WHERE created_by = v_uid AND type = 'personal' AND deleted_at IS NULL;
-END;
+CREATE OR REPLACE FUNCTION public.request_account_deletion()
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT public.delete_my_account();
 $$;
+
+COMMENT ON FUNCTION public.request_account_deletion() IS
+  'Compatibility entry point for delete_my_account(); applies the same ownership and session checks.';
 
 
 ALTER FUNCTION "public"."request_account_deletion"() OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "public"."request_account_deletion"() IS 'Marca el perfil + account personal del caller como soft-deleted. SECURITY DEFINER: authenticated no tiene UPDATE en accounts (revocado en migration 040000). El ownership se verifica con (SELECT auth.uid()). El job pg_cron hard-delete-old-accounts elimina tras 90 días. Next.js debe llamar supabase.auth.signOut() después de esta función.';
 
 
 
@@ -1622,8 +1742,7 @@ BEGIN
     birth_date   = CASE WHEN p_birth_date  IS NULL THEN birth_date  ELSE NULLIF(p_birth_date,  '')::date END,
     bio          = CASE WHEN p_bio         IS NULL THEN bio          ELSE NULLIF(p_bio,         '')       END,
     website_url  = CASE WHEN p_website_url IS NULL THEN website_url  ELSE NULLIF(p_website_url, '')       END,
-    company      = CASE WHEN p_company     IS NULL THEN company      ELSE NULLIF(p_company,     '')       END,
-    updated_at   = now()
+    company      = CASE WHEN p_company     IS NULL THEN company      ELSE NULLIF(p_company,     '')       END
   WHERE id = v_uid AND deleted_at IS NULL
   RETURNING * INTO v_row;
 
@@ -2378,7 +2497,7 @@ GRANT ALL ON FUNCTION "public"."revoke_my_session"("p_session_id" "uuid") TO "se
 
 
 GRANT MAINTAIN ON TABLE "public"."profiles" TO "anon";
-GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN,UPDATE ON TABLE "public"."profiles" TO "authenticated";
+GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."profiles" TO "authenticated";
 GRANT ALL ON TABLE "public"."profiles" TO "service_role";
 
 
@@ -3592,27 +3711,56 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.apply_subscription_updated(
-  p_provider text, p_external_event_id text, p_account_id uuid,
-  p_external_subscription_id text, p_plan_id uuid, p_status billing.subscription_status,
-  p_current_period_start timestamptz, p_current_period_end timestamptz,
-  p_cancel_at_period_end boolean, p_external_customer_id text, p_payload jsonb
-) RETURNS text
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  p_provider text,
+  p_external_event_id text,
+  p_account_id uuid,
+  p_external_subscription_id text,
+  p_plan_id uuid,
+  p_status billing.subscription_status,
+  p_current_period_start timestamptz,
+  p_current_period_end timestamptz,
+  p_cancel_at_period_end boolean,
+  p_external_customer_id text,
+  p_payload jsonb
+)
+RETURNS text
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_customer_id uuid; v_subscription_id uuid;
+DECLARE
+  v_customer_id uuid;
+  v_subscription_id uuid;
+  v_subscription_account_id uuid;
 BEGIN
-  SELECT subscription.id, subscription.customer_id INTO v_subscription_id, v_customer_id
+  SELECT subscription.id, subscription.customer_id, customer.account_id
+  INTO v_subscription_id, v_customer_id, v_subscription_account_id
   FROM billing.subscriptions AS subscription
   INNER JOIN billing.customers AS customer ON customer.id = subscription.customer_id
   WHERE subscription.provider = p_provider
-    AND subscription.external_subscription_id = p_external_subscription_id
-    AND customer.account_id = p_account_id;
-  IF v_subscription_id IS NULL THEN RAISE EXCEPTION 'billing_subscription_not_found'; END IF;
-  IF NOT billing.reserve_provider_event(v_customer_id, 'subscription_updated', p_provider,
-    p_external_event_id, p_payload) THEN RETURN 'duplicate'; END IF;
+    AND subscription.external_subscription_id = p_external_subscription_id;
+
+  IF v_subscription_id IS NULL THEN
+    RAISE EXCEPTION 'billing_subscription_not_found';
+  END IF;
+  IF v_subscription_account_id IS DISTINCT FROM p_account_id THEN
+    RAISE EXCEPTION 'billing_subscription_identity_conflict' USING ERRCODE = 'P4B01';
+  END IF;
+
+  IF NOT billing.reserve_provider_event(
+    v_customer_id,
+    'subscription_updated',
+    p_provider,
+    p_external_event_id,
+    p_payload
+  ) THEN
+    RETURN 'duplicate';
+  END IF;
+
   UPDATE billing.subscriptions AS subscription
-  SET plan_id = COALESCE(p_plan_id, plan_id), status = p_status,
+  SET plan_id = COALESCE(p_plan_id, plan_id),
+      status = p_status,
       current_period_start = CASE
         WHEN p_current_period_start IS NOT NULL
           AND p_current_period_end IS NOT NULL
@@ -3637,34 +3785,62 @@ BEGIN
       END,
       cancel_at_period_end = p_cancel_at_period_end
   WHERE subscription.id = v_subscription_id;
+
   UPDATE billing.customers
   SET external_id = COALESCE(NULLIF(btrim(p_external_customer_id), ''), external_id)
   WHERE id = v_customer_id;
+
   RETURN 'applied';
 END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.apply_subscription_canceled(
-  p_provider text, p_external_event_id text, p_account_id uuid,
-  p_external_subscription_id text, p_canceled_at timestamptz,
-  p_access_until timestamptz, p_payload jsonb
-) RETURNS text
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  p_provider text,
+  p_external_event_id text,
+  p_account_id uuid,
+  p_external_subscription_id text,
+  p_canceled_at timestamptz,
+  p_access_until timestamptz,
+  p_payload jsonb
+)
+RETURNS text
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_customer_id uuid; v_subscription_id uuid;
+DECLARE
+  v_customer_id uuid;
+  v_subscription_id uuid;
+  v_subscription_account_id uuid;
 BEGIN
-  SELECT subscription.id, subscription.customer_id INTO v_subscription_id, v_customer_id
+  SELECT subscription.id, subscription.customer_id, customer.account_id
+  INTO v_subscription_id, v_customer_id, v_subscription_account_id
   FROM billing.subscriptions AS subscription
   INNER JOIN billing.customers AS customer ON customer.id = subscription.customer_id
   WHERE subscription.provider = p_provider
-    AND subscription.external_subscription_id = p_external_subscription_id
-    AND customer.account_id = p_account_id;
-  IF v_subscription_id IS NULL THEN RAISE EXCEPTION 'billing_subscription_not_found'; END IF;
-  IF NOT billing.reserve_provider_event(v_customer_id, 'subscription_canceled', p_provider,
-    p_external_event_id, p_payload) THEN RETURN 'duplicate'; END IF;
+    AND subscription.external_subscription_id = p_external_subscription_id;
+
+  IF v_subscription_id IS NULL THEN
+    RAISE EXCEPTION 'billing_subscription_not_found';
+  END IF;
+  IF v_subscription_account_id IS DISTINCT FROM p_account_id THEN
+    RAISE EXCEPTION 'billing_subscription_identity_conflict' USING ERRCODE = 'P4B01';
+  END IF;
+
+  IF NOT billing.reserve_provider_event(
+    v_customer_id,
+    'subscription_canceled',
+    p_provider,
+    p_external_event_id,
+    p_payload
+  ) THEN
+    RETURN 'duplicate';
+  END IF;
+
   UPDATE billing.subscriptions AS subscription
-  SET status = 'canceled', canceled_at = COALESCE(p_canceled_at, now()),
+  SET status = 'canceled',
+      canceled_at = COALESCE(p_canceled_at, now()),
       current_period_end = CASE
         WHEN p_access_until IS NOT NULL
           AND (
@@ -3676,33 +3852,67 @@ BEGIN
       END,
       cancel_at_period_end = false
   WHERE subscription.id = v_subscription_id;
+
   RETURN 'applied';
 END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.apply_invoice_payment_failed(
-  p_provider text, p_external_event_id text, p_account_id uuid,
-  p_external_subscription_id text, p_external_invoice_id text,
-  p_external_payment_id text, p_status text, p_amount integer, p_currency char(3),
-  p_attempted_at timestamptz, p_failure_code text, p_failure_message text, p_payload jsonb
-) RETURNS text
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  p_provider text,
+  p_external_event_id text,
+  p_account_id uuid,
+  p_external_subscription_id text,
+  p_external_invoice_id text,
+  p_external_payment_id text,
+  p_status text,
+  p_amount integer,
+  p_currency char(3),
+  p_attempted_at timestamptz,
+  p_failure_code text,
+  p_failure_message text,
+  p_payload jsonb
+)
+RETURNS text
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_customer_id uuid; v_subscription_id uuid; v_invoice_id uuid;
+DECLARE
+  v_customer_id uuid;
+  v_subscription_id uuid;
+  v_subscription_account_id uuid;
+  v_invoice_id uuid;
+  v_invoice_customer_id uuid;
+  v_invoice_subscription_id uuid;
 BEGIN
   IF p_status <> 'failed' THEN RAISE EXCEPTION 'billing_invalid_payment_attempt_status'; END IF;
-  SELECT subscription.id, subscription.customer_id INTO v_subscription_id, v_customer_id
+  SELECT subscription.id, subscription.customer_id, customer.account_id
+  INTO v_subscription_id, v_customer_id, v_subscription_account_id
   FROM billing.subscriptions AS subscription
   INNER JOIN billing.customers AS customer ON customer.id = subscription.customer_id
   WHERE subscription.provider = p_provider
-    AND subscription.external_subscription_id = p_external_subscription_id
-    AND customer.account_id = p_account_id;
+    AND subscription.external_subscription_id = p_external_subscription_id;
   IF v_subscription_id IS NULL THEN RAISE EXCEPTION 'billing_subscription_not_found'; END IF;
-  IF NOT billing.reserve_provider_event(v_customer_id, 'invoice_payment_failed', p_provider,
-    p_external_event_id, p_payload) THEN RETURN 'duplicate'; END IF;
-  SELECT id INTO v_invoice_id FROM billing.invoices
+  IF v_subscription_account_id IS DISTINCT FROM p_account_id THEN
+    RAISE EXCEPTION 'billing_subscription_identity_conflict' USING ERRCODE = 'P4B01';
+  END IF;
+
+  IF NOT billing.reserve_provider_event(
+    v_customer_id, 'invoice_payment_failed', p_provider, p_external_event_id, p_payload
+  ) THEN RETURN 'duplicate'; END IF;
+
+  PERFORM billing.assert_event_invoice_identity(p_provider, p_external_invoice_id, v_subscription_id);
+
+  SELECT id, customer_id, subscription_id INTO v_invoice_id, v_invoice_customer_id, v_invoice_subscription_id
+  FROM billing.invoices
   WHERE provider = p_provider AND external_invoice_id = p_external_invoice_id;
+
+  IF FOUND AND (v_invoice_customer_id <> v_customer_id
+    OR (v_invoice_subscription_id IS NOT NULL AND v_invoice_subscription_id <> v_subscription_id)) THEN
+    RAISE EXCEPTION 'billing_invoice_identity_conflict' USING ERRCODE = 'P4B01';
+  END IF;
+
   INSERT INTO billing.payment_attempts (
     provider, subscription_id, invoice_id, external_payment_id, external_invoice_id,
     status, amount, currency, failure_code, failure_message, attempted_at, metadata
@@ -3710,38 +3920,81 @@ BEGIN
     p_provider, v_subscription_id, v_invoice_id, NULLIF(btrim(p_external_payment_id), ''),
     p_external_invoice_id, 'failed', p_amount, p_currency, p_failure_code,
     p_failure_message, p_attempted_at, COALESCE(p_payload, '{}'::jsonb)
-  ) ON CONFLICT (provider, external_payment_id) WHERE external_payment_id IS NOT NULL
+  ) ON CONFLICT (provider, external_payment_id)
+    WHERE external_payment_id IS NOT NULL
   DO UPDATE SET status = EXCLUDED.status, amount = EXCLUDED.amount,
     currency = EXCLUDED.currency, failure_code = EXCLUDED.failure_code,
     failure_message = EXCLUDED.failure_message, attempted_at = EXCLUDED.attempted_at,
-    metadata = EXCLUDED.metadata;
+    metadata = EXCLUDED.metadata
+  WHERE billing.payment_attempts.subscription_id = EXCLUDED.subscription_id
+    AND (billing.payment_attempts.invoice_id IS NULL
+      OR EXCLUDED.invoice_id IS NULL
+      OR billing.payment_attempts.invoice_id = EXCLUDED.invoice_id)
+    AND (billing.payment_attempts.external_invoice_id IS NULL
+      OR EXCLUDED.external_invoice_id IS NULL
+      OR billing.payment_attempts.external_invoice_id = EXCLUDED.external_invoice_id);
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'billing_payment_identity_conflict' USING ERRCODE = 'P4B01';
+  END IF;
   RETURN 'applied';
 END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.apply_payment_recovered(
-  p_provider text, p_external_event_id text, p_account_id uuid,
-  p_external_subscription_id text, p_external_invoice_id text,
-  p_external_payment_id text, p_status text, p_amount integer, p_currency char(3),
-  p_recovered_at timestamptz, p_payload jsonb
-) RETURNS text
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  p_provider text,
+  p_external_event_id text,
+  p_account_id uuid,
+  p_external_subscription_id text,
+  p_external_invoice_id text,
+  p_external_payment_id text,
+  p_status text,
+  p_amount integer,
+  p_currency char(3),
+  p_recovered_at timestamptz,
+  p_payload jsonb
+)
+RETURNS text
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_customer_id uuid; v_subscription_id uuid; v_invoice_id uuid;
+DECLARE
+  v_customer_id uuid;
+  v_subscription_id uuid;
+  v_subscription_account_id uuid;
+  v_invoice_id uuid;
+  v_invoice_customer_id uuid;
+  v_invoice_subscription_id uuid;
 BEGIN
   IF p_status <> 'recovered' THEN RAISE EXCEPTION 'billing_invalid_payment_attempt_status'; END IF;
-  SELECT subscription.id, subscription.customer_id INTO v_subscription_id, v_customer_id
+  SELECT subscription.id, subscription.customer_id, customer.account_id
+  INTO v_subscription_id, v_customer_id, v_subscription_account_id
   FROM billing.subscriptions AS subscription
   INNER JOIN billing.customers AS customer ON customer.id = subscription.customer_id
   WHERE subscription.provider = p_provider
-    AND subscription.external_subscription_id = p_external_subscription_id
-    AND customer.account_id = p_account_id;
+    AND subscription.external_subscription_id = p_external_subscription_id;
   IF v_subscription_id IS NULL THEN RAISE EXCEPTION 'billing_subscription_not_found'; END IF;
-  IF NOT billing.reserve_provider_event(v_customer_id, 'payment_recovered', p_provider,
-    p_external_event_id, p_payload) THEN RETURN 'duplicate'; END IF;
-  SELECT id INTO v_invoice_id FROM billing.invoices
+  IF v_subscription_account_id IS DISTINCT FROM p_account_id THEN
+    RAISE EXCEPTION 'billing_subscription_identity_conflict' USING ERRCODE = 'P4B01';
+  END IF;
+
+  IF NOT billing.reserve_provider_event(
+    v_customer_id, 'payment_recovered', p_provider, p_external_event_id, p_payload
+  ) THEN RETURN 'duplicate'; END IF;
+
+  PERFORM billing.assert_event_invoice_identity(p_provider, p_external_invoice_id, v_subscription_id);
+
+  SELECT id, customer_id, subscription_id INTO v_invoice_id, v_invoice_customer_id, v_invoice_subscription_id
+  FROM billing.invoices
   WHERE provider = p_provider AND external_invoice_id = p_external_invoice_id;
+
+  IF FOUND AND (v_invoice_customer_id <> v_customer_id
+    OR (v_invoice_subscription_id IS NOT NULL AND v_invoice_subscription_id <> v_subscription_id)) THEN
+    RAISE EXCEPTION 'billing_invoice_identity_conflict' USING ERRCODE = 'P4B01';
+  END IF;
+
   INSERT INTO billing.payment_attempts (
     provider, subscription_id, invoice_id, external_payment_id, external_invoice_id,
     status, amount, currency, attempted_at, metadata
@@ -3749,10 +4002,22 @@ BEGIN
     p_provider, v_subscription_id, v_invoice_id, NULLIF(btrim(p_external_payment_id), ''),
     p_external_invoice_id, 'recovered', p_amount, p_currency, p_recovered_at,
     COALESCE(p_payload, '{}'::jsonb)
-  ) ON CONFLICT (provider, external_payment_id) WHERE external_payment_id IS NOT NULL
+  ) ON CONFLICT (provider, external_payment_id)
+    WHERE external_payment_id IS NOT NULL
   DO UPDATE SET status = EXCLUDED.status, amount = EXCLUDED.amount,
     currency = EXCLUDED.currency, attempted_at = EXCLUDED.attempted_at,
-    metadata = EXCLUDED.metadata;
+    metadata = EXCLUDED.metadata
+  WHERE billing.payment_attempts.subscription_id = EXCLUDED.subscription_id
+    AND (billing.payment_attempts.invoice_id IS NULL
+      OR EXCLUDED.invoice_id IS NULL
+      OR billing.payment_attempts.invoice_id = EXCLUDED.invoice_id)
+    AND (billing.payment_attempts.external_invoice_id IS NULL
+      OR EXCLUDED.external_invoice_id IS NULL
+      OR billing.payment_attempts.external_invoice_id = EXCLUDED.external_invoice_id);
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'billing_payment_identity_conflict' USING ERRCODE = 'P4B01';
+  END IF;
   RETURN 'applied';
 END;
 $$;
@@ -3779,8 +4044,11 @@ CREATE OR REPLACE FUNCTION public.create_billing_provisional_subscription(
   p_account_id uuid,
   p_plan_id uuid,
   p_external_preapproval_id text
-) RETURNS text
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+)
+RETURNS text
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
@@ -3800,21 +4068,42 @@ BEGIN
   RETURNING id INTO v_customer_id;
 
   INSERT INTO billing.subscriptions (
-    customer_id, plan_id, status, current_period_start, current_period_end,
-    cancel_at_period_end, canceled_at, provider, external_subscription_id
-  ) VALUES (
-    v_customer_id, p_plan_id, 'incomplete', NULL, NULL, false, NULL,
-    'mercadopago', v_external_preapproval_id
-  ) ON CONFLICT (provider, external_subscription_id)
+    customer_id,
+    plan_id,
+    status,
+    current_period_start,
+    current_period_end,
+    cancel_at_period_end,
+    canceled_at,
+    provider,
+    external_subscription_id
+  )
+  VALUES (
+    v_customer_id,
+    p_plan_id,
+    'incomplete',
+    NULL,
+    NULL,
+    false,
+    NULL,
+    'mercadopago',
+    v_external_preapproval_id
+  )
+  ON CONFLICT (provider, external_subscription_id)
     WHERE external_subscription_id IS NOT NULL
-  DO UPDATE SET
-    customer_id = EXCLUDED.customer_id,
-    plan_id = EXCLUDED.plan_id,
-    status = EXCLUDED.status,
-    current_period_start = NULL,
-    current_period_end = NULL,
-    cancel_at_period_end = false,
-    canceled_at = NULL;
+  DO NOTHING;
+
+  PERFORM 1
+  FROM billing.subscriptions
+  WHERE provider = 'mercadopago'
+    AND external_subscription_id = v_external_preapproval_id
+    AND customer_id = v_customer_id
+    AND plan_id = p_plan_id
+  FOR SHARE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'billing_checkout_remote_identity_already_claimed';
+  END IF;
 
   RETURN 'applied';
 END;
@@ -3960,9 +4249,14 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.resolve_billing_checkout_reference(
-  p_external_reference uuid, p_external_subscription_id text
+  p_external_reference uuid,
+  p_external_subscription_id text
 ) RETURNS TABLE(account_id uuid, checkout_intent_id uuid, subscription_id uuid)
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
 DECLARE
   v_intent billing.checkout_intents%ROWTYPE;
   v_account_id uuid;
@@ -3971,34 +4265,53 @@ BEGIN
   IF NULLIF(btrim(p_external_subscription_id), '') IS NULL THEN
     RAISE EXCEPTION 'billing_required_external_subscription_id_missing';
   END IF;
-  SELECT * INTO v_intent FROM billing.checkout_intents
-  WHERE id = p_external_reference AND provider = 'mercadopago' FOR UPDATE;
+
+  SELECT * INTO v_intent
+  FROM billing.checkout_intents
+  WHERE id = p_external_reference
+    AND provider = 'mercadopago'
+  FOR UPDATE;
+
   IF FOUND THEN
     IF v_intent.external_subscription_id IS NOT NULL
       AND v_intent.external_subscription_id <> btrim(p_external_subscription_id) THEN
-      RAISE EXCEPTION 'billing_checkout_remote_identity_mismatch';
+      RAISE EXCEPTION 'billing_subscription_identity_conflict' USING ERRCODE = 'P4B01';
     END IF;
     IF v_intent.external_subscription_id IS NULL THEN
-      PERFORM private.attach_billing_checkout_remote(v_intent.id, p_external_subscription_id, NULL);
+      BEGIN
+        PERFORM private.attach_billing_checkout_remote(v_intent.id, p_external_subscription_id, NULL);
+      EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM <> 'billing_checkout_remote_identity_already_claimed' THEN RAISE; END IF;
+        RAISE EXCEPTION 'billing_subscription_identity_conflict' USING ERRCODE = 'P4B01';
+      END;
     END IF;
-    SELECT subscription.id INTO v_subscription_id
+
+    SELECT customer.account_id, subscription.id INTO v_account_id, v_subscription_id
     FROM billing.subscriptions AS subscription
     INNER JOIN billing.customers AS customer ON customer.id = subscription.customer_id
-    WHERE customer.account_id = v_intent.account_id
-      AND subscription.provider = 'mercadopago'
+    WHERE subscription.provider = 'mercadopago'
       AND subscription.external_subscription_id = btrim(p_external_subscription_id);
+
     IF v_subscription_id IS NOT NULL THEN
+      IF v_account_id IS DISTINCT FROM v_intent.account_id THEN
+        RAISE EXCEPTION 'billing_subscription_identity_conflict' USING ERRCODE = 'P4B01';
+      END IF;
       RETURN QUERY SELECT v_intent.account_id, v_intent.id, v_subscription_id;
     END IF;
     RETURN;
   END IF;
-  SELECT customer.account_id, subscription.id INTO v_account_id, v_subscription_id
+
+  SELECT customer.account_id, subscription.id
+  INTO v_account_id, v_subscription_id
   FROM billing.subscriptions AS subscription
   INNER JOIN billing.customers AS customer ON customer.id = subscription.customer_id
-  WHERE customer.account_id = p_external_reference
-    AND subscription.provider = 'mercadopago'
+  WHERE subscription.provider = 'mercadopago'
     AND subscription.external_subscription_id = btrim(p_external_subscription_id);
-  IF v_account_id IS NOT NULL AND v_subscription_id IS NOT NULL THEN
+
+  IF v_subscription_id IS NOT NULL THEN
+    IF v_account_id IS DISTINCT FROM p_external_reference THEN
+      RAISE EXCEPTION 'billing_subscription_identity_conflict' USING ERRCODE = 'P4B01';
+    END IF;
     RETURN QUERY SELECT v_account_id, NULL::uuid, v_subscription_id;
   END IF;
 END;
@@ -4375,7 +4688,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
 CREATE OR REPLACE FUNCTION public.apply_billing_recovery_result(p_job_id uuid,p_lease_token uuid,p_result jsonb)
 RETURNS TABLE(status text,anomaly_created boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $$
-DECLARE v_job billing.recovery_jobs%ROWTYPE; v_event jsonb; v_observation jsonb; v_kind text; v_plan_id uuid;
+DECLARE v_job billing.recovery_jobs%ROWTYPE; v_event jsonb; v_observation jsonb; v_kind text; v_plan_id uuid; v_conflict text; v_conflict_resource text; v_account_id uuid; v_correlation_failed boolean := false;
 BEGIN
  SELECT * INTO v_job FROM billing.recovery_jobs WHERE id=p_job_id FOR UPDATE;
  IF NOT FOUND OR v_job.status<>'processing' OR p_lease_token IS NULL
@@ -4392,6 +4705,17 @@ BEGIN
  IF v_event->>'type'='subscription_created' OR v_event->>'externalPriceId' IS NOT NULL THEN
  SELECT plan_id INTO v_plan_id FROM public.resolve_billing_plan_by_external_price(v_job.provider,v_event->>'externalPriceId');
  IF v_plan_id IS NULL THEN RAISE EXCEPTION 'billing_recovery_result_invalid'; END IF;
+ END IF;
+BEGIN
+ IF v_job.provider = 'mercadopago' THEN
+   SELECT resolved.account_id INTO v_account_id
+   FROM public.resolve_billing_checkout_reference(
+     (v_event->>'accountId')::uuid, v_event->>'externalSubscriptionId'
+   ) AS resolved;
+   IF v_account_id IS NULL THEN
+     RAISE EXCEPTION 'billing_recovery_correlation_missing' USING ERRCODE = 'P4B02';
+   END IF;
+   v_event := jsonb_set(v_event, '{accountId}', to_jsonb(v_account_id));
  END IF;
 IF v_event->>'type'='subscription_created' THEN
  PERFORM public.apply_subscription_created(p_provider => v_event->>'provider',
@@ -4467,13 +4791,36 @@ p_currency => v_event->>'currency',
 p_recovered_at => (v_event->>'recoveredAt')::timestamptz,
 p_payload => v_event->'raw');
  ELSE RAISE EXCEPTION 'billing_recovery_result_invalid'; END IF;
+ EXCEPTION
+ WHEN SQLSTATE 'P4B02' THEN
+   v_correlation_failed := true;
+   v_kind := 'error';
+ WHEN SQLSTATE 'P4B01' THEN
+   GET STACKED DIAGNOSTICS v_conflict = MESSAGE_TEXT;
+   v_conflict_resource := CASE v_conflict
+     WHEN 'billing_subscription_identity_conflict' THEN 'subscription:' || (v_event->>'externalSubscriptionId')
+     WHEN 'billing_invoice_identity_conflict' THEN 'invoice:' || (v_event->>'externalInvoiceId')
+     WHEN 'billing_payment_identity_conflict' THEN 'payment:' || btrim(v_event->>'externalPaymentId')
+   END;
+   IF v_conflict_resource IS NULL THEN RAISE; END IF;
+   PERFORM public.upsert_billing_financial_anomaly(
+     v_job.provider, 'status_divergence', v_conflict_resource, 'billing_identity_conflict'
+   );
+   v_kind := 'anomaly';
+ END;
  ELSIF v_kind='anomaly' THEN
  v_observation:=p_result->'observation';
  IF jsonb_typeof(v_observation) IS DISTINCT FROM 'object' OR (v_observation->>'externalResourceId') IS DISTINCT FROM v_job.resource_id OR v_observation->>'anomalyType' IS NULL THEN RAISE EXCEPTION 'billing_recovery_result_invalid'; END IF;
  PERFORM public.upsert_billing_financial_anomaly(v_job.provider,v_observation->>'anomalyType',v_job.resource_id,v_observation->>'observedStatus',NULL,NULL,(v_observation->>'originalAmount')::integer,(v_observation->>'affectedAmount')::integer,v_observation->>'currency');
  ELSIF v_kind='error' AND (p_result->>'errorCode' IS NULL OR (p_result->>'errorCode')!~'^[a-z_]{1,100}$') THEN RAISE EXCEPTION 'billing_recovery_result_invalid';
  END IF;
- RETURN QUERY SELECT * FROM public.complete_billing_recovery_job(p_job_id,v_kind,CASE WHEN v_kind='pending' THEN 'payment_still_pending' ELSE p_result->>'errorCode' END);
+ RETURN QUERY
+ SELECT completion.status, completion.anomaly_created OR v_conflict_resource IS NOT NULL
+ FROM public.complete_billing_recovery_job(p_job_id, v_kind, CASE
+   WHEN v_correlation_failed THEN 'provider_recovery_failed'
+   WHEN v_kind = 'pending' THEN 'payment_still_pending'
+   ELSE p_result->>'errorCode'
+ END) AS completion;
  UPDATE billing.recovery_jobs SET lease_token=NULL,lease_expires_at=NULL WHERE id=p_job_id;
 END;
 $$;
@@ -4612,18 +4959,20 @@ ALTER FUNCTION public.ensure_initial_organization() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.ensure_initial_organization() FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.ensure_initial_organization() TO authenticated;
 
--- Preserve existing column grants while restricting the added server state.
-DO $$
-DECLARE v_columns text;
-BEGIN
-  SELECT string_agg(quote_ident(attname), ', ' ORDER BY attnum) INTO v_columns
-  FROM pg_catalog.pg_attribute
-  WHERE attrelid = 'public.profiles'::regclass AND attnum > 0 AND NOT attisdropped
-    AND attname <> 'organization_entry_state';
-  REVOKE UPDATE ON public.profiles FROM authenticated;
-  EXECUTE format('GRANT UPDATE (%s) ON public.profiles TO authenticated', v_columns);
-END;
-$$;
+REVOKE UPDATE ON public.profiles FROM authenticated;
+
+-- Table-level REVOKE does not remove the earlier column grants.
+REVOKE UPDATE (
+  id, given_name, family_name, display_name, avatar_url, locale, timezone,
+  phone_number, created_at, updated_at, metadata, deleted_at, active_account_id,
+  onboarding_completed, pending_deletion, analytics_consent, birth_date, bio,
+  website_url, company, organization_entry_state
+) ON public.profiles FROM authenticated;
+
+GRANT UPDATE (
+  given_name, family_name, avatar_url, locale, timezone, phone_number,
+  birth_date, bio, website_url, company, analytics_consent
+) ON public.profiles TO authenticated;
 
 CREATE FUNCTION public.get_my_organization_quota()
 RETURNS TABLE (owned_count integer, organization_limit integer)

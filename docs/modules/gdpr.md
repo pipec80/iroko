@@ -14,9 +14,8 @@ usuario logueado (no requieren ser platform admin):
   plataforma sabe del usuario — perfil, memberships, billing de su cuenta personal, sesiones
   activas, notificaciones, conteo de API keys creadas, y su rastro de auditoría.
 - **Eliminar mi cuenta** (Art. 17, derecho al olvido): evoluciona el borrado que ya existía
-  (`request_account_deletion`, soft-delete de 90 días) agregando un guardrail — no te deja
-  borrarte si sos el único owner de una cuenta de equipo — y revocando todas tus sesiones
-  activas de inmediato, no cuando expiren solas.
+  con un soft-delete de 90 días. Si eres el único propietario de una cuenta de equipo,
+  debes transferirla primero. Al aceptar la supresión, se revocan tus sesiones persistidas.
 
 **Lo que NO incluye esta tarea:**
 
@@ -54,7 +53,7 @@ usuario logueado (no requieren ser platform admin):
 │ Delete: Security tab → deleteAccountAction() → delete_my_account()   │
 │  1. ¿Único owner de alguna cuenta type='team'? → sole_owner_must_    │
 │     transfer (DETAIL = nombres de las cuentas), no se borra nada     │
-│  2. PERFORM request_account_deletion() (soft-delete ya existente)    │
+│  2. Marcar el perfil y la cuenta personal para supresión            │
 │  3. DELETE FROM auth.sessions WHERE user_id = caller                 │
 └─────────────────────────────────────────────────────────────────────┘
                               ↓ (90 días después, cron nocturno)
@@ -70,12 +69,11 @@ usuario logueado (no requieren ser platform admin):
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-### Por qué `delete_my_account()` es un wrapper, no un reemplazo
+### Entradas de supresión
 
-`request_account_deletion()` ya existía (soft-delete de perfil + cuenta personal) y tiene otros
-callers. `delete_my_account()` es el nombre público que pide GDPR y el que consume la UI nueva
-— agrega el guardrail de sole-owner y la revocación de sesiones, y por dentro llama al RPC
-viejo en vez de duplicar su lógica.
+`delete_my_account()` concentra la comprobación de propietario único, el marcado de perfil y
+cuenta personal y la revocación de sesiones persistidas. La interfaz usa esa función.
+`request_account_deletion()` conserva la firma histórica como alias y aplica las mismas garantías.
 
 ### El bug que este trabajo destapó (y arregló en un PR aparte)
 
@@ -125,7 +123,8 @@ nulo (`not_authenticated`). Shape devuelto: `exported_at`, `profile` (sin `metad
 **`public.delete_my_account() RETURNS void`** — `SECURITY DEFINER`. Gate: `auth.uid()` no nulo
 (`not_authenticated`). Bloquea con `sole_owner_must_transfer` (`ERRCODE='P0001'`, `DETAIL` =
 nombres de las cuentas bloqueantes) si el caller es único owner de alguna cuenta `type='team'`.
-Si no, `PERFORM request_account_deletion()` + `DELETE FROM auth.sessions WHERE user_id = caller`.
+Al aceptar, marca el perfil y la cuenta personal y elimina las filas del usuario en
+`auth.sessions` dentro de la misma transacción.
 
 ### Cron
 

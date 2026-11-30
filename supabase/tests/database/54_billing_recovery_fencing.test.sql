@@ -2,7 +2,7 @@ BEGIN;
 SET LOCAL statement_timeout='30s';
 SET LOCAL search_path=public,extensions;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(27);
+SELECT plan(37);
 CREATE EXTENSION IF NOT EXISTS dblink WITH SCHEMA extensions;
 -- Run exclusively without workers. Include future work whose backoff may expire.
 DO $guard$
@@ -93,5 +93,66 @@ SELECT is((SELECT count(*) FROM billing.invoices WHERE external_invoice_id='invo
 SELECT is((SELECT current_period_end FROM billing.subscriptions WHERE id='00000000-0000-0000-0000-000000005430'),'2026-11-01'::timestamptz,'valid owner advances paid-through');
 
 SELECT is((SELECT jsonb_agg(to_jsonb(j) ORDER BY j.id) FROM billing.recovery_jobs j JOIN foreign_jobs_before b USING(id)),(SELECT jsonb_agg(to_jsonb(b) ORDER BY b.id) FROM foreign_jobs_before b),'foreign jobs unchanged');
+INSERT INTO billing.customers(id,account_id,provider)
+VALUES('00000000-0000-0000-0000-000000005421','00000000-0000-0000-0000-000000005401','mercadopago');
+INSERT INTO billing.subscriptions(customer_id,plan_id,status,provider,external_subscription_id)
+VALUES('00000000-0000-0000-0000-000000005421',
+  (SELECT id FROM billing.plans WHERE slug='pro' AND "interval"='month'),'active','mercadopago','pa-54-other');
+INSERT INTO billing.recovery_jobs(provider,resource_type,resource_id,reason,external_event_id,status,lease_token,lease_expires_at)
+VALUES('mercadopago','payment','p54-conflict','payment_pending','evt-conflict54','processing',gen_random_uuid(),clock_timestamp()+interval '5 minutes');
+CREATE TEMP TABLE conflict_result AS
+SELECT job.id, job.lease_token, result.payload || jsonb_build_object('event',
+  (result.payload->'event') || '{"accountId":"00000000-0000-0000-0000-000000005401","externalEventId":"evt-conflict54","externalSubscriptionId":"pa-54-other","externalPaymentId":"p54-conflict","amountPaid":100}'::jsonb
+) AS payload
+FROM billing.recovery_jobs job CROSS JOIN event_result result
+WHERE job.resource_id = 'p54-conflict';
+
+SELECT throws_ok(format('SELECT * FROM public.apply_billing_recovery_result(%L,%L,%L)',
+  (SELECT id FROM conflict_result),gen_random_uuid(),(SELECT payload FROM conflict_result)),
+  'P0001','billing_recovery_lease_not_owned','unowned lease cannot record an identity conflict');
+SELECT is((SELECT count(*) FROM billing.financial_anomalies WHERE external_resource_id='invoice:invoice54'),
+  0::bigint,'unowned lease leaves no conflict record');
+SELECT is((SELECT applied.status FROM conflict_result c
+  CROSS JOIN LATERAL public.apply_billing_recovery_result(c.id,c.lease_token,c.payload) applied),
+  'resolved','lease owner resolves conflict as an anomaly');
+SELECT is((SELECT count(*) FROM billing.financial_anomalies
+  WHERE external_resource_id='invoice:invoice54' AND observed_status='billing_identity_conflict'),
+  1::bigint,'the conflict remains recorded after financial changes roll back');
+SELECT is((SELECT count(*) FROM billing.events WHERE provider='mercadopago' AND external_event_id='evt-conflict54'),
+  0::bigint,'the conflicting event is not marked as processed');
+SELECT is((SELECT amount_paid FROM billing.invoices WHERE provider='mercadopago' AND external_invoice_id='invoice54'),
+  19990,'the original invoice amount is unchanged');
+
+INSERT INTO billing.recovery_jobs(provider,resource_type,resource_id,reason,external_event_id,status,attempt_count,lease_token,lease_expires_at)
+VALUES
+  ('mercadopago','payment','p54-wrong-reference','payment_pending','evt-wrong-ref54','processing',1,gen_random_uuid(),clock_timestamp()+interval '5 minutes'),
+  ('mercadopago','payment','p54-missing-reference','payment_pending','evt-missing-ref54','processing',1,gen_random_uuid(),clock_timestamp()+interval '5 minutes');
+CREATE TEMP TABLE correlation_results AS
+SELECT job.id, job.lease_token, job.resource_id, result.payload || jsonb_build_object('event',
+  (result.payload->'event') || jsonb_build_object(
+    'accountId','00000000-0000-0000-0000-000000005401', 'externalEventId',job.external_event_id,
+    'externalPaymentId',job.resource_id, 'externalSubscriptionId',
+    CASE job.resource_id WHEN 'p54-wrong-reference' THEN 'pa-54' ELSE 'pa-54-missing' END
+  )
+) AS payload
+FROM billing.recovery_jobs job CROSS JOIN event_result result
+WHERE job.resource_id IN ('p54-wrong-reference','p54-missing-reference');
+
+SELECT results_eq($$
+  SELECT applied.status, applied.anomaly_created FROM correlation_results c
+  CROSS JOIN LATERAL public.apply_billing_recovery_result(c.id,c.lease_token,c.payload) applied
+  WHERE c.resource_id='p54-wrong-reference'
+$$, $$VALUES ('resolved'::text,true)$$, 'wrong-account correlation resolves as a reported anomaly');
+SELECT is((SELECT count(*) FROM billing.financial_anomalies
+  WHERE external_resource_id='subscription:pa-54' AND observed_status='billing_identity_conflict'),
+  1::bigint,'wrong-account correlation records the disputed identity');
+SELECT results_eq($$
+  SELECT applied.status, applied.anomaly_created FROM correlation_results c
+  CROSS JOIN LATERAL public.apply_billing_recovery_result(c.id,c.lease_token,c.payload) applied
+  WHERE c.resource_id='p54-missing-reference'
+$$, $$VALUES ('pending'::text,false)$$, 'missing correlation remains retryable');
+SELECT is((SELECT count(*) FROM billing.events WHERE external_event_id IN ('evt-wrong-ref54','evt-missing-ref54')),
+  0::bigint,'neither correlation outcome marks a financial event as processed');
+
 SELECT * FROM finish();
 ROLLBACK;

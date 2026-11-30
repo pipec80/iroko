@@ -1,5 +1,12 @@
 import type { ProviderName, SubscriptionStatus } from './types';
 
+/** A provider identity is already linked to an incompatible billing record. */
+export class BillingIdentityConflict extends Error {
+  constructor(readonly resourceId: string) {
+    super('billing_identity_conflict');
+  }
+}
+
 interface BillingEventBase {
   provider: ProviderName;
   externalEventId: string;
