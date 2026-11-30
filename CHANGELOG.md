@@ -8,6 +8,22 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 
 ---
 
+## [1.9.0](https://github.com/pipec80/iroko/compare/iroko-v1.8.0...iroko-v1.9.0) (2026-11-30)
+
+### Features
+
+- Added data export and account deletion, platform announcements, and cookie consent.
+- Added organization creation and switching, membership roles, ownership transfer, and invitations.
+- Added the provider-neutral billing core, Mercado Pago checkout and recovery, and payment status visibility.
+- Connected product analytics, the email queue, and operational checks for the reusable SaaS core.
+
+### Bug Fixes
+
+- Corrected MFA recovery, session cookie refresh, and organization entry flows.
+- Restricted profile writes to editable fields and aligned both account-deletion entry points.
+- Protected the original billing account and subscription when provider events disagree, and retained a record of detected discrepancies.
+- Fixed the provider-price trigger search path and expanded authorization regression coverage.
+
 ## [1.8.0](https://github.com/pipec80/iroko/compare/iroko-v1.7.0...iroko-v1.8.0) (2026-07-22)
 
 
