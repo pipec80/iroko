@@ -2,7 +2,6 @@ import { logger } from '@/lib/logger';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { captureException, withScope } from '@sentry/nextjs';
 
-import type { NormalizedBillingEvent } from './events';
 import { serializeRecoveryResult } from './recovery-result';
 import type { RecoveryResultInput } from './recovery-result';
 import { getPaymentProvider } from './registry';
@@ -37,12 +36,15 @@ function safeRecoveryErrorCode(error: unknown): string {
   return 'provider_recovery_failed';
 }
 
-async function applyResult(job: RecoveryJob, result: RecoveryResultInput): Promise<CompletionRow> {
+async function applyResult(
+  job: RecoveryJob,
+  payload: ReturnType<typeof serializeRecoveryResult>,
+): Promise<CompletionRow> {
   const admin = createAdminClient();
   const { data, error } = await admin.rpc('apply_billing_recovery_result', {
     p_job_id: job.id,
     p_lease_token: job.lease_token,
-    p_result: serializeRecoveryResult(result),
+    p_result: payload,
   });
   if (error?.message.includes('billing_recovery_lease_not_owned')) {
     throw new Error('billing_recovery_lease_not_owned');
@@ -52,20 +54,6 @@ async function applyResult(job: RecoveryJob, result: RecoveryResultInput): Promi
     throw new Error('billing_recovery_completion_failed');
   }
   return { status: row.status as CompletionRow['status'], anomaly_created: row.anomaly_created };
-}
-
-async function correlateRecoveredEvent(
-  event: NormalizedBillingEvent,
-): Promise<NormalizedBillingEvent> {
-  if (event.provider !== 'mercadopago') return event;
-  const admin = createAdminClient();
-  const { data, error } = await admin.rpc('resolve_billing_checkout_reference', {
-    p_external_reference: event.accountId,
-    p_external_subscription_id: event.externalSubscriptionId,
-  });
-  const accountId = data?.[0]?.account_id;
-  if (error || !accountId) throw new Error('billing_recovery_correlation_failed');
-  return { ...event, accountId };
 }
 
 function alertExhausted(provider: string): void {
@@ -87,6 +75,7 @@ async function processRecoveryJob(
 ): Promise<Omit<BillingRecoverySummary, 'claimed'>> {
   const result = { resolved: 0, retried: 0, exhausted: 0, anomalous: 0, skipped: 0 };
   let recovered: RecoveryResultInput;
+  let payload: ReturnType<typeof serializeRecoveryResult>;
   try {
     const provider = getPaymentProvider(job.provider);
     if (!provider.recoverResource) {
@@ -97,22 +86,22 @@ async function processRecoveryJob(
         resourceType: job.resource_type,
         resourceId: job.resource_id,
       });
-      if (recovered.kind === 'event')
-        recovered = { kind: 'event', event: await correlateRecoveredEvent(recovered.event) };
     }
+    payload = serializeRecoveryResult(recovered);
   } catch (error) {
     recovered = { kind: 'error', errorCode: safeRecoveryErrorCode(error) };
+    payload = serializeRecoveryResult(recovered);
   }
   // Persistence failures never fall back to another write: only this token may commit effects.
   try {
-    const completion = await applyResult(job, recovered);
+    const completion = await applyResult(job, payload);
     if (completion.status === 'exhausted') {
       result.exhausted = 1;
       if (completion.anomaly_created) alertExhausted(job.provider);
     } else if (completion.status === 'pending') result.retried = 1;
     else if (!result.skipped) {
       result.resolved = 1;
-      if (recovered.kind === 'anomaly') result.anomalous = 1;
+      if (recovered.kind === 'anomaly' || completion.anomaly_created) result.anomalous = 1;
     }
   } catch (error) {
     if (!(error instanceof Error) || error.message !== 'billing_recovery_lease_not_owned')

@@ -6,7 +6,7 @@
 -- Run with: pnpm supa:test
 
 BEGIN;
-SELECT plan(14);
+SELECT plan(25);
 
 -- ── Seed ───────────────────────────────────────────────────────────────
 -- 2801: exports their own data (gets an api_key + an audit log row to check).
@@ -54,7 +54,12 @@ VALUES ('00000000-0000-0000-0000-000000002801', 'create', 'api_keys', 'gdpr-test
   '00000000-0000-0000-0000-000000002801', now());
 
 INSERT INTO auth.sessions (id, user_id, created_at, updated_at, not_after)
-VALUES (gen_random_uuid(), '00000000-0000-0000-0000-000000002805', now(), now(), now() + interval '1 day');
+VALUES
+  ('00000000-0000-0000-0000-000000002851', '00000000-0000-0000-0000-000000002805', now(), now(), now() + interval '1 day'),
+  ('00000000-0000-0000-0000-000000002852', '00000000-0000-0000-0000-000000002805', now(), now(), now() + interval '1 day'),
+  ('00000000-0000-0000-0000-000000002853', '00000000-0000-0000-0000-000000002804', now(), now(), now() + interval '1 day'),
+  ('00000000-0000-0000-0000-000000002854', '00000000-0000-0000-0000-000000002801', now(), now(), now() + interval '1 day'),
+  ('00000000-0000-0000-0000-000000002855', '00000000-0000-0000-0000-000000002802', now(), now(), now() + interval '1 day');
 
 -- ============================================================================
 -- 1. export_my_data() requires auth.
@@ -144,6 +149,24 @@ SET LOCAL role authenticated;
 SELECT set_config('request.jwt.claims',
   json_build_object('sub', '00000000-0000-0000-0000-000000002805', 'role', 'authenticated')::text,
   true);
+SELECT results_eq(
+  $$SELECT id FROM public.list_my_sessions() ORDER BY id$$,
+  $$VALUES ('00000000-0000-0000-0000-000000002851'::uuid), ('00000000-0000-0000-0000-000000002852'::uuid)$$,
+  'the session list only returns sessions that belong to the caller'
+);
+SELECT throws_ok(
+  $$SELECT public.revoke_my_session('00000000-0000-0000-0000-000000002853')$$,
+  'P0002', 'session_not_found', 'the caller cannot revoke another user''s session'
+);
+SELECT lives_ok(
+  $$SELECT public.revoke_my_session('00000000-0000-0000-0000-000000002851')$$,
+  'the caller can revoke their own session'
+);
+SELECT results_eq(
+  $$SELECT id FROM public.list_my_sessions()$$,
+  $$VALUES ('00000000-0000-0000-0000-000000002852'::uuid)$$,
+  'revoking one session preserves the other session'
+);
 SELECT lives_ok(
   $$SELECT public.delete_my_account()$$,
   'delete_my_account succeeds for a plain user with only a personal account'
@@ -154,6 +177,33 @@ SELECT is(
   0,
   'delete_my_account revokes every active session of the caller'
 );
+
+SET LOCAL role authenticated;
+SELECT set_config('request.jwt.claims', '{"role":"authenticated"}', true);
+SELECT throws_ok('SELECT public.request_account_deletion()', '42501', 'not_authenticated',
+  'the compatibility entry requires an authenticated identity');
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000002802","role":"authenticated"}', true);
+SELECT throws_ok('SELECT public.request_account_deletion()', 'P0001', 'sole_owner_must_transfer',
+  'the compatibility entry blocks a sole team owner');
+RESET role;
+SELECT ok(
+  EXISTS (SELECT FROM public.profiles WHERE id = '00000000-0000-0000-0000-000000002802' AND deleted_at IS NULL AND NOT pending_deletion)
+  AND EXISTS (SELECT FROM public.accounts WHERE id = '00000000-0000-0000-0000-000000002802' AND deleted_at IS NULL)
+  AND EXISTS (SELECT FROM auth.sessions WHERE id = '00000000-0000-0000-0000-000000002855'),
+  'sole-owner rejection preserves the profile, personal account, and session');
+
+SET LOCAL role authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000002801","role":"authenticated"}', true);
+SELECT lives_ok('SELECT public.request_account_deletion()', 'the compatibility entry accepts eligible self-deletion');
+RESET role;
+SELECT ok(
+  EXISTS (SELECT FROM public.profiles WHERE id = '00000000-0000-0000-0000-000000002801' AND deleted_at IS NOT NULL AND pending_deletion)
+  AND EXISTS (SELECT FROM public.accounts WHERE id = '00000000-0000-0000-0000-000000002801' AND deleted_at IS NOT NULL),
+  'the compatibility entry marks both the profile and personal account');
+SELECT ok(NOT EXISTS (SELECT FROM auth.sessions WHERE id = '00000000-0000-0000-0000-000000002854'),
+  'the compatibility entry revokes the requester session');
+SELECT ok(EXISTS (SELECT FROM auth.sessions WHERE id = '00000000-0000-0000-0000-000000002853'),
+  'both deletion entry points preserve another user session');
 
 -- ============================================================================
 -- 12-13. anon has no access to either RPC.

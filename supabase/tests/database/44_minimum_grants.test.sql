@@ -114,7 +114,6 @@ SELECT is((SELECT coalesce(array_agg(format('%I.%I', n.nspname, c.relname) ORDER
 
 SELECT ok(has_table_privilege('authenticated', 'public.profiles', 'SELECT'), 'authenticated retains SELECT on public.profiles');
 
--- The initial organization migration preserves UPDATE on existing profile columns.
 SELECT is(
   (SELECT ARRAY(
     SELECT attname::text
@@ -122,18 +121,19 @@ SELECT is(
     WHERE attrelid = 'public.profiles'::regclass
       AND attnum > 0
       AND NOT attisdropped
-      AND attname <> 'organization_entry_state'
-      AND NOT has_column_privilege('authenticated', attrelid, attnum, 'UPDATE')
-    ORDER BY attnum
+      AND has_column_privilege('authenticated', attrelid, attnum, 'UPDATE')
+    ORDER BY attname COLLATE "C"
   )),
-  ARRAY[]::text[],
-  'authenticated retains UPDATE on existing profile columns'
+  ARRAY[
+    'analytics_consent', 'avatar_url', 'bio', 'birth_date', 'company',
+    'family_name', 'given_name', 'locale', 'phone_number', 'timezone', 'website_url'
+  ]::text[],
+  'authenticated can update exactly the editable profile columns and analytics consent'
 );
 
--- This also fails if a table-level grant restores access to the protected column.
 SELECT ok(
-  NOT has_column_privilege('authenticated', 'public.profiles', 'organization_entry_state', 'UPDATE'),
-  'authenticated cannot update the server-controlled organization entry state'
+  NOT has_table_privilege('authenticated', 'public.profiles', 'UPDATE'),
+  'authenticated has no table-level profile UPDATE privilege'
 );
 
 SELECT ok(has_table_privilege('authenticated', 'public.projects', 'SELECT'), 'authenticated retains SELECT on public.projects');

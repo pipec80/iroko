@@ -65,6 +65,7 @@ vi.mock('@/env', () => ({
   },
 }));
 
+import { BillingIdentityConflict } from '../events';
 import { handleProviderWebhook } from '../webhook-handler';
 
 const validEvent = {
@@ -489,6 +490,26 @@ describe('handleProviderWebhook', () => {
     },
   );
 
+  it.each([
+    [null, { status: 200, body: { result: 'financial_anomaly_observed' } }],
+    [{ code: 'XX000' }, { status: 500, body: { error: 'billing_anomaly_persistence_failed' } }],
+  ])(
+    'acknowledges an identity conflict only when the anomaly write succeeds (%j)',
+    async (error, expected) => {
+      mocks.verifyWebhook.mockResolvedValue(validEvent);
+      mocks.reduceBillingEvent.mockRejectedValue(new BillingIdentityConflict('subscription:sub_1'));
+      mocks.adminRpc.mockResolvedValue({ data: null, error });
+
+      await expect(handleProviderWebhook('mock', '{}', 'sig')).resolves.toEqual(expected);
+      expect(mocks.adminRpc).toHaveBeenCalledWith('upsert_billing_financial_anomaly', {
+        p_provider: 'mock',
+        p_anomaly_type: 'status_divergence',
+        p_external_resource_id: 'subscription:sub_1',
+        p_observed_status: 'billing_identity_conflict',
+      });
+    },
+  );
+
   it('resolves a Mercado Pago intent reference before reducing the event', async () => {
     const event = {
       ...validEvent,
@@ -519,6 +540,29 @@ describe('handleProviderWebhook', () => {
     expect(mocks.reduceBillingEvent).toHaveBeenCalledWith({
       ...event,
       accountId: '00000000-0000-0000-0000-00000000a001',
+    });
+  });
+
+  it('records a known foreign Mercado Pago subscription before reaching the reducer', async () => {
+    mocks.verifyWebhook.mockResolvedValue({
+      ...validEvent,
+      provider: 'mercadopago',
+      externalSubscriptionId: 'foreign-preapproval',
+    });
+    mocks.adminRpc
+      .mockResolvedValueOnce({ data: null, error: { code: 'P4B01' } })
+      .mockResolvedValueOnce({ data: 'anomaly-id', error: null });
+
+    await expect(handleProviderWebhook('mercadopago', '{}', 'sig')).resolves.toEqual({
+      status: 200,
+      body: { result: 'financial_anomaly_observed' },
+    });
+    expect(mocks.reduceBillingEvent).not.toHaveBeenCalled();
+    expect(mocks.adminRpc).toHaveBeenLastCalledWith('upsert_billing_financial_anomaly', {
+      p_provider: 'mercadopago',
+      p_anomaly_type: 'status_divergence',
+      p_external_resource_id: 'subscription:foreign-preapproval',
+      p_observed_status: 'billing_identity_conflict',
     });
   });
 

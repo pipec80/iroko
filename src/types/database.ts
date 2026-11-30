@@ -898,6 +898,14 @@ export type Database = {
       }
     }
     Functions: {
+      assert_event_invoice_identity: {
+        Args: {
+          p_external_invoice_id: string
+          p_provider: string
+          p_subscription_id: string
+        }
+        Returns: undefined
+      }
       reserve_provider_event: {
         Args: {
           p_customer_id: string

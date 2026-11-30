@@ -5,8 +5,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { captureException, withScope } from '@sentry/nextjs';
 
 import { resolvePlanByExternalPrice } from './catalog';
-import type { SubscriptionCreatedEvent } from './events';
-import type { NormalizedBillingEvent } from './events';
+import { BillingIdentityConflict } from './events';
+import type { NormalizedBillingEvent, SubscriptionCreatedEvent } from './events';
 import { reduceBillingEvent } from './reducer';
 import { getPaymentProvider } from './registry';
 import type { WebhookVerificationContext } from './types';
@@ -172,10 +172,14 @@ async function resolveMercadoPagoAccount(
       p_external_reference: event.accountId,
       p_external_subscription_id: event.externalSubscriptionId,
     });
+    if (error?.code === 'P4B01') {
+      throw new BillingIdentityConflict(`subscription:${event.externalSubscriptionId.trim()}`);
+    }
     const accountId = data?.[0]?.account_id;
     if (error || !accountId) return null;
     return { ...event, accountId };
-  } catch {
+  } catch (error) {
+    if (error instanceof BillingIdentityConflict) throw error;
     return null;
   }
 }
@@ -398,20 +402,45 @@ async function processProviderWebhook(
     return { status: 200, body: { result: 'financial_anomaly_observed' } };
   }
 
-  const correlatedEvent = await resolveMercadoPagoAccount(event);
-  if (!correlatedEvent) {
-    logger.error(
-      { ...logContext, action: 'billing.webhook.correlation_failed', eventType: event.type },
-      'Billing webhook could not be correlated safely',
-    );
-    return { status: 500, body: { error: 'billing_correlation_failed' } };
-  }
-  event = correlatedEvent;
-
   let result: Awaited<ReturnType<typeof reduceBillingEvent>>;
   try {
+    const correlatedEvent = await resolveMercadoPagoAccount(event);
+    if (!correlatedEvent) {
+      logger.error(
+        { ...logContext, action: 'billing.webhook.correlation_failed', eventType: event.type },
+        'Billing webhook could not be correlated safely',
+      );
+      return { status: 500, body: { error: 'billing_correlation_failed' } };
+    }
+    event = correlatedEvent;
     result = await reduceBillingEvent(event);
   } catch (error) {
+    if (error instanceof BillingIdentityConflict) {
+      let persisted = false;
+      try {
+        const { error: anomalyError } = await createAdminClient().rpc(
+          'upsert_billing_financial_anomaly',
+          {
+            p_provider: event.provider,
+            p_anomaly_type: 'status_divergence',
+            p_external_resource_id: error.resourceId,
+            p_observed_status: 'billing_identity_conflict',
+          },
+        );
+        persisted = !anomalyError;
+      } catch {
+        // A failed write must leave the provider free to retry.
+      }
+      if (persisted) {
+        return { status: 200, body: { result: 'financial_anomaly_observed' } };
+      }
+      captureBillingException(error, event);
+      logger.error(
+        { ...logContext, action: 'billing.webhook.identity_conflict_persistence_failed' },
+        'Billing identity conflict could not be recorded',
+      );
+      return { status: 500, body: { error: 'billing_anomaly_persistence_failed' } };
+    }
     captureBillingException(error, event);
     logger.error(
       { ...logContext, action: 'billing.webhook.reduce_failed', eventType: event.type },

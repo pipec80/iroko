@@ -1,0 +1,198 @@
+schema_name,kind,object_name,owner_name,effective_acl,controls,signature
+public,table,invitations,postgres,anon=-;authenticated=-;service_role=DELETE/INSERT/REFERENCES/SELECT/TRIGGER/TRUNCATE/UPDATE,rls=t;force=f;policies=2,ab78bf785373392532dfbb7e6b9303b3
+billing,table,customers,postgres,anon=-;authenticated=-;service_role=-,rls=t;force=f;policies=1,1de416cd8d3180e6b4c21a0b44ce0ee9
+billing,table,plans,postgres,anon=-;authenticated=-;service_role=-,rls=t;force=f;policies=1,8e62cbce341a7cfe09ce3f0f455a62f3
+billing,table,subscription_items,postgres,anon=-;authenticated=-;service_role=-,rls=t;force=f;policies=1,296885fd2b643633b6abe04a063067d4
+billing,table,subscriptions,postgres,anon=-;authenticated=-;service_role=-,rls=t;force=f;policies=1,63904140f1c8281a0f5707b0b46f31d1
+billing,sequence,events_id_seq,postgres,anon=-;authenticated=-;service_role=-,,eeb55e5b91bc46943b0ba68841656144
+billing,table,payment_methods,postgres,anon=-;authenticated=-;service_role=-,rls=t;force=f;policies=1,d01fb117ec62e42eaee7d7feb871d350
+audit,view,v_recent_activity,postgres,anon=-;authenticated=-;service_role=-,,4477778650765de884fe57e6bd17e6e5
+public,table,accounts,postgres,anon=-;authenticated=-;service_role=-,rls=t;force=f;policies=2,d3eeb41a7b04493ec8ee21d55b794dc6
+audit,sequence,logs_id_seq,postgres,anon=-;authenticated=-;service_role=USAGE,,f8159b41163fea424a5e47cadb1053d8
+audit,table,logs,postgres,anon=-;authenticated=-;service_role=INSERT/SELECT,rls=t;force=f;policies=1,75adf0b9871d403aace89f54c5e96a82
+public,table,accounts_memberships,postgres,anon=-;authenticated=-;service_role=DELETE/INSERT/REFERENCES/SELECT/TRIGGER/TRUNCATE/UPDATE,rls=t;force=f;policies=4,bb98ebf81f3fc62af969d3c4a8659b6c
+billing,table,events,postgres,anon=-;authenticated=-;service_role=-,rls=t;force=f;policies=1,ddd26d23645e6ae3864aa1166673372a
+billing,table,invoice_line_items,postgres,anon=-;authenticated=-;service_role=-,rls=t;force=f;policies=1,414726a71b01e67033b24e54394bcfb3
+public,table,documents,postgres,anon=-;authenticated=DELETE/INSERT/SELECT/UPDATE;service_role=DELETE/INSERT/REFERENCES/SELECT/TRIGGER/TRUNCATE/UPDATE,rls=t;force=f;policies=4,4698b8689d455fecba4a329e967bb2ff
+public,table,auth_recovery_codes,postgres,anon=-;authenticated=-;service_role=DELETE/INSERT/REFERENCES/SELECT/TRIGGER/TRUNCATE/UPDATE,rls=t;force=f;policies=4,5a47518d1b98d5725b446264683a2486
+public,table,profiles,postgres,anon=-;authenticated=SELECT;service_role=DELETE/INSERT/REFERENCES/SELECT/TRIGGER/TRUNCATE/UPDATE,rls=t;force=f;policies=2,a481c78118c009e5d794970a7239238f
+private,table,rate_limits,postgres,anon=-;authenticated=-;service_role=-,rls=f;force=f;policies=0,a351f4ca0e25e70644c71dc54e224302
+public,table,robot_contacts,postgres,anon=-;authenticated=DELETE/INSERT/SELECT/UPDATE;service_role=REFERENCES/TRIGGER/TRUNCATE,rls=t;force=f;policies=4,2400aac5e3a1246a7484f4f60ab51ecb
+public,table,robot_routines,postgres,anon=-;authenticated=DELETE/INSERT/SELECT/UPDATE;service_role=REFERENCES/TRIGGER/TRUNCATE,rls=t;force=f;policies=4,879e2e3d357962b55a39f4374ab13abc
+public,table,notifications,postgres,anon=-;authenticated=INSERT/SELECT;service_role=INSERT/REFERENCES/TRIGGER/TRUNCATE,rls=t;force=f;policies=2,20665420d76b57ac65df733e215cfd52
+public,table,feature_flag_overrides,postgres,anon=-;authenticated=-;service_role=REFERENCES/TRIGGER/TRUNCATE,rls=t;force=f;policies=1,189f220788a3c4eefb8bd3688e5cd97c
+billing,view,v_mrr_by_plan,postgres,anon=-;authenticated=-;service_role=-,,f0d066c1675ba710a37f9216c74bc4af
+public,sequence,memberships_history_id_seq,postgres,anon=UPDATE;authenticated=UPDATE;service_role=UPDATE,,27e159d77e19aa289fef9fff5666dd7a
+public,table,feature_flags,postgres,anon=-;authenticated=-;service_role=REFERENCES/TRIGGER/TRUNCATE,rls=t;force=f;policies=1,af88a6c00736d6d15e63c1e2076457e2
+private,table,rate_limit_counters,postgres,anon=-;authenticated=-;service_role=-,rls=f;force=f;policies=0,49f4a8bf748447cc8ff72a3a5c3d4b65
+public,table,api_keys,postgres,anon=-;authenticated=-;service_role=REFERENCES/TRIGGER/TRUNCATE,rls=t;force=f;policies=0,27beec47148751d6afd3c86aa86dcbec
+public,table,memberships_history,postgres,anon=-;authenticated=-;service_role=DELETE/INSERT/REFERENCES/SELECT/TRIGGER/TRUNCATE/UPDATE,rls=t;force=f;policies=1,577266303d7beb6526afbd82299851f6
+public,table,impersonation_sessions,postgres,anon=-;authenticated=-;service_role=REFERENCES/TRIGGER/TRUNCATE,rls=t;force=f;policies=1,374116084e1a238098ba0316e5459787
+public,table,webhook_endpoints,postgres,anon=-;authenticated=-;service_role=REFERENCES/TRIGGER/TRUNCATE,rls=t;force=f;policies=0,5289144e0ad286597ca11adb26a3866a
+public,table,platform_admins,postgres,anon=-;authenticated=-;service_role=REFERENCES/TRIGGER/TRUNCATE,rls=t;force=f;policies=1,30438d692893cedf2b43468b43c5e8fb
+public,table,webhook_deliveries,postgres,anon=-;authenticated=-;service_role=REFERENCES/TRIGGER/TRUNCATE,rls=t;force=f;policies=0,a30ac02626652fa0ae34003d79e446dd
+public,table,announcements,postgres,anon=-;authenticated=INSERT/SELECT;service_role=REFERENCES/TRIGGER/TRUNCATE,rls=t;force=f;policies=2,940e65a12b6f5b2086f160bd458a7bfd
+private,table,email_worker_last_invocation,postgres,anon=-;authenticated=-;service_role=-,rls=f;force=f;policies=0,9985f470fa066e9fdcb3537da7fe9a2a
+billing,table,payment_attempts,postgres,anon=-;authenticated=-;service_role=-,rls=t;force=f;policies=1,d5fe413c69d4229060c1c3353757a7a7
+billing,table,provider_prices,postgres,anon=-;authenticated=-;service_role=-,rls=t;force=f;policies=1,7e206ac8178ef73495852bf4786e5595
+billing,table,reconciliation_state,postgres,anon=-;authenticated=-;service_role=INSERT/SELECT/UPDATE,rls=t;force=f;policies=1,695fc891cb34533b2dac7edbc1f99124
+private,table,billing_checkout_resolution_context,postgres,anon=-;authenticated=-;service_role=-,rls=f;force=f;policies=0,8d113551618cac2bcf973730a12e9090
+billing,table,recovery_jobs,postgres,anon=-;authenticated=-;service_role=INSERT/SELECT/UPDATE,rls=t;force=f;policies=1,3dce7940d69c93d5579dac0410633d1b
+public,table,projects,postgres,anon=-;authenticated=DELETE/INSERT/SELECT/UPDATE;service_role=DELETE/INSERT/REFERENCES/SELECT/TRIGGER/TRUNCATE/UPDATE,rls=t;force=f;policies=4,25d0cfc863d54c55eb3975391672a56d
+public,table,robot_memories,postgres,anon=-;authenticated=DELETE/INSERT/SELECT/UPDATE;service_role=REFERENCES/TRIGGER/TRUNCATE,rls=t;force=f;policies=4,bd62faf3a66d91ecec1c5ecf8c2b8c3c
+billing,table,checkout_intents,postgres,anon=-;authenticated=-;service_role=INSERT/SELECT/UPDATE,rls=t;force=f;policies=1,66dec8d351a4799f89fffb6667b3386b
+private,table,billing_worker_health,postgres,anon=-;authenticated=-;service_role=-,rls=f;force=f;policies=0,6af33297d5817d2347bf6cf4b1853522
+billing,table,financial_anomalies,postgres,anon=-;authenticated=-;service_role=INSERT/SELECT/UPDATE,rls=t;force=f;policies=1,2fc2b605b1c50b53b2b7d2e22d7381a8
+billing,table,invoices,postgres,anon=-;authenticated=-;service_role=-,rls=t;force=f;policies=1,9f3250da21f2fa7b7424168f74d35048
+private,table,webhook_url_validations,postgres,anon=-;authenticated=-;service_role=-,rls=t;force=f;policies=0,a27183917a98acde991dc4c47481f81e
+private,table,account_api_ip_admissions,postgres,anon=-;authenticated=-;service_role=-,rls=t;force=f;policies=0,ac65f5e33aafe4160291396e3712689d
+private,table,account_api_account_admissions,postgres,anon=-;authenticated=-;service_role=-,rls=t;force=f;policies=0,f494ab823758bd0f399896026e7fa8fd
+public,function,list_my_sessions(),postgres,anon=-;authenticated=EXECUTE;service_role=EXECUTE,"definer;search_path=""""",6e989405e18966645b79262d44e8dedf
+public,function,revoke_my_session(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=EXECUTE,"definer;search_path=""""",85a655d5693dc013f56e83756f25d729
+private,function,"get_user_role(uuid, uuid)",postgres,anon=EXECUTE;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",c939a223ab247cc4536bb2e0f38fc7ab
+private,function,"user_is_member(uuid, uuid)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",4eec76cf67177755cb5c3ffd819dc264
+private,function,apply_updated_at_trigger(regclass),postgres,anon=-;authenticated=-;service_role=-,"invoker;search_path=""""",4e0b6f7aaf9db1fe4e8d2138bfcde128
+public,function,get_active_plans(),postgres,anon=EXECUTE;authenticated=EXECUTE;service_role=EXECUTE,"definer;search_path=""""",3572ed0b0261a8018812e7738f8ac4db
+public,function,request_account_deletion(),postgres,anon=-;authenticated=EXECUTE;service_role=EXECUTE,"definer;search_path=""""",8bf94c6f1cebc5f7e311d0040d8f0318
+public,function,"remove_member(uuid, uuid)",postgres,anon=-;authenticated=EXECUTE;service_role=EXECUTE,"definer;search_path=""""",0aab166f2e5414776f9d582277ac9770
+public,function,consume_recovery_code(text),postgres,anon=-;authenticated=EXECUTE;service_role=EXECUTE,"definer;search_path=""""",65996b57e04cc847e037dbe0d843544a
+public,function,count_unused_recovery_codes(),postgres,anon=-;authenticated=EXECUTE;service_role=EXECUTE,"definer;search_path=""""",7937b56ae870f2cff963faeb722484d2
+public,function,get_my_account_id(),postgres,anon=-;authenticated=EXECUTE;service_role=EXECUTE,"definer;search_path=""""",9c441937b90b2aa7288afd762aaf36b8
+public,function,"update_my_profile(text, text, text, text, text, text, text, text, text, text)",postgres,anon=-;authenticated=EXECUTE;service_role=EXECUTE,"invoker;search_path=""""",68f556175a37a84fee1be05a92b63c75
+private,function,"resolve_flag(text, uuid)",postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",72282718df58ce8fb43f55f90070fefe
+private,function,notify_on_insert(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",93e25d1ec0798e3a3579643583f21910
+public,function,mark_notifications_read(uuid[]),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",e96ce580b775813b617575e7fb72cad5
+private,function,validate_profile_locale_timezone(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",8d50a77353308d5c6521a0023086dc9e
+public,function,"is_flag_enabled(text, uuid)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",22092920832fa5c061649c112c7160a4
+private,function,track_membership_changes(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",bbd857404e058740b8d32ab18adcfba3
+private,function,enforce_single_owner_per_account(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",5a3a69f5c38f6ac5a9bd16af7c7ac626
+private,function,deny_mutation(),postgres,anon=-;authenticated=-;service_role=-,"invoker;search_path=""""",8ad9347279bdef69be0f9023b9157e94
+private,function,announcements_broadcast(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",1fa11480e4bfef63017fa74e6019793d
+private,function,assert_platform_admin(),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",f961662d6ccb3d1e9ba4d3975017afff
+public,function,custom_access_token_hook(jsonb),postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",c5272039163e1898e8005a14bbb0ab03
+public,function,get_account_entitlements(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",c27d86cf108fd9149951bb3ed3740150
+public,function,"list_account_invoices(uuid, integer, timestamp with time zone, uuid)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",10c9bcadb8f42dedb9c088a554292772
+private,function,"list_account_audit_logs(uuid, integer, timestamp with time zone, bigint, audit.action_type, text)",postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",7cd1ae7d1c0d5f9df34af5ec37a99b9a
+public,function,check_request(),postgres,anon=EXECUTE;authenticated=EXECUTE;service_role=EXECUTE,"definer;search_path=""""",c51ef6fa4ccabfb88affe5f5b866e3ab
+public,function,"get_account_audit_logs(uuid, integer, timestamp with time zone, bigint, audit.action_type, text)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",b67189c764db2851a76dad3adc8b7e8d
+private,function,assert_account_admin(uuid),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",818252ab04d54b0b81b901ef229b4b72
+public,function,list_api_keys(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",f79684f6fa4100107c6c70b8d80a6945
+public,function,revoke_api_key(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",20a3243d9d3bfde6b6c93112dba9c68a
+public,function,verify_api_key(text),postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",b11c925d0b106c8a1015adf5bfb1e1f1
+private,function,"emit_webhook_event(uuid, text, jsonb)",postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",f053ad0faacb0be3dcc1386a6f7e53d6
+private,function,webhook_event_catalog(),postgres,anon=-;authenticated=-;service_role=-,"invoker;search_path=""""",9ce4793db2cda8241280831231120a77
+private,function,trg_send_webhook_delivery(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",13fd21fb45e9c426288ddbd0f6c64a2e
+private,function,webhooks_emit_member_events(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",bf32d3a9c2f483de9d1a9cb967c676c1
+private,function,webhooks_emit_invitation_event(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",36a72234255aeb0f607008238df67a17
+private,function,webhooks_emit_account_updated(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",60fcdb6d0129121d609be8361e992b11
+private,function,send_webhook_delivery(uuid),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",5f1aed9e1a993dc9089319ccf782147f
+public,function,delete_webhook_endpoint(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",464190ee4158dbecea280ffd45a06e6c
+public,function,list_webhook_endpoints(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",bf78843b3537155c4530e608b1fd5568
+public,function,"get_plan_provider_id(text, billing.plan_interval, text)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",32c6c7851efc9d329cb93cc76a0358dd
+public,function,get_account_id_by_external_subscription(text),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",5af5ccc4463976d26fe8d9fb3106feaa
+public,function,get_my_organization_quota(),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",5abd4ef265c6e84432017551c1880c5c
+private,function,"get_account_limit(uuid, text)",postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",3a6e9b5a89a169d29ff4b36a36ee7a2c
+private,function,"account_has_feature(uuid, text)",postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",4cc73b2bd95e10d8b6ec32ccf569f0ee
+public,function,invitation_recipient_exists(text),postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",0d4b735eec973fb37c311f5b12506a37
+public,function,"create_api_key(uuid, text, timestamp with time zone)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",afb29280b566f65c104df92370459008
+private,function,"within_plan_limit(uuid, text, bigint, integer)",postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",8f53b6dc96a650b642341d37b1533d92
+public,function,"begin_impersonation_session(uuid, text)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",41ea763100418464d969def075987a39
+public,function,"set_account_logo(uuid, text)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",101dda5e530613dae2b74e40d4e7fdcd
+public,function,"end_impersonation_session(uuid, text)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",bd18c076698231a6c877359a6622e613
+public,function,"list_webhook_deliveries(uuid, uuid, integer, timestamp with time zone, uuid)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",63f96be9cd003cded51548c915343b32
+private,function,is_platform_admin(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",d0c47c089e00faf50b20b5b4ffce7ed4
+private,function,"list_platform_audit_logs(integer, timestamp with time zone, bigint, uuid, uuid, audit.action_type, text)",postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",5bb1d348d4ff68646453c68e01896cfa
+public,function,"publish_announcement(text, text, text, text)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",e402f664167dfb60c22caf4335bc9a87
+public,function,"get_platform_audit_logs(integer, timestamp with time zone, bigint, uuid, uuid, audit.action_type, text)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",662716b6ee7198f0d08d8deb32ae380d
+public,function,complete_onboarding(),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",bb3a02db8d59614cf5bef6e2ff766826
+public,function,"rename_account(uuid, text)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",247fd5298a2a10c66d15894c7eb298a9
+private,function,assert_impersonation_target_valid(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",a3f125ade085c793bded6a5b1ad92fb5
+public,function,"broadcast_alert_email(text, text)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",31a5b2d88c4e783682be4816201a25b7
+private,function,audit_log(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",fdc4c11d757f50f8865669a8765234d5
+public,function,"admin_list_accounts(text, integer, timestamp with time zone, uuid)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",6b122cf1faa6955516407cd25db7eb99
+public,function,export_my_data(),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",cf661b41e1b9706def2d3871958ecd37
+public,function,delete_my_account(),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",0a36e67717c60b4a3d25e65e728bcda5
+private,function,assert_safe_webhook_url(text),postgres,anon=-;authenticated=-;service_role=-,"invoker;search_path=""""",9f22f8841dc7a7474326945289f2cf50
+private,function,email_worker_health(),postgres,anon=-;authenticated=-;service_role=-,"invoker;search_path=""""",b5b1a25aadfe5d4deddf5257908c3fa8
+private,function,project_url(),postgres,anon=-;authenticated=-;service_role=-,"invoker;search_path=""""",0db9b0d67f0720c9ab192091add842b2
+private,function,email_worker_secret(),postgres,anon=-;authenticated=-;service_role=-,"invoker;search_path=""""",1cf26541596337f258e000d09f205c09
+public,function,"update_account_info(uuid, text, text, text, text)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",002986b19124dda890f5f841b9779158
+public,function,switch_account(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",f9bf94e876e6137912ddd8b3e3fcd984
+public,function,get_email_worker_health(),postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",71b4467e12744c7ef938214295304619
+public,function,"apply_billing_reconciliation_snapshot(text, text, uuid, text, uuid, billing.subscription_status, timestamp with time zone, timestamp with time zone, boolean, text, jsonb, timestamp with time zone)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",c018753683fb08d20359adedbe6d013f
+private,function,handle_new_profile(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",a597ba4f2c27347dce38cd1723f40daa
+private,function,"generate_unique_slug(text, uuid)",postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",8f5f48fac8a08d8183df0416425955a5
+public,function,get_my_accounts(),postgres,anon=-;authenticated=EXECUTE;service_role=EXECUTE,"definer;search_path=""""",a31535a0e07fe960aff672607f3cb079
+public,function,accept_invitation(text),postgres,anon=-;authenticated=EXECUTE;service_role=EXECUTE,"definer;search_path=""""",286d81d715aa765f3d5e745fa5d3f36c
+public,function,"change_member_role(uuid, uuid, membership_role)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",8ae7ece6544ca318e2d883942040eb5a
+public,function,revoke_invitation(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",879dbbecbcddd8e422dd3ea52b259b4e
+billing,function,"reserve_provider_event(uuid, text, text, text, jsonb)",postgres,anon=-;authenticated=-;service_role=-,"invoker;search_path=""""",f8a138244fca77094d46796cb1596f72
+public,function,"transfer_ownership(uuid, uuid)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",09268399880e8034f1006452cebbe15c
+public,function,list_team_members(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",ecbb6eaa152118fd23193297c31224f6
+public,function,get_my_account_role(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",e366276b8713355b0cbbe9bf80be54c4
+billing,function,assert_provider_price_matches_plan(),postgres,anon=EXECUTE;authenticated=EXECUTE;service_role=EXECUTE,invoker;search_path=heredado,4ba143a0d1966d9f231d374566dc4f42
+public,function,"resolve_billing_plan_by_external_price(text, text)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",11629c7f6d3bd1a7d68744b6d2484661
+public,function,"attach_billing_checkout_remote(uuid, text, text)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",c12ee7d7ffd0355aeb13888247865228
+public,function,"reserve_billing_checkout(uuid, uuid, text)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",756cd0b7ef5509ae8f11daebdd11ed92
+public,function,"mark_billing_checkout_failed(uuid, text, boolean)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",57dc4ec9ac3ad288f40f23b47f999a8a
+public,function,"apply_subscription_created(text, text, uuid, uuid, text, billing.subscription_status, timestamp with time zone, timestamp with time zone, boolean, text, jsonb)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",c0d44bdc53ee7b9ca95e287d48cae2d3
+public,function,"apply_invoice_paid(text, text, uuid, text, text, text, integer, character, timestamp with time zone, timestamp with time zone, timestamp with time zone, text, text, jsonb)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",44aac9fac8ca6808c9f351fe5fe50197
+public,function,"apply_subscription_updated(text, text, uuid, text, uuid, billing.subscription_status, timestamp with time zone, timestamp with time zone, boolean, text, jsonb)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",2f0f987797a01dd9f8a70bd8b6835257
+public,function,"apply_subscription_canceled(text, text, uuid, text, timestamp with time zone, timestamp with time zone, jsonb)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",a275c55e4358f333cadbdfd1dd6f9941
+public,function,"apply_invoice_payment_failed(text, text, uuid, text, text, text, text, integer, character, timestamp with time zone, text, text, jsonb)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",cfcc908948dc2f3ed3d3fc3fc62786cc
+public,function,"apply_payment_recovered(text, text, uuid, text, text, text, text, integer, character, timestamp with time zone, jsonb)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",3b736b804c3306c8b7288649271b78dc
+public,function,"get_billing_provider_price(text, billing.plan_interval, text, character)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",b97e5c77d2d94de82b262259fb0d460c
+public,function,"get_billing_checkout_confirmation(uuid, text)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",34df6ee1b91f4324b281abffc2c91676
+public,function,"create_billing_provisional_subscription(uuid, uuid, text)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",d609236b4d7086f1fad34bfbbf85fbc9
+private,function,classify_existing_billing_checkout_intents(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",a8c35e1a0771d408f9e6735ab09cd710
+private,function,"attach_billing_checkout_remote(uuid, text, text)",postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",6a899e3288f52d3100610bcbd135aa78
+private,function,sync_billing_checkout_intent(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",633018d940409b648ea0f7eb0b27874b
+private,function,"resolve_billing_financial_anomaly(uuid, text)",postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",8e6b19982fdb0a38a22163afcd0358a8
+public,function,"enqueue_billing_recovery_job(text, text, text, text, text)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",9e43c29d449f519e8e3e746be30d0e36
+public,function,"complete_billing_recovery_job(uuid, text, text)",postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",bd8818b91382c9979875a9707c946769
+private,function,invoke_billing_worker(text),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",684d2d0b4145fdd38a9d28c98d219780
+public,function,"record_billing_worker_result(text, text, integer, jsonb)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",27d4b702343243bf2e51c76b9d6a841a
+private,function,repair_mercadopago_subscription_periods(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",e16836bcaaf5ccb6bd626b5e05095523
+public,function,"update_webhook_endpoint(uuid, text, text[], boolean, text)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",625e15dd8073cad8523e9e0e141fbbc2
+public,function,get_account_subscription(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=EXECUTE,"definer;search_path=""""",4484d439629bff4cecf94dcfdfe09c30
+public,function,get_billing_overview(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",478dbfb84d043d5d76a54d70a10e630c
+private,function,get_account_plan_row(uuid),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",5ea4b2d9a120daf0b456f4da577c9fa3
+public,function,get_billing_payment_health(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",46b117922a186261fd7e8c663d806f8d
+private,function,guard_billing_checkout_resolution(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",42fd87a5d0b7c02fafaa04859df772e8
+private,function,"resolve_billing_checkout_intent(uuid, text, text, text)",postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",2316ceaf4ef9c7d55035e3675fe07393
+public,function,"upsert_billing_financial_anomaly(text, text, text, text, uuid, uuid, integer, integer, text)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",82c2ecf8843e4d0d006d9555ade900e3
+private,function,ensure_billing_reconciliation_state(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",58b2403b46d8d4027b308af06071da29
+public,function,"claim_billing_reconciliation_candidates(integer, integer, text)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",f7375d6fe7daca63741848fe26955ce7
+public,function,"complete_billing_reconciliation_candidate(uuid, text, text, timestamp with time zone, text, text)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",de3bddd0fac2634736815167ee57a832
+public,function,"resolve_billing_checkout_reference(uuid, text)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",fb5e6fc66c7e5e2cf9a5f3f8f6b5d600
+private,function,handle_new_user(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",6ede6d3497a8706dc9659dd4be0530d6
+private,function,rls_auto_enable(),postgres,anon=-;authenticated=-;service_role=-,definer;search_path=pg_catalog,6c665b6a204509dbb071024dad7fdd29
+private,function,set_updated_at(),postgres,anon=-;authenticated=-;service_role=-,"invoker;search_path=""""",97858ac716b9104171c470ff3dc5e8bd
+private,function,slugify(text),postgres,anon=-;authenticated=-;service_role=-,"invoker;search_path=""""",1cd22ac1edb3abc768e16e5067b080fb
+private,function,"assert_webhook_validation_context(uuid, uuid, text, uuid, bigint)",postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",b3338a18476b7465718aa6a45b515bb0
+private,function,"consume_webhook_url_validation(uuid, uuid, text, uuid, bigint, text)",postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",90bbc21b59fe27b92089fa6374177755
+private,function,process_webhook_deliveries(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",0fbbd975e5f50b6c6d8f21e246d94f69
+public,function,"reserve_webhook_url_validation(uuid, uuid, text, uuid, bigint, text)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",5f2f360e987d3794b4752b9a3d3ba3f2
+public,function,issue_webhook_url_validation(uuid),postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",b14801fa82bb8f90791f18b243ea75bd
+public,function,"claim_webhook_deliveries(uuid, integer, integer)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",2fa62b29a92ac950c8d67e028e0babb0
+public,function,"complete_webhook_delivery(uuid, uuid, text, integer, text)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",8d051897239b807fb5ac2846584a5ec3
+public,function,"claim_billing_recovery_jobs(integer, integer)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",863ac55dc0e76f341e825910385655bd
+public,function,"create_webhook_endpoint_validated(uuid, text, text[], text, uuid)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",b842708255077fec521b1c83e76729f9
+public,function,"update_webhook_endpoint_validated(uuid, text, text[], boolean, text, bigint, uuid)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",fbe4fd954f8c771cb8bf29fdbd09ac5d
+public,function,"create_webhook_endpoint(uuid, text, text[], text)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",4a7b211c6ab36811047edce835a23c39
+public,function,"admit_account_api_request(inet, text)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",0a0b1b786372ed423f61a1d2168fa462
+private,function,cleanup_account_api_admissions(),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",7be2a6179032c5f9689a530ec1dafd14
+public,function,"apply_billing_recovery_result(uuid, uuid, jsonb)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",6b2d8d2d49cfbc4f0f92dc93c10cd105
+private,function,is_safe_navigation_link(text),postgres,anon=-;authenticated=EXECUTE;service_role=EXECUTE,"invoker;search_path=""""",dd6cd2a4fc0f3973b59caa2c8c702f95
+public,function,advance_document_revision(),postgres,anon=-;authenticated=-;service_role=-,"invoker;search_path=""""",a9daac7517ee82d95d4cf5a165fe48b9
+public,function,"save_document_revision(uuid, text, integer)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"invoker;search_path=""""",05729d2e5ec22adbfcc66a739e9c856d
+public,function,leave_team(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",b04152a1ad9f4bb667cd035ca2acfb2a
+public,function,"replace_robot_config(uuid, jsonb, jsonb, jsonb)",postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",bf753ba068feda5f331de5283e0d64f9
+public,function,"invite_members(uuid, text[], membership_role)",postgres,anon=-;authenticated=EXECUTE;service_role=EXECUTE,"definer;search_path=""""",c48fbcd4510c2e975e95f1da2fe05f20
+public,function,get_admin_account(uuid),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",daf6dfd8a047776bf9928a6061de39e1
+public,function,begin_mfa_recovery(text),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",14c2e77638f775cad1a901edd7cb35c7
+public,function,"complete_mfa_recovery(uuid, uuid)",postgres,anon=-;authenticated=-;service_role=EXECUTE,"definer;search_path=""""",a3a67e99ddd77b50c059eacf1d839082
+public,function,generate_recovery_codes(),postgres,anon=-;authenticated=EXECUTE;service_role=EXECUTE,"definer;search_path=""""",4c62a60e9f835baf39efa93877909f55
+private,function,organization_limit(uuid),postgres,anon=-;authenticated=-;service_role=-,"definer;search_path=""""",c50bf4c78cc886c243269516efa6dd19
+public,function,ensure_initial_organization(),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",69fcb36493b88a725c35df1b26d9b228
+public,function,create_team(text),postgres,anon=-;authenticated=EXECUTE;service_role=-,"definer;search_path=""""",f2f87e3c3b8d3d2455ba945797b73184

@@ -1,5 +1,8 @@
 # Execution Plan Lifecycle
 
+[Remediación PostgreSQL y Supabase del 27 de noviembre](active/2026-11-27-remediacion-postgresql-supabase.md).
+Orden, criterios de cierre y prompts por tarea. El primer lote propuesto corrige DB-01 en local.
+
 [Cierre del QA humano de acceso y cuenta](active/2026-11-26-cierre-qa-acceso-cuenta.md)
 organiza las correcciones propuestas para la próxima sesión y sus comprobaciones
 pendientes.

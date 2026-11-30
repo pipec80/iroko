@@ -2,6 +2,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import type { Json } from '@/types/database';
 
 import { resolvePlanByExternalPrice } from './catalog';
+import { BillingIdentityConflict } from './events';
 import type {
   InvoicePaidEvent,
   InvoicePaymentFailedEvent,
@@ -30,6 +31,29 @@ function toJsonPayload(value: unknown): Json {
   return JSON.parse(serialized) as Json;
 }
 
+function throwBillingWriteError(
+  error: { code: string; message: string },
+  event: NormalizedBillingEvent,
+  operation: string,
+): never {
+  if (error.code === 'P4B01') {
+    if (error.message === 'billing_subscription_identity_conflict') {
+      throw new BillingIdentityConflict(`subscription:${event.externalSubscriptionId}`);
+    }
+    if ('externalInvoiceId' in event && error.message === 'billing_invoice_identity_conflict') {
+      throw new BillingIdentityConflict(`invoice:${event.externalInvoiceId}`);
+    }
+    if (
+      'externalPaymentId' in event &&
+      event.externalPaymentId &&
+      error.message === 'billing_payment_identity_conflict'
+    ) {
+      throw new BillingIdentityConflict(`payment:${event.externalPaymentId.trim()}`);
+    }
+  }
+  throw new Error(`${operation}:${error.code}`);
+}
+
 async function applySubscriptionCreated(
   event: SubscriptionCreatedEvent,
 ): Promise<BillingReductionResult> {
@@ -51,7 +75,7 @@ async function applySubscriptionCreated(
     p_external_customer_id: nullableRpcText(event.externalCustomerId),
     p_payload: toJsonPayload(event.raw),
   });
-  if (error) throw new Error(`billing_subscription_created_failed:${error.code}`);
+  if (error) throwBillingWriteError(error, event, 'billing_subscription_created_failed');
   return data === 'duplicate' ? { status: 'duplicate' } : { status: 'applied' };
 }
 
@@ -73,7 +97,7 @@ async function applyInvoicePaid(event: InvoicePaidEvent): Promise<BillingReducti
     p_pdf_url: nullableRpcText(event.pdfUrl),
     p_payload: toJsonPayload(event.raw),
   });
-  if (error) throw new Error(`billing_invoice_paid_failed:${error.code}`);
+  if (error) throwBillingWriteError(error, event, 'billing_invoice_paid_failed');
   return data === 'duplicate' ? { status: 'duplicate' } : { status: 'applied' };
 }
 
@@ -112,7 +136,7 @@ async function applySubscriptionUpdated(
     : {}),
   };
   const { data, error } = await admin.rpc(rpcName, rpcArgs);
-  if (error) throw new Error(`billing_subscription_updated_failed:${error.code}`);
+  if (error) throwBillingWriteError(error, event, 'billing_subscription_updated_failed');
   if (data === 'stale') return { status: 'stale' };
   return data === 'duplicate' ? { status: 'duplicate' } : { status: 'applied' };
 }
@@ -130,7 +154,7 @@ async function applySubscriptionCanceled(
     p_access_until: nullableRpcText(event.accessUntil),
     p_payload: toJsonPayload(event.raw),
   });
-  if (error) throw new Error(`billing_subscription_canceled_failed:${error.code}`);
+  if (error) throwBillingWriteError(error, event, 'billing_subscription_canceled_failed');
   return data === 'duplicate' ? { status: 'duplicate' } : { status: 'applied' };
 }
 
@@ -153,7 +177,7 @@ async function applyInvoicePaymentFailed(
     p_failure_message: nullableRpcText(event.failureMessage),
     p_payload: toJsonPayload(event.raw),
   });
-  if (error) throw new Error(`billing_invoice_payment_failed:${error.code}`);
+  if (error) throwBillingWriteError(error, event, 'billing_invoice_payment_failed');
   return data === 'duplicate' ? { status: 'duplicate' } : { status: 'applied' };
 }
 
@@ -174,7 +198,7 @@ async function applyPaymentRecovered(
     p_recovered_at: event.recoveredAt,
     p_payload: toJsonPayload(event.raw),
   });
-  if (error) throw new Error(`billing_payment_recovered_failed:${error.code}`);
+  if (error) throwBillingWriteError(error, event, 'billing_payment_recovered_failed');
   return data === 'duplicate' ? { status: 'duplicate' } : { status: 'applied' };
 }
 
