@@ -230,6 +230,12 @@ La columna de evidencia identifica los escenarios disponibles. Para las consulta
 
 Base `9ec3f92` más diff local. `node scripts/run-reconciliation-db-test.mjs` con SQL08/11/12/31/35/39/43/47/59: 389 PASS. Acumulado 59/59 con disposición, 46 con evidencia funcional local en los escenarios descritos y 13 con evidencia estática o indirecta. El recuento funcional incluye cobertura parcial y las comprobaciones pendientes permanecen abiertas. Cloud **[NO VERIFICADO]**.
 
+### T3 · Verificación complementaria de autorización
+
+Sobre `da84a01`, las 59 firmas inventariadas tienen evidencia funcional directa o parcial. SQL60 y SQL62 ampliaron la evidencia de MFA, consultas de cuenta, notificaciones y flags. SQL10 verifica el acceso de administración a webhooks y su pérdida con la misma sesión al bajar de rol. SQL11 verifica la lectura pública del catálogo de planes y la ausencia de identificadores privados del proveedor. La actualización legada de webhooks sigue requiriendo la validación del endpoint.
+
+Supabase local oficial, SQL10/11/60/62: 117 aserciones aprobadas. Las suites revierten las fixtures con `ROLLBACK`. La cobertura por firma conserva los casos parciales consignados en los lotes.
+
 ### T4 · Contrato de identidad de facturación
 
 La decisión aplica los límites del [ADR 0003](../../adr/0003-mercadopago-reliability-boundaries.md) y el [anexo de integridad](../../audits/2026-11-27-db-integrity.md). Una identidad externa se interpreta dentro de su proveedor y tipo de recurso. Una vez asociada a una cuenta, los reintentos del mismo evento conservan la idempotencia. Otro evento válido de la misma cuenta puede actualizar el estado con las reglas del reductor. Una discrepancia entre cuentas conserva la asociación y los efectos financieros y de acceso existentes. Se registra para resolución de Billing/operación con evidencia del proveedor. La conciliación automática sólo repara coincidencias inequívocas y autorizadas.

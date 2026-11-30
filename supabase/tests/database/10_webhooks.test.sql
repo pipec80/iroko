@@ -4,7 +4,7 @@
 -- Run with: pnpm supa:test
 
 BEGIN;
-SELECT plan(15);
+SELECT plan(26);
 
 -- ── Seed: owner (0821) y member (0822) en el team 0920 ──────────────────────
 INSERT INTO auth.users (id, email, raw_user_meta_data, created_at, updated_at,
@@ -189,6 +189,75 @@ SELECT is(
   1,
   'endpoint disabled no genera nuevas deliveries'
 );
+
+SELECT set_config('app.test_endpoint_id', (SELECT id::text FROM ep), true);
+SET LOCAL role authenticated;
+SELECT is(
+  (SELECT count(*) FROM public.list_webhook_endpoints('00000000-0000-0000-0000-000000000920')
+   WHERE id = current_setting('app.test_endpoint_id')::uuid),
+  1::bigint, 'owner can list the endpoint'
+);
+SELECT is(
+  (SELECT count(*) FROM public.list_webhook_deliveries('00000000-0000-0000-0000-000000000920',
+    current_setting('app.test_endpoint_id')::uuid)),
+  1::bigint, 'owner can list delivery history'
+);
+SELECT throws_ok(
+  $$SELECT public.update_webhook_endpoint(current_setting('app.test_endpoint_id')::uuid,
+    'https://example.com/hook', ARRAY['member.joined'], false)$$,
+  'P0001', 'webhook_validation_required', 'legacy update still requires a validation ticket'
+);
+RESET role;
+
+UPDATE public.accounts_memberships SET role = 'admin'
+WHERE account_id = '00000000-0000-0000-0000-000000000920'
+  AND user_id = '00000000-0000-0000-0000-000000000822';
+SELECT set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000000822","role":"authenticated"}', true);
+SET LOCAL role authenticated;
+SELECT is(
+  (SELECT count(*) FROM public.list_webhook_endpoints('00000000-0000-0000-0000-000000000920')),
+  1::bigint, 'admin can list the endpoint before demotion'
+);
+RESET role;
+UPDATE public.accounts_memberships SET role = 'member'
+WHERE account_id = '00000000-0000-0000-0000-000000000920'
+  AND user_id = '00000000-0000-0000-0000-000000000822';
+SET LOCAL role authenticated;
+SELECT throws_ok(
+  $$SELECT public.list_webhook_endpoints('00000000-0000-0000-0000-000000000920')$$,
+  '42501', 'not_authorized', 'same session loses access to endpoints after demotion'
+);
+SELECT throws_ok(
+  $$SELECT public.list_webhook_deliveries('00000000-0000-0000-0000-000000000920')$$,
+  '42501', 'not_authorized', 'same session loses access to deliveries after demotion'
+);
+SELECT throws_ok(
+  $$SELECT public.update_webhook_endpoint(current_setting('app.test_endpoint_id')::uuid,
+    'https://example.com/hook', ARRAY['member.joined'], false)$$,
+  '42501', 'not_authorized', 'same session loses update access after demotion'
+);
+SELECT throws_ok(
+  $$SELECT public.delete_webhook_endpoint(current_setting('app.test_endpoint_id')::uuid)$$,
+  '42501', 'not_authorized', 'same session loses delete access after demotion'
+);
+SELECT set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000000821","role":"authenticated"}', true);
+SELECT lives_ok(
+  $$SELECT public.delete_webhook_endpoint(current_setting('app.test_endpoint_id')::uuid)$$,
+  'owner can delete the endpoint'
+);
+SELECT is(
+  (SELECT count(*) FROM public.list_webhook_endpoints('00000000-0000-0000-0000-000000000920')
+   WHERE id = current_setting('app.test_endpoint_id')::uuid),
+  0::bigint, 'deleted endpoint is absent from the list'
+);
+SELECT is(
+  (SELECT count(*) FROM public.list_webhook_deliveries('00000000-0000-0000-0000-000000000920',
+    current_setting('app.test_endpoint_id')::uuid)),
+  0::bigint, 'deleting the endpoint removes its delivery history'
+);
+RESET role;
 
 SELECT * FROM finish();
 ROLLBACK;

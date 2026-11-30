@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(18);
+SELECT plan(23);
 INSERT INTO auth.users(id,email,raw_user_meta_data,created_at,updated_at,confirmation_token,email_confirmed_at,recovery_token,aud,role)
 VALUES ('00000000-0000-0000-0000-000000006001','mfa-recovery@example.test','{}',now(),now(),'',now(),'','authenticated','authenticated'),
        ('00000000-0000-0000-0000-000000006002','mfa-other@example.test','{}',now(),now(),'',now(),'','authenticated','authenticated');
@@ -36,5 +36,19 @@ SELECT is((SELECT count(*)::int FROM public.begin_mfa_recovery((SELECT code FROM
 SELECT set_config('request.jwt.claims','{}',true);
 SELECT is((SELECT count(*)::int FROM public.begin_mfa_recovery((SELECT code FROM fixture_codes LIMIT 1))),0,'missing identity cannot claim');
 SELECT throws_ok('SELECT public.generate_recovery_codes()', 'P0001', 'not_authenticated', 'missing identity cannot generate codes');
+
+INSERT INTO public.auth_recovery_codes (user_id, code_hash)
+VALUES ('00000000-0000-0000-0000-000000006002', encode(extensions.digest('T3-ONLY', 'sha256'), 'hex'));
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000006001","role":"authenticated"}',true);
+SET LOCAL role authenticated;
+SELECT is(public.consume_recovery_code('T3-ONLY'), false, 'the legacy function cannot consume another identity code');
+RESET role;
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000006002","role":"authenticated"}',true);
+SET LOCAL role authenticated;
+SELECT is(public.count_unused_recovery_codes(), 1, 'the count includes only the caller unused codes');
+SELECT is(public.consume_recovery_code('T3-ONLY'), true, 'the legacy function consumes the caller own code');
+SELECT is(public.consume_recovery_code('T3-ONLY'), false, 'the legacy function rejects a second use');
+SELECT is(public.count_unused_recovery_codes(), 0, 'consumption removes the code from the caller count');
+RESET role;
 SELECT * FROM finish();
 ROLLBACK;

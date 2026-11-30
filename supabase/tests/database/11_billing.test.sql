@@ -3,7 +3,16 @@
 -- Run with: pnpm supa:test
 
 BEGIN;
-SELECT plan(54);
+SELECT plan(56);
+
+SET LOCAL role anon;
+SELECT ok(EXISTS (SELECT 1 FROM public.get_active_plans() WHERE slug = 'free'),
+  'anonymous visitors can read the public Free plan');
+SELECT ok(
+  (SELECT bool_and(NOT (to_jsonb(plan) ? 'provider_ids')) FROM public.get_active_plans() AS plan),
+  'public pricing omits private provider identifiers'
+);
+RESET role;
 
 INSERT INTO auth.users (id, email, raw_user_meta_data, created_at, updated_at,
   confirmation_token, email_confirmed_at, recovery_token, aud, role)
