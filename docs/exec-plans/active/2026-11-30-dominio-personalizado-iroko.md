@@ -165,6 +165,17 @@ Corrección: `config diff` no compara el contenido de las plantillas (el diff si
 
 Pendiente: probar un correo real de la app y uno de la cola con destinatario controlado.
 
+### Ajustes de proveedores — 01-12-2026 (autorizados por el propietario)
+
+| Proveedor  | Cambio                                                                                                                                                                                           | Rollback                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| Cloudflare | Turnstile `iroko`: se quitó `iroko-git-chore-mp-sandbox-cert-pipec80-labs.vercel.app` (alias de la rama del PR #161, mergeado el 04-09 y borrado). Quedan `chelipe.com`, `localhost` y el alias. | Volver a agregar el hostname al widget.                    |
+| Vercel     | Regla 012.2: la condición `GET /api/v1/account` del deployment antiguo `iroko-p4u6wjxq9-…` pasa a `www.chelipe.com` (D-03). El alias se conserva; las condiciones con secreto no cambiaron.      | Cambiar el host del grupo de vuelta al deployment antiguo. |
+| PostHog    | `app_urls` = `https://www.chelipe.com` (D-09).                                                                                                                                                   | Vaciar `app_urls`.                                         |
+| Resend     | Sin cambio: permisos y dominio de una clave se fijan al crearla. Restringir `Onboarding-2026-08` exige rotarla en Vercel, Edge y GitHub; queda para la próxima rotación.                         | —                                                          |
+
+Lectura del mismo día: DNSSEC `active`; Email Routing sin configurar; Vault `billing_worker_url` y `webhook_worker_url` siguen en el alias; los secretos de Edge no dependen del dominio salvo `FROM_EMAIL`; Sentry sin errores de navegador en 7 días para comprobar la captura desde www **[NO VERIFICADO]**; GitHub `SITE_URL` (repo, `production`, `preview`) sigue sin uso. `SITE_URL` de Preview queda `sensitive` y su valor no se puede leer: decidir el valor antes de recrearla. Mercado Pago (fase F) se movió a la [matriz del plan 011](../deferred/011-billing/011-mercadopago-v1-chile-acceptance.md#pendiente-por-el-dominio-wwwchelipecom--2026-12-01).
+
 ### Plan de ejecución por fases
 
 | Fase | Contenido                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Efecto externo     | Autorización                         |

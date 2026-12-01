@@ -1,5 +1,32 @@
 # Mercado Pago — matriz de certificación interna para v1 Chile
 
+## Pendiente por el dominio `www.chelipe.com` — 2026-12-01
+
+Diferido por decisión del propietario: la fase F del
+[plan de dominio](../../active/2026-11-30-dominio-personalizado-iroko.md)
+se ejecuta aquí. Production ya sirve en `https://www.chelipe.com` y
+`SITE_URL` apunta ahí, por lo que los retornos de checkout ya usan el dominio
+nuevo. El alias `https://project-a89lv.vercel.app` sigue sirviendo y debe
+seguir recibiendo notificaciones de operaciones existentes hasta el retiro.
+
+- [ ] Panel de Mercado Pago (propietario): URL de notificación de la aplicación
+      que usa el token de Vercel (`1941001846461879`) a
+      `https://www.chelipe.com/api/webhooks/mercadopago`. Resolver antes cuál de
+      las dos aplicaciones queda (`1941001846461879` o `2362506445185072`).
+- [ ] Vercel: `MERCADOPAGO_WEBHOOK_URL` es `sensitive` y comparte valor entre
+      Production y Preview. Recrearla legible y separada por entorno; Preview no
+      debe recibir notificaciones de Production.
+- [ ] Vault `billing_worker_url` (`https://project-a89lv.vercel.app`) a
+      `https://www.chelipe.com`, siguiendo
+      [011e](011e-mercadopago-worker-rollout.md): cambio manual, verificación de
+      HTTP 200 en recuperación y conciliación, y rollback al valor anterior. La
+      regla de firewall _Allow authenticated billing worker_ filtra por ruta y
+      método, no por host.
+- [ ] Vault `webhook_worker_url` a `https://www.chelipe.com/api/internal/webhooks/worker`
+      con el mismo procedimiento.
+- [ ] Probar una suscripción sandbox completa en `www` (alta, webhook,
+      cancelación) y confirmar en el historial de notificaciones el host nuevo.
+
 ## Lectura de las cuentas de prueba y de MP-03 — 2026-11-20
 
 El MCP listó la aplicación `iroko` (`2362506445185072`). El historial de
