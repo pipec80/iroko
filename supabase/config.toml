@@ -188,9 +188,8 @@ enable_signup = true
 # Anonymous sign-ins: activar si se quiere soportar carts pre-signup.
 # Si se activa, AGREGAR CAPTCHA obligatorio (ver BEST_PRACTICES.md seccion 6).
 enable_anonymous_sign_ins = false
-# Manual linking: permite vincular identidades (Google + email) al mismo user.
-# Util para migracion anonymous -> permanent.
-enable_manual_linking = true
+# Manual identity linking is enabled only in a lab or behind a protected Auth gateway.
+enable_manual_linking = false
 # Password policy: longitud y caracteres requeridos.
 # Valores validos: "letters_digits", "lower_upper_letters_digits",
 # "lower_upper_letters_digits_symbols"

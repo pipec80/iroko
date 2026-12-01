@@ -167,6 +167,21 @@
     }
   },
   "Settings": {
+    "identityLinking": {
+      "title": "Sign-in methods",
+      "description": "Manage the identities you use to sign in.",
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "connect": "Connect Google",
+      "disconnect": "Disconnect Google",
+      "reauthenticate": "Sign out and sign in again to change your sign-in methods.",
+      "lastAccess": "You need another verified sign-in method before disconnecting Google.",
+      "linked": "Google was connected.",
+      "unlinked": "Google was disconnected.",
+      "cancelled": "You cancelled Google linking.",
+      "failed": "We couldn’t complete the identity change.",
+      "unavailable": "Identity linking is unavailable."
+    },
     "title": "My account",
     "tabs": {
       "profile": "Profile",

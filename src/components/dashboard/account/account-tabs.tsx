@@ -32,11 +32,12 @@ type Props = {
   role: string;
   profile: ProfileSnapshot;
   sessionsSlot: React.ReactNode;
+  identitiesSlot?: React.ReactNode;
 };
 
 const VALID_TABS = ['profile', 'security', 'sessions'] as const;
 
-export function AccountTabs({ email, role, profile, sessionsSlot }: Props) {
+export function AccountTabs({ email, role, profile, sessionsSlot, identitiesSlot }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -109,6 +110,7 @@ export function AccountTabs({ email, role, profile, sessionsSlot }: Props) {
           )}
           <div className="flex flex-col gap-8">
             <LoginEmailCard email={email} role={role} />
+            {identitiesSlot}
             <SecurityTab />
           </div>
         </TabsContent>

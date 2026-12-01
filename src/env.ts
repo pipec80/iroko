@@ -30,6 +30,12 @@ export const env = createEnv({
       .refine((secret) => process.env.AUTH_EMAIL_OTP_ENABLED !== 'true' || Boolean(secret), {
         message: 'AUTH_EMAIL_OTP_COOKIE_SECRET is required when Email OTP is enabled.',
       }),
+    AUTH_IDENTITY_LINKING_ENABLED: z.enum(['true', 'false']).default('false'),
+    AUTH_IDENTITY_LINKING_INTERNAL_URL: z.string().url().optional(),
+    AUTH_IDENTITY_LINKING_STATE_SECRET: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/i)
+      .optional(),
     RESEND_API_KEY: z
       .string()
       .min(1)
@@ -120,6 +126,9 @@ export const env = createEnv({
     LOCAL_VALIDATION: process.env.LOCAL_VALIDATION,
     AUTH_EMAIL_OTP_ENABLED: process.env.AUTH_EMAIL_OTP_ENABLED,
     AUTH_EMAIL_OTP_COOKIE_SECRET: process.env.AUTH_EMAIL_OTP_COOKIE_SECRET,
+    AUTH_IDENTITY_LINKING_ENABLED: process.env.AUTH_IDENTITY_LINKING_ENABLED,
+    AUTH_IDENTITY_LINKING_INTERNAL_URL: process.env.AUTH_IDENTITY_LINKING_INTERNAL_URL,
+    AUTH_IDENTITY_LINKING_STATE_SECRET: process.env.AUTH_IDENTITY_LINKING_STATE_SECRET,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     FROM_EMAIL: process.env.FROM_EMAIL,
     MAILPIT_URL: process.env.MAILPIT_URL,

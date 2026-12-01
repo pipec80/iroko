@@ -167,6 +167,21 @@
     }
   },
   "Settings": {
+    "identityLinking": {
+      "title": "Méthodes de connexion",
+      "description": "Gérez les identités utilisées pour vous connecter.",
+      "connected": "Associé",
+      "notConnected": "Non associé",
+      "connect": "Associer Google",
+      "disconnect": "Dissocier Google",
+      "reauthenticate": "Déconnectez-vous puis reconnectez-vous pour modifier vos méthodes de connexion.",
+      "lastAccess": "Vous devez disposer d’une autre méthode vérifiée avant de dissocier Google.",
+      "linked": "Google a été associé.",
+      "unlinked": "Google a été dissocié.",
+      "cancelled": "Vous avez annulé l’association avec Google.",
+      "failed": "La modification de l’identité a échoué.",
+      "unavailable": "L’association des identités est indisponible."
+    },
     "title": "Mon compte",
     "tabs": {
       "profile": "Profil",

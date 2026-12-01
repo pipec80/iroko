@@ -167,6 +167,21 @@
     }
   },
   "Settings": {
+    "identityLinking": {
+      "title": "Métodos de acesso",
+      "description": "Gerencie as identidades que você usa para entrar.",
+      "connected": "Vinculado",
+      "notConnected": "Não vinculado",
+      "connect": "Vincular Google",
+      "disconnect": "Desvincular Google",
+      "reauthenticate": "Saia e entre novamente para alterar seus métodos de acesso.",
+      "lastAccess": "Você precisa de outro método de acesso verificado antes de desvincular o Google.",
+      "linked": "O Google foi vinculado.",
+      "unlinked": "O Google foi desvinculado.",
+      "cancelled": "Você cancelou a vinculação com o Google.",
+      "failed": "Não foi possível concluir a alteração da identidade.",
+      "unavailable": "A vinculação de identidades está desativada."
+    },
     "title": "Minha conta",
     "tabs": {
       "profile": "Perfil",

@@ -4,6 +4,9 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { Metadata } from 'next';
 import { SessionsTab } from '@/components/dashboard/account/sessions-tab';
 import { AccountTabs } from '@/components/dashboard/account/account-tabs';
+import { IdentityConnectionsCard } from '@/components/dashboard/account/identity-connections-card';
+import { canUnlinkGoogle, getRecentIdentitySession } from '@/lib/auth/identity-linking';
+import { getIdentityLinkingConfig } from '@/lib/auth/identity-linking-server';
 import { createClient } from '@/lib/supabase/server';
 
 export async function generateMetadata({
@@ -26,6 +29,11 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
   const userId = claimsData?.claims.sub;
   const email = (claimsData?.claims.email as string | undefined) ?? '';
   const role = (claimsData?.claims.app_metadata?.role as string | undefined) ?? 'member';
+  const identityData =
+    userId && getIdentityLinkingConfig() ? (await supabase.auth.getUserIdentities()).data : null;
+  const identities = identityData?.identities;
+  const google = identities?.find((identity) => identity.provider === 'google');
+  const googleEmail: unknown = google?.identity_data?.email;
 
   const { data: profile } =
     userId ?
@@ -73,6 +81,16 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
             }
           }
           sessionsSlot={<SessionsTab />}
+          identitiesSlot={
+            identities && !identities.some(({ provider }) => provider.startsWith('sso:')) ?
+              <IdentityConnectionsCard
+                linked={Boolean(google)}
+                googleEmail={typeof googleEmail === 'string' ? googleEmail : undefined}
+                canUnlink={canUnlinkGoogle(identities, email)}
+                recent={Boolean(getRecentIdentitySession(claimsData?.claims))}
+              />
+            : null
+          }
         />
       </Suspense>
     </div>
