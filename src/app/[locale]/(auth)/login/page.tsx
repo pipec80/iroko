@@ -1,7 +1,13 @@
+import { appConfig } from '@/config/app.config';
 import { emailOtpEnabled } from '@/lib/auth/email-otp-context';
 
 import { LoginClient } from './login-client';
 
 export default function LoginPage() {
-  return <LoginClient emailOtpEnabled={emailOtpEnabled()} />;
+  return (
+    <LoginClient
+      emailOtpEnabled={emailOtpEnabled()}
+      passkeysEnabled={appConfig.features.passkeys}
+    />
+  );
 }

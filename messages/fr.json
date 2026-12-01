@@ -80,6 +80,8 @@
     "quick_robot_desc": "Traitement par IA"
   },
   "Auth": {
+    "passkey_sign_in": "Se connecter avec une clé d’accès",
+    "passkey_sign_in_failed": "Impossible d’utiliser la clé d’accès. Vous pouvez vous connecter autrement.",
     "login_title": "Bon retour sur votre tronc.",
     "login_desc": "Saisissez vos identifiants pour accéder à votre espace de travail.",
     "signup_title": "Créer votre compte",
@@ -167,6 +169,17 @@
     }
   },
   "Settings": {
+    "passkeys": {
+      "title": "Clés d’accès",
+      "description": "Enregistrez une clé d’accès pour vous connecter avec votre appareil.",
+      "unnamed": "Clé d’accès",
+      "add": "Ajouter une clé d’accès",
+      "remove": "Supprimer",
+      "removeNamed": "Supprimer {name}",
+      "added": "Clé d’accès enregistrée.",
+      "removed": "Clé d’accès supprimée.",
+      "failed": "Impossible de modifier vos clés d’accès."
+    },
     "identityLinking": {
       "title": "Méthodes de connexion",
       "description": "Gérez les identités utilisées pour vous connecter.",

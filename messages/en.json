@@ -80,6 +80,8 @@
     "quick_robot_desc": "AI-powered processing"
   },
   "Auth": {
+    "passkey_sign_in": "Sign in with a passkey",
+    "passkey_sign_in_failed": "We couldn’t use your passkey. You can sign in another way.",
     "login_title": "Welcome back to your trunk.",
     "login_desc": "Enter your credentials to access your workspace.",
     "signup_title": "Create your account",
@@ -167,6 +169,17 @@
     }
   },
   "Settings": {
+    "passkeys": {
+      "title": "Passkeys",
+      "description": "Register a passkey to sign in with your device.",
+      "unnamed": "Passkey",
+      "add": "Add a passkey",
+      "remove": "Remove",
+      "removeNamed": "Remove {name}",
+      "added": "Passkey registered.",
+      "removed": "Passkey removed.",
+      "failed": "We couldn’t change your passkeys."
+    },
     "identityLinking": {
       "title": "Sign-in methods",
       "description": "Manage the identities you use to sign in.",

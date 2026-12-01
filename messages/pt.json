@@ -80,6 +80,8 @@
     "quick_robot_desc": "Processamento com IA"
   },
   "Auth": {
+    "passkey_sign_in": "Entrar com uma chave de acesso",
+    "passkey_sign_in_failed": "Não foi possível usar a chave de acesso. Você pode entrar de outra forma.",
     "login_title": "Bem-vindo de volta ao seu tronco.",
     "login_desc": "Digite suas credenciais para acessar o seu workspace.",
     "signup_title": "Crie sua conta",
@@ -167,6 +169,17 @@
     }
   },
   "Settings": {
+    "passkeys": {
+      "title": "Chaves de acesso",
+      "description": "Registre uma chave de acesso para entrar com seu dispositivo.",
+      "unnamed": "Chave de acesso",
+      "add": "Adicionar chave de acesso",
+      "remove": "Remover",
+      "removeNamed": "Remover {name}",
+      "added": "Chave de acesso registrada.",
+      "removed": "Chave de acesso removida.",
+      "failed": "Não foi possível alterar suas chaves de acesso."
+    },
     "identityLinking": {
       "title": "Métodos de acesso",
       "description": "Gerencie as identidades que você usa para entrar.",

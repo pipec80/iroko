@@ -3,7 +3,7 @@ import React, { useActionState, useEffect, useState, useTransition } from 'react
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
-import { Lock, Mail, WandSparkles } from 'lucide-react';
+import { KeyRound, Lock, Mail, WandSparkles } from 'lucide-react';
 
 import { env } from '@/env';
 import { CaptchaField } from '@/components/auth/captcha-field';
@@ -14,6 +14,8 @@ import { Label } from '@/components/ui/label';
 import { Link } from '@/i18n/routing';
 import { safeRedirectPath } from '@/lib/auth/safe-redirect';
 import { invitationReturn } from '@/lib/auth/invitation-return';
+import { signInWithPasskeyAndCheckMfa } from '@/lib/auth/passkey-login';
+import { getPasskeyClient } from '@/lib/supabase/passkey-client';
 
 import type { AuthActionState } from '../actions';
 import {
@@ -27,7 +29,13 @@ import {
 
 const initialState: AuthActionState = {};
 
-export function LoginClient({ emailOtpEnabled }: { emailOtpEnabled: boolean }) {
+export function LoginClient({
+  emailOtpEnabled,
+  passkeysEnabled = false,
+}: {
+  emailOtpEnabled: boolean;
+  passkeysEnabled?: boolean;
+}) {
   const t = useTranslations('Auth');
   const locale = useLocale();
   const searchParams = useSearchParams();
@@ -59,6 +67,9 @@ export function LoginClient({ emailOtpEnabled }: { emailOtpEnabled: boolean }) {
     setMagicCaptchaReady(false);
   }
   const [oauthPending, startOAuth] = useTransition();
+  const [passkeyPending, startPasskey] = useTransition();
+  const [passkeyFactor, setPasskeyFactor] = useState<string>();
+  const [passkeyError, setPasskeyError] = useState(false);
   const [showRecovery, setShowRecovery] = useState(false);
   const documentRedirect =
     signInState.documentRedirect ??
@@ -70,8 +81,10 @@ export function LoginClient({ emailOtpEnabled }: { emailOtpEnabled: boolean }) {
   }, [documentRedirect, locale]);
 
   const isMfaRequired =
-    signInState.success === 'mfa_required' || otpState.success === 'mfa_required';
-  const mfaFactorId = otpState.mfaFactorId ?? signInState.mfaFactorId;
+    Boolean(passkeyFactor) ||
+    signInState.success === 'mfa_required' ||
+    otpState.success === 'mfa_required';
+  const mfaFactorId = passkeyFactor ?? otpState.mfaFactorId ?? signInState.mfaFactorId;
   const mfaNext = otpState.mfaNext ?? next;
 
   const signInError =
@@ -94,6 +107,24 @@ export function LoginClient({ emailOtpEnabled }: { emailOtpEnabled: boolean }) {
     magicState.success === 'magic_link_sent' ?
       t(emailOtpEnabled ? 'email_otp_sent' : 'magic_link_sent')
     : null;
+
+  function startPasskeySignIn() {
+    setPasskeyError(false);
+    startPasskey(async () => {
+      if (!window.isSecureContext || !window.PublicKeyCredential) {
+        setPasskeyError(true);
+        return;
+      }
+      try {
+        const result = await signInWithPasskeyAndCheckMfa(getPasskeyClient().auth);
+        if (result.status === 'mfa') setPasskeyFactor(result.factorId);
+        else if (result.status === 'signedIn') window.location.assign(next);
+        else setPasskeyError(true);
+      } catch {
+        setPasskeyError(true);
+      }
+    });
+  }
 
   if (isMfaRequired) {
     return (
@@ -292,7 +323,10 @@ export function LoginClient({ emailOtpEnabled }: { emailOtpEnabled: boolean }) {
         )}
 
         <CaptchaField resetKey={captchaResetKey} onReadyChange={setCaptchaReady} />
-        <Button type="submit" disabled={signInPending || !captchaReady} className="h-11 w-full">
+        <Button
+          type="submit"
+          disabled={signInPending || passkeyPending || !captchaReady}
+          className="h-11 w-full">
           {t('sign_in')}
         </Button>
       </form>
@@ -305,7 +339,7 @@ export function LoginClient({ emailOtpEnabled }: { emailOtpEnabled: boolean }) {
           variant="outline"
           className="h-11 w-full gap-2"
           type="submit"
-          disabled={magicPending || !email || !magicCaptchaReady}>
+          disabled={magicPending || passkeyPending || !email || !magicCaptchaReady}>
           <WandSparkles size={14} strokeWidth={1.5} />
           {t(emailOtpEnabled ? 'email_otp_send' : 'magic_link')}
         </Button>
@@ -326,6 +360,24 @@ export function LoginClient({ emailOtpEnabled }: { emailOtpEnabled: boolean }) {
         <form action={otpForm} className="mt-4 space-y-3">
           <EmailOtpFields pending={otpPending} error={otpState.error} />
         </form>
+      )}
+      {passkeysEnabled && (
+        <div className="mt-3">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={passkeyPending || signInPending || magicPending}
+            onClick={startPasskeySignIn}
+            className="h-11 w-full gap-2">
+            <KeyRound size={14} strokeWidth={1.5} aria-hidden="true" />
+            {t('passkey_sign_in')}
+          </Button>
+          {passkeyError && (
+            <p role="alert" className="text-destructive mt-1 text-xs">
+              {t('passkey_sign_in_failed')}
+            </p>
+          )}
+        </div>
       )}
 
       <div className="my-7 flex items-center gap-4">

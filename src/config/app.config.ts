@@ -42,6 +42,8 @@ export type AppConfig = {
     analytics: boolean;
     /** Show the post-signup onboarding wizard. false = onboarding_completed se asume completo. */
     onboarding: boolean;
+    /** Offer native passkey login and management when Auth is configured for the same origin. */
+    passkeys: boolean;
     /** Per-vertical toggles. */
     verticals: {
       /** Robot example availability: navigation, route and actions; SQL roles remain independent. */
@@ -76,6 +78,7 @@ export const appConfig: AppConfig = {
     cookieConsent: true,
     analytics: true,
     onboarding: false,
+    passkeys: false,
     verticals: {
       // Disabled in V1. This application flag does not revoke direct SQL access;
       // live membership roles and tenant policies remain the database boundary.

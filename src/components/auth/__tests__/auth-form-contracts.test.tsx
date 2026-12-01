@@ -41,6 +41,21 @@ vi.mock('@marsidev/react-turnstile', () => ({
 
 import { CaptchaField } from '../captcha-field';
 import LoginPage from '@/app/[locale]/(auth)/login/page';
+import { LoginClient } from '@/app/[locale]/(auth)/login/login-client';
+
+describe('passkey login visibility', () => {
+  it('leaves password available and hides passkeys by default', () => {
+    render(<LoginPage />);
+    expect(screen.getByLabelText('password')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'passkey_sign_in' })).toBeNull();
+  });
+
+  it('offers passkeys alongside password when enabled', () => {
+    render(<LoginClient emailOtpEnabled={false} passkeysEnabled />);
+    expect(screen.getByLabelText('password')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'passkey_sign_in' })).toBeTruthy();
+  });
+});
 
 describe('CAPTCHA-free form retry', () => {
   it('remains ready after a submitted form resets its CAPTCHA key', () => {
