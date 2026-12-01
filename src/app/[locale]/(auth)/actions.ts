@@ -7,7 +7,7 @@ import { env } from '@/env';
 import { redirect } from '@/i18n/routing';
 import { captureServer } from '@/lib/analytics/server';
 import { invitationReturn } from '@/lib/auth/invitation-return';
-import { selectMfaOptions, type MfaOption } from '@/lib/auth/phone-mfa';
+import { normalizeAuthPhone, selectMfaOptions, type MfaOption } from '@/lib/auth/phone-mfa';
 import {
   clearEmailOtpContext,
   emailOtpEnabled,
@@ -18,7 +18,7 @@ import { safeRedirectPath } from '@/lib/auth/safe-redirect';
 import { scheduleWelcomeEmail } from '@/lib/auth/welcome-email';
 import { logger } from '@/lib/logger';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createStagedClient } from '@/lib/supabase/server';
 import { recoverMfa } from '@/lib/auth/recover-mfa';
 import {
   emailSchema,
@@ -28,6 +28,7 @@ import {
   magicLinkSchema,
   mfaRecoverySchema,
   mfaSchema,
+  phoneOtpSchema,
   signupSchema,
   updatePasswordSchema,
 } from '@/lib/validation/auth';
@@ -462,6 +463,85 @@ export async function verifyLoginEmailOtpAction(
   formData: FormData,
 ): Promise<AuthActionState> {
   return verifyEmailOtp('login', formData);
+}
+
+async function lookupPhoneAuthRecipient(phone: string) {
+  const { data, error } = await createAdminClient().rpc('phone_auth_recipient', { p_phone: phone });
+  if (error) {
+    logger.warn(
+      { action: 'auth.phoneOtp.lookup', code: error.code },
+      'Phone sign-in eligibility lookup failed',
+    );
+    return null;
+  }
+  return data;
+}
+
+export async function requestPhoneOtpAction(
+  _prev: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  if (!appConfig.features.phoneOtp) return { error: 'phone_otp_unavailable' };
+  const phone = normalizeAuthPhone(formData.get('phone'));
+  if (!phone) return { error: 'invalid_phone' };
+
+  if (await lookupPhoneAuthRecipient(phone)) {
+    const captcha = formData.get('captchaToken');
+    const supabase = await createClient();
+    const { error } = await supabase.auth.signInWithOtp({
+      phone,
+      options: {
+        channel: 'sms',
+        shouldCreateUser: false,
+        captchaToken: typeof captcha === 'string' && captcha ? captcha : undefined,
+      },
+    });
+    if (error)
+      logger.warn({ action: 'auth.phoneOtp.send', code: error.code }, 'Phone code request failed');
+  }
+  return { success: 'phone_otp_sent' };
+}
+
+export async function verifyPhoneOtpAction(
+  _prev: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  if (!appConfig.features.phoneOtp) return { error: 'phone_otp_unavailable' };
+  const phone = normalizeAuthPhone(formData.get('phone'));
+  const token = phoneOtpSchema.safeParse(formData.get('code'));
+  if (!phone || !token.success) return { error: 'invalid_phone_otp' };
+  const expectedUser = await lookupPhoneAuthRecipient(phone);
+  if (!expectedUser) return { error: 'invalid_phone_otp' };
+
+  const { supabase, commitSession } = await createStagedClient();
+  const { data, error } = await supabase.auth.verifyOtp({ phone, token: token.data, type: 'sms' });
+  if (
+    error ||
+    !data.session ||
+    data.user?.id !== expectedUser ||
+    !data.user.email_confirmed_at ||
+    !data.user.phone_confirmed_at ||
+    (await lookupPhoneAuthRecipient(phone)) !== expectedUser
+  )
+    return { error: 'invalid_phone_otp' };
+
+  const { data: factors, error: factorError } = await supabase.auth.mfa.listFactors();
+  if (factorError || !factors) return { error: 'phone_otp_unavailable' };
+  const next = safeRedirectPath(formData.get('next') as string | null, await getLocale());
+  const verified = factors.all.find(({ status }) => status === 'verified');
+  if (verified) {
+    const choices = selectMfaOptions(factors.all, appConfig.features.phoneMfa);
+    await commitSession();
+    return {
+      success: 'mfa_required',
+      mfaFactorId: choices[0]?.id ?? verified.id,
+      mfaNext: next,
+      ...(appConfig.features.phoneMfa ? { mfaOptions: choices } : {}),
+    };
+  }
+
+  await commitSession();
+  return { documentRedirect: next };
 }
 
 export async function forgotPasswordAction(

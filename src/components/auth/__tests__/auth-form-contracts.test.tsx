@@ -2,7 +2,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const config = vi.hoisted(() => ({ siteKey: undefined as string | undefined, next: '' }));
-const actions = vi.hoisted(() => ({ signIn: vi.fn(), magic: vi.fn() }));
+const actions = vi.hoisted(() => ({
+  signIn: vi.fn(),
+  magic: vi.fn(),
+  phoneSend: vi.fn(),
+  phoneVerify: vi.fn(),
+}));
 vi.mock('@/env', () => ({
   env: {
     get NEXT_PUBLIC_TURNSTILE_SITE_KEY() {
@@ -29,6 +34,8 @@ vi.mock('@/app/[locale]/(auth)/actions', () => ({
   signInAction: actions.signIn,
   verifyMfaAction: vi.fn(),
   requestPhoneMfaChallengeAction: vi.fn(),
+  requestPhoneOtpAction: actions.phoneSend,
+  verifyPhoneOtpAction: actions.phoneVerify,
   verifyLoginEmailOtpAction: vi.fn(),
   verifyRecoveryAction: vi.fn(),
   magicLinkAction: actions.magic,
@@ -89,6 +96,39 @@ describe('CAPTCHA-free form retry', () => {
       fireEvent.submit(form);
     });
     expect(actions.signIn).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('phone OTP login contract', () => {
+  it('hides the SMS login surface with its flag off', () => {
+    render(<LoginPage />);
+    expect(screen.queryByRole('button', { name: 'phone_otp_sign_in' })).toBeNull();
+  });
+
+  it('keeps the requested number for a six-digit verification and resets it when edited', async () => {
+    config.siteKey = undefined;
+    config.next = '/es/auth/accept-invitation?token=fixture';
+    actions.phoneSend.mockReset().mockResolvedValue({ success: 'phone_otp_sent' });
+    render(<LoginClient emailOtpEnabled={false} phoneOtpEnabled />);
+    fireEvent.click(screen.getByRole('button', { name: 'phone_otp_sign_in' }));
+    const phone = screen.getByLabelText('phone_otp_phone');
+    fireEvent.change(phone, { target: { value: '+15555550131' } });
+    const form = phone.closest('form');
+    if (!form) throw new Error('Phone form missing');
+    await act(async () => {
+      fireEvent.submit(form);
+    });
+    expect(actions.phoneSend.mock.calls[0]?.[1].get('phone')).toBe('+15555550131');
+    const code = screen.getByLabelText('phone_otp_label');
+    const verify = code.closest('form');
+    expect(code.getAttribute('maxlength')).toBe('6');
+    expect(code.getAttribute('autocomplete')).toBe('one-time-code');
+    expect(verify?.querySelector('input[name="phone"]')?.getAttribute('value')).toBe(
+      '+15555550131',
+    );
+    expect(verify?.querySelector('input[name="next"]')?.getAttribute('value')).toBe(config.next);
+    fireEvent.change(phone, { target: { value: '+15555550132' } });
+    expect(screen.queryByLabelText('phone_otp_label')).toBeNull();
   });
 });
 

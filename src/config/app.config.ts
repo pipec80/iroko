@@ -48,6 +48,8 @@ export type AppConfig = {
     saml: boolean;
     /** Offer enrolled phone factors in addition to the existing authenticator flow. */
     phoneMfa: boolean;
+    /** Offer SMS sign-in for accounts with a verified Auth phone and confirmed email. */
+    phoneOtp: boolean;
     /** Per-vertical toggles. */
     verticals: {
       /** Robot example availability: navigation, route and actions; SQL roles remain independent. */
@@ -85,6 +87,7 @@ export const appConfig: AppConfig = {
     passkeys: false,
     saml: false,
     phoneMfa: false,
+    phoneOtp: false,
     verticals: {
       // Disabled in V1. This application flag does not revoke direct SQL access;
       // live membership roles and tenant policies remain the database boundary.

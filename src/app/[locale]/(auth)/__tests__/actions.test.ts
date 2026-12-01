@@ -23,10 +23,11 @@ const mocks = vi.hoisted(() => ({
   recoverMfa: vi.fn(),
   redirect: vi.fn(),
   captureServer: vi.fn(),
+  commitSession: vi.fn(),
 }));
 
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: vi.fn().mockResolvedValue({
+vi.mock('@/lib/supabase/server', () => {
+  const supabase = {
     auth: {
       signUp: mocks.signUp,
       signInWithPassword: mocks.signInWithPassword,
@@ -43,8 +44,12 @@ vi.mock('@/lib/supabase/server', () => ({
       },
     },
     rpc: mocks.rpc,
-  }),
-}));
+  };
+  return {
+    createClient: vi.fn().mockResolvedValue(supabase),
+    createStagedClient: vi.fn().mockResolvedValue({ supabase, commitSession: mocks.commitSession }),
+  };
+});
 
 vi.mock('@/lib/supabase/admin', () => ({
   createAdminClient: () => ({ rpc: mocks.adminRpc }),
@@ -97,6 +102,8 @@ import {
   signUpAction,
   signInAction,
   requestPhoneMfaChallengeAction,
+  requestPhoneOtpAction,
+  verifyPhoneOtpAction,
   verifyMfaAction,
   verifyRecoveryAction,
   magicLinkAction,
@@ -520,6 +527,93 @@ describe('phone MFA', () => {
     await expect(verifyMfaAction(PREV, form)).resolves.toEqual({ error: 'invalid_mfa_code' });
     expect(mocks.mfaVerify).toHaveBeenCalledWith({ factorId, challengeId, code: '123456' });
     expect(mocks.mfaChallenge).not.toHaveBeenCalled();
+  });
+});
+
+describe('phone OTP', () => {
+  const phone = '+15555550131';
+  const user = {
+    id: 'existing-user',
+    email_confirmed_at: 'fixture',
+    phone_confirmed_at: 'fixture',
+  };
+  const form = makeFormData({
+    phone,
+    code: '123456',
+    next: '/es/auth/accept-invitation?token=fixture',
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    appConfig.features.phoneOtp = true;
+    mocks.adminRpc.mockResolvedValue({ data: user.id, error: null });
+    mocks.signInWithOtp.mockResolvedValue({ error: null });
+    mocks.verifyOtp.mockResolvedValue({ data: { user, session: {} }, error: null });
+    mocks.listFactors.mockResolvedValue({ data: { all: [] }, error: null });
+  });
+
+  afterEach(() => {
+    appConfig.features.phoneOtp = false;
+  });
+
+  it('keeps the actions closed when disabled', async () => {
+    appConfig.features.phoneOtp = false;
+    await expect(requestPhoneOtpAction(PREV, form)).resolves.toEqual({
+      error: 'phone_otp_unavailable',
+    });
+    await expect(verifyPhoneOtpAction(PREV, form)).resolves.toEqual({
+      error: 'phone_otp_unavailable',
+    });
+    expect(mocks.adminRpc).not.toHaveBeenCalled();
+  });
+
+  it('acknowledges eligible and ineligible requests alike and always disables native signup', async () => {
+    const eligible = await requestPhoneOtpAction(
+      PREV,
+      makeFormData({ phone: '+1 (555) 555-0131', captchaToken: 'captcha' }),
+    );
+    mocks.adminRpc.mockResolvedValue({ data: null, error: null });
+    await expect(requestPhoneOtpAction(PREV, form)).resolves.toEqual(eligible);
+    expect(eligible).toEqual({ success: 'phone_otp_sent' });
+    expect(mocks.signInWithOtp).toHaveBeenCalledExactlyOnceWith({
+      phone,
+      options: { channel: 'sms', shouldCreateUser: false, captchaToken: 'captcha' },
+    });
+    await expect(
+      requestPhoneOtpAction(PREV, makeFormData({ phone: '955550131' })),
+    ).resolves.toEqual({ error: 'invalid_phone' });
+  });
+
+  it('commits the same confirmed account, retains invitation and requires its enrolled TOTP', async () => {
+    mocks.listFactors.mockResolvedValue({
+      data: { all: [{ id: 'factor-1', status: 'verified', factor_type: 'totp' }] },
+      error: null,
+    });
+    await expect(verifyPhoneOtpAction(PREV, form)).resolves.toEqual({
+      success: 'mfa_required',
+      mfaFactorId: 'factor-1',
+      mfaNext: '/es/auth/accept-invitation?token=fixture',
+    });
+    expect(mocks.verifyOtp).toHaveBeenCalledExactlyOnceWith({
+      phone,
+      token: '123456',
+      type: 'sms',
+    });
+    expect(mocks.adminRpc).toHaveBeenCalledTimes(2);
+    expect(mocks.commitSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('discards staged cookies when eligibility changes or native verification returns another account', async () => {
+    mocks.adminRpc
+      .mockResolvedValueOnce({ data: user.id, error: null })
+      .mockResolvedValueOnce({ data: 'other-user', error: null });
+    await expect(verifyPhoneOtpAction(PREV, form)).resolves.toEqual({ error: 'invalid_phone_otp' });
+    mocks.verifyOtp.mockResolvedValue({
+      data: { user: { ...user, id: 'other-user' }, session: {} },
+      error: null,
+    });
+    await expect(verifyPhoneOtpAction(PREV, form)).resolves.toEqual({ error: 'invalid_phone_otp' });
+    expect(mocks.commitSession).not.toHaveBeenCalled();
   });
 });
 

@@ -80,6 +80,10 @@
     "quick_robot_desc": "Processamento com IA"
   },
   "Auth": {
+    "phone_otp_sign_in": "Entrar com um código SMS",
+    "phone_otp_phone": "Telefone com código do país",
+    "phone_otp_sent": "Se o número estiver habilitado para entrar, você receberá um código.",
+    "phone_otp_label": "Código SMS de 6 dígitos",
     "mfa_phone_desc": "Envie um código ao seu telefone verificado e digite-o aqui.",
     "mfa_method": "Método de verificação",
     "mfa_phone": "Mensagem de texto",
@@ -165,6 +169,9 @@
       "passwords_do_not_match": "As senhas não coincidem.",
       "confirmation_failed": "O link de confirmação é inválido ou expirou.",
       "mfa_challenge_failed": "Erro ao iniciar o desafio de segurança.",
+      "invalid_phone": "Insira um telefone com o código do país.",
+      "invalid_phone_otp": "O código está incorreto ou expirou.",
+      "phone_otp_unavailable": "O acesso por SMS está indisponível.",
       "invalid_mfa_code": "O código inserido está incorreto ou expirou.",
       "invalid_email_otp": "O código é inválido ou expirou. Você pode solicitar outro.",
       "email_otp_unavailable": "A verificação por código está desativada. Use o link do e-mail.",

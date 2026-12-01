@@ -25,6 +25,8 @@ import {
   signInAction,
   verifyLoginEmailOtpAction,
   requestPhoneMfaChallengeAction,
+  requestPhoneOtpAction,
+  verifyPhoneOtpAction,
   verifyMfaAction,
   verifyRecoveryAction,
 } from '../actions';
@@ -36,11 +38,13 @@ export function LoginClient({
   passkeysEnabled = false,
   samlEnabled = false,
   phoneMfaEnabled = false,
+  phoneOtpEnabled = false,
 }: {
   emailOtpEnabled: boolean;
   passkeysEnabled?: boolean;
   samlEnabled?: boolean;
   phoneMfaEnabled?: boolean;
+  phoneOtpEnabled?: boolean;
 }) {
   const t = useTranslations('Auth');
   const locale = useLocale();
@@ -83,11 +87,31 @@ export function LoginClient({
   );
   const [passkeyError, setPasskeyError] = useState(false);
   const [showRecovery, setShowRecovery] = useState(false);
+  const [showPhone, setShowPhone] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [submittedPhone, setSubmittedPhone] = useState('');
+  const [phoneSend, sendPhone, phoneSendPending] = useActionState(
+    requestPhoneOtpAction,
+    initialState,
+  );
+  const [phoneVerify, verifyPhone, phoneVerifyPending] = useActionState(
+    verifyPhoneOtpAction,
+    initialState,
+  );
+  const [prevPhoneSend, setPrevPhoneSend] = useState(phoneSend);
+  const [phoneCaptchaKey, setPhoneCaptchaKey] = useState(0);
+  const [phoneCaptchaReady, setPhoneCaptchaReady] = useState(!env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+  if (prevPhoneSend !== phoneSend) {
+    setPrevPhoneSend(phoneSend);
+    setPhoneCaptchaKey((key) => key + 1);
+    setPhoneCaptchaReady(!env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+  }
   const documentRedirect =
     signInState.documentRedirect ??
     mfaState.documentRedirect ??
     recoveryState.documentRedirect ??
-    otpState.documentRedirect;
+    otpState.documentRedirect ??
+    phoneVerify.documentRedirect;
   useEffect(() => {
     if (documentRedirect) window.location.assign(safeRedirectPath(documentRedirect, locale));
   }, [documentRedirect, locale]);
@@ -95,14 +119,20 @@ export function LoginClient({
   const isMfaRequired =
     Boolean(passkeyFactor) ||
     signInState.success === 'mfa_required' ||
-    otpState.success === 'mfa_required';
-  const mfaOptions = passkeyFactors ?? otpState.mfaOptions ?? signInState.mfaOptions ?? [];
+    otpState.success === 'mfa_required' ||
+    phoneVerify.success === 'mfa_required';
+  const mfaOptions =
+    passkeyFactors ?? phoneVerify.mfaOptions ?? otpState.mfaOptions ?? signInState.mfaOptions ?? [];
   const activeFactor = mfaOptions.find(({ id }) => id === selectedFactor) ?? mfaOptions[0];
   const mfaFactorId =
-    activeFactor?.id ?? passkeyFactor ?? otpState.mfaFactorId ?? signInState.mfaFactorId;
+    activeFactor?.id ??
+    passkeyFactor ??
+    phoneVerify.mfaFactorId ??
+    otpState.mfaFactorId ??
+    signInState.mfaFactorId;
   const phoneFactor = phoneMfaEnabled && activeFactor?.kind === 'phone';
   const challengeId = smsState.mfaFactorId === mfaFactorId ? smsState.mfaChallengeId : undefined;
-  const mfaNext = otpState.mfaNext ?? next;
+  const mfaNext = phoneVerify.mfaNext ?? otpState.mfaNext ?? next;
 
   const signInError =
     signInState.error ?
@@ -418,6 +448,72 @@ export function LoginClient({
         <form action={otpForm} className="mt-4 space-y-3">
           <EmailOtpFields pending={otpPending} error={otpState.error} />
         </form>
+      )}
+      {phoneOtpEnabled && (
+        <div className="mt-3 space-y-3">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 w-full"
+            aria-expanded={showPhone}
+            onClick={() => setShowPhone(!showPhone)}>
+            {t('phone_otp_sign_in')}
+          </Button>
+          {showPhone && (
+            <>
+              <form
+                action={sendPhone}
+                onSubmit={() => setSubmittedPhone(phone)}
+                className="space-y-2">
+                <Label htmlFor="login-phone">{t('phone_otp_phone')}</Label>
+                <Input
+                  id="login-phone"
+                  name="phone"
+                  type="tel"
+                  autoComplete="tel"
+                  required
+                  value={phone}
+                  disabled={phoneSendPending || phoneVerifyPending}
+                  onChange={(event) => {
+                    setPhone(event.target.value);
+                    setSubmittedPhone('');
+                  }}
+                />
+                <CaptchaField resetKey={phoneCaptchaKey} onReadyChange={setPhoneCaptchaReady} />
+                <Button
+                  type="submit"
+                  variant="outline"
+                  className="h-11 w-full"
+                  disabled={phoneSendPending || phoneVerifyPending || !phoneCaptchaReady}>
+                  {t('mfa_send_sms')}
+                </Button>
+                {phoneSend.error && (
+                  <p role="alert" className="text-destructive text-sm">
+                    {t(
+                      phoneSend.error === 'invalid_phone' ?
+                        'errors.invalid_phone'
+                      : 'errors.phone_otp_unavailable',
+                    )}
+                  </p>
+                )}
+              </form>
+              {phoneSend.success === 'phone_otp_sent' && submittedPhone && !phoneSendPending && (
+                <form action={verifyPhone} className="space-y-2">
+                  <p role="status" className="text-muted-foreground text-sm">
+                    {t('phone_otp_sent')}
+                  </p>
+                  <input type="hidden" name="phone" value={submittedPhone} />
+                  <input type="hidden" name="next" value={next} />
+                  <EmailOtpFields
+                    delivery="sms"
+                    pending={phoneVerifyPending}
+                    error={phoneVerify.error}
+                  />
+                </form>
+              )}
+            </>
+          )}
+        </div>
       )}
       {passkeysEnabled && (
         <div className="mt-3">

@@ -1,10 +1,12 @@
-import { createServerClient } from '@supabase/ssr';
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 
 import { env } from '@/env';
 import type { Database } from '@/types/database';
 
-export async function createClient(authFetch?: typeof fetch) {
+type AuthCookie = { name: string; value: string; options: CookieOptions };
+
+export async function createClient(authFetch?: typeof fetch, stagedCookies?: AuthCookie[]) {
   const cookieStore = await cookies();
 
   return createServerClient<Database>(
@@ -17,6 +19,10 @@ export async function createClient(authFetch?: typeof fetch) {
           return cookieStore.getAll();
         },
         setAll(cookiesToSet) {
+          if (stagedCookies) {
+            stagedCookies.push(...cookiesToSet);
+            return;
+          }
           try {
             for (const { name, value, options } of cookiesToSet)
               cookieStore.set(name, value, options);
@@ -28,4 +34,17 @@ export async function createClient(authFetch?: typeof fetch) {
       },
     },
   );
+}
+
+/** Keeps authentication cookies off the response until the action admits the session. */
+export async function createStagedClient() {
+  const stagedCookies: AuthCookie[] = [];
+  const supabase = await createClient(undefined, stagedCookies);
+  return {
+    supabase,
+    async commitSession() {
+      const store = await cookies();
+      for (const { name, value, options } of stagedCookies) store.set(name, value, options);
+    },
+  };
 }

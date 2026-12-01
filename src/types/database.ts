@@ -2511,6 +2511,7 @@ export type Database = {
         Returns: string
       }
       mark_notifications_read: { Args: { p_ids: string[] }; Returns: undefined }
+      phone_auth_recipient: { Args: { p_phone: string }; Returns: string }
       publish_announcement: {
         Args: {
           p_body?: string
