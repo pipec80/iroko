@@ -1,5 +1,5 @@
 # ============================================================================
-# SaaS Boilerplate — Supabase Local Config
+# Iroko — Supabase Local Config
 # ============================================================================
 # Docs: https://supabase.com/docs/guides/local-development/cli/config
 #
@@ -111,8 +111,8 @@ enabled = true
 port = 54324
 smtp_port = 54325
 pop3_port = 54326
-admin_email = "noreply@saas-boilerplate.local"
-sender_name = "SaaS Boilerplate"
+admin_email = "no-reply@iroko.local"
+sender_name = "Iroko"
 
 # ============================================================================
 # Storage
@@ -270,11 +270,11 @@ subject = "Confirma tu cuenta"
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.magic_link]
-subject = "Tu enlace magico para iniciar sesion"
+subject = "Tu enlace mágico para iniciar sesión"
 content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.recovery]
-subject = "Restablece tu contrasena"
+subject = "Restablece tu contraseña"
 content_path = "./supabase/templates/recovery.html"
 
 [auth.email.template.email_change]
@@ -282,7 +282,7 @@ subject = "Confirma el cambio de email"
 content_path = "./supabase/templates/email_change.html"
 
 [auth.email.template.invite]
-subject = "Te invitaron a SaaS Boilerplate"
+subject = "Te invitaron a Iroko"
 content_path = "./supabase/templates/invite.html"
 
 # ----------------------------------------------------------------------------
@@ -290,7 +290,7 @@ content_path = "./supabase/templates/invite.html"
 # ----------------------------------------------------------------------------
 [auth.email.notification.password_changed]
 enabled = true
-subject = "Tu contrasena fue cambiada"
+subject = "Tu contraseña fue cambiada"
 content_path = "./templates/password_changed.html"
 
 [auth.email.notification.email_changed]
@@ -300,7 +300,7 @@ content_path = "./templates/email_changed.html"
 
 [auth.email.notification.phone_changed]
 enabled = true
-subject = "Tu telefono fue cambiado"
+subject = "Tu teléfono fue cambiado"
 content_path = "./templates/phone_changed.html"
 
 [auth.email.notification.mfa_factor_enrolled]
@@ -343,7 +343,7 @@ content_path = "./templates/identity_unlinked.html"
 # Activa cuando descomientes un provider abajo.
 enable_signup = false
 enable_confirmations = false
-# template = "Tu codigo SaaS Boilerplate es {{ .Code }}"   # no documentado en CLI spec
+# template = "Tu código de Iroko es {{ .Code }}"   # no documentado en CLI spec
 # max_frequency = "10s"   # no documentado bajo [auth.sms]; si aplica, va en [auth.mfa.phone]
 
 # Numeros de prueba — solo aplican cuando un provider real esta configurado.
