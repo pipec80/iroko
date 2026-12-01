@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { AppTopbar } from './app-topbar';
 import { AppSidebar } from './app-sidebar';
 import { PageTransition } from './page-transition';

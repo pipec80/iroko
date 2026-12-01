@@ -8,7 +8,7 @@ import {
   Section,
   Text,
 } from '@react-email/components';
-import React from 'react';
+import type React from 'react';
 
 import { BRAND, EmailLogo, EmailOrnament, S } from './_shared';
 

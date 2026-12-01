@@ -8,7 +8,7 @@ import {
   Section,
   Text,
 } from '@react-email/components';
-import React from 'react';
+import type React from 'react';
 
 import { getSafeNavigationHref } from '@/lib/validation/navigation-link';
 

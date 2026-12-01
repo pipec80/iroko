@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 
 import { PublicFooter } from '@/components/layout/public-footer';
 import { PublicNavbar } from '@/components/layout/public-navbar';
