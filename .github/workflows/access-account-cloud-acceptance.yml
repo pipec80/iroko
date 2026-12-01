@@ -34,7 +34,7 @@ jobs:
         run: node -e "if (!/^[a-f0-9]{40}$/.test(process.env.EXPECTED_SHA || '') || process.env.EXPECTED_SHA !== process.env.GITHUB_SHA) process.exit(1)"
         env:
           EXPECTED_SHA: ${{ inputs.deployed_sha }}
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: '24'
