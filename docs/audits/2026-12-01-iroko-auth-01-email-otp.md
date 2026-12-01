@@ -92,6 +92,26 @@ la confirmación efectiva y el acceso posterior con la contraseña original.
 El modo código entregó ocho dígitos y ningún enlace de verificación.
 El modo enlace entregó el enlace sin código. Se retiró el laboratorio.
 
+## Pasada conjunta de QA
+
+La recuperación toma el idioma de la solicitud y termina en el formulario
+de nueva contraseña. Con OTP habilitado, Iroko solicita un correo de
+recuperación únicamente para una cuenta que ya confirmó su dirección. La
+pantalla devuelve el mismo aviso para una cuenta pendiente o inexistente.
+En esas cuentas, el recorrido de alta y reenvío sigue siendo el de
+confirmación. Las comprobaciones de esta pasada quedan pendientes.
+
+| Paso | Resultado esperado |
+| --- | --- |
+| Crear una cuenta con OTP encendido | La pantalla pide ocho dígitos y el correo de alta contiene el código. |
+| Reenviar mientras el alta está pendiente | El nuevo correo usa el mismo modo de confirmación. |
+| Ingresar un código incorrecto y luego uno válido | El primero muestra un error. El segundo confirma la cuenta y crea sesión. |
+| Recargar y volver a entrar con la contraseña de alta | La sesión persiste tras la recarga. Se puede volver a entrar con la contraseña original. |
+| Solicitar recuperación para una cuenta pendiente o inexistente | Aparece el aviso genérico. Iroko no solicita un correo de recuperación. |
+| Recuperar una cuenta confirmada desde otro idioma | El enlace abre el formulario de nueva contraseña en el idioma de la solicitud. |
+| Registrarse desde una invitación | Tras confirmar, se conserva el destino de la invitación y se comprueban sus permisos. |
+| Repetir un alta con el flag apagado y la plantilla por enlace | El correo ofrece el enlace y ese enlace permite confirmar la cuenta. |
+
 ## Verificación inicial de la aplicación
 
 - `supabase migration up --local` aplicó únicamente `20261201010000` después de

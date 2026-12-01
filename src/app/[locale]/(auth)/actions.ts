@@ -554,6 +554,12 @@ export async function forgotPasswordAction(
     return { fieldErrors: flattenFieldErrors(parsed.error.flatten().fieldErrors) };
   }
 
+  const otpEnabled = emailOtpEnabled();
+  // GoTrue can confirm a pending signup when it verifies a recovery link.
+  if (otpEnabled && (await lookupEmailAuthState(parsed.data.email)) !== 'confirmed') {
+    return { success: 'reset_link_sent' };
+  }
+
   const captchaToken = formData.get('captchaToken') as string | undefined;
   const supabase = await createClient();
   const locale = await getLocale();
@@ -565,7 +571,7 @@ export async function forgotPasswordAction(
 
   if (error) {
     logger.warn({ action: 'auth.forgotPassword', code: error.code }, 'Password reset failed');
-    return { error: error.code ?? 'reset_failed' };
+    if (!otpEnabled) return { error: error.code ?? 'reset_failed' };
   }
 
   return { success: 'reset_link_sent' };

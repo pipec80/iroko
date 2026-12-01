@@ -1,10 +1,10 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 
 import { Button } from '@/components/ui/button';
-import { Link, routing } from '@/i18n/routing';
+import { Link } from '@/i18n/routing';
 import { appConfig } from '@/config/app.config';
 import { env } from '@/env';
-import { invitationReturn } from '@/lib/auth/invitation-return';
+import { resolveClickContinuation } from '@/lib/auth/click-continuation';
 
 const VALID_TYPES = new Set<string>([
   'signup',
@@ -37,22 +37,13 @@ export default async function AuthClickPage({
   const sp = await searchParams;
   const tokenHash = sp.token_hash;
   const type = sp.type;
-  let next = sp.next;
-  let confirmationLocale = locale;
-  if ((type === 'signup' || type === 'magiclink') && typeof sp.redirect_to === 'string') {
-    try {
-      const destination = new URL(sp.redirect_to);
-      const targetLocale = routing.locales.find(
-        (value) => destination.pathname === `/${value}/auth/confirm`,
-      );
-      if (destination.origin === new URL(env.SITE_URL).origin && targetLocale) {
-        confirmationLocale = targetLocale;
-        next = invitationReturn(destination.searchParams.get('next'), targetLocale) ?? undefined;
-      }
-    } catch {
-      // Invalid optional continuation falls back to ordinary confirmation.
-    }
-  }
+  const { locale: confirmationLocale, next } = resolveClickContinuation({
+    type,
+    redirectTo: sp.redirect_to,
+    next: sp.next,
+    locale,
+    siteUrl: env.SITE_URL,
+  });
 
   const t = await getTranslations('Auth');
 

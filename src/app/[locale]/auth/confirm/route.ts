@@ -29,7 +29,10 @@ export async function GET(
 
   const tokenHash = searchParams.get('token_hash');
   const type = searchParams.get('type') as EmailOtpType | null;
-  const next = safeRedirectPath(searchParams.get('next'), locale);
+  const next =
+    type === 'recovery' ?
+      `/${locale}/reset-password`
+    : safeRedirectPath(searchParams.get('next'), locale);
 
   if (!tokenHash || !type || !VALID_TYPES.includes(type)) {
     return NextResponse.redirect(`${env.SITE_URL}/${locale}/login?error=confirmation_failed`);
