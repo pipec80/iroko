@@ -1,6 +1,6 @@
 'use client';
 
-import * as React from 'react';
+import type * as React from 'react';
 import { QueryProvider } from './query-provider';
 import { AnalyticsProvider } from './analytics-provider';
 import { VercelAnalyticsConsent } from './vercel-analytics-consent';

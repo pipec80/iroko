@@ -1,7 +1,7 @@
 import { appConfig } from '@/config/app.config';
 import { Link } from '@/i18n/routing';
 import { setRequestLocale } from 'next-intl/server';
-import React from 'react';
+import type React from 'react';
 
 export default async function AuthLayout({
   children,
