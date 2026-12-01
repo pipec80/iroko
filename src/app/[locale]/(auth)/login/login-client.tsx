@@ -32,9 +32,11 @@ const initialState: AuthActionState = {};
 export function LoginClient({
   emailOtpEnabled,
   passkeysEnabled = false,
+  samlEnabled = false,
 }: {
   emailOtpEnabled: boolean;
   passkeysEnabled?: boolean;
+  samlEnabled?: boolean;
 }) {
   const t = useTranslations('Auth');
   const locale = useLocale();
@@ -378,6 +380,18 @@ export function LoginClient({
             </p>
           )}
         </div>
+      )}
+      {samlEnabled && (
+        <Button asChild variant="outline" className="mt-3 h-11 w-full">
+          <Link href={invite ? `/sso?next=${encodeURIComponent(invite)}` : '/sso'}>
+            {t('saml_sign_in')}
+          </Link>
+        </Button>
+      )}
+      {searchParams.get('error') === 'saml_admission_required' && (
+        <p role="alert" className="text-destructive mt-2 text-sm">
+          {t('saml_admission_required')}
+        </p>
       )}
 
       <div className="my-7 flex items-center gap-4">

@@ -80,6 +80,11 @@
     "quick_robot_desc": "Procesamiento con IA"
   },
   "Auth": {
+    "saml_sign_in": "Entrar con SSO de empresa",
+    "saml_organization": "Identificador de la organización",
+    "saml_continue": "Continuar con SSO",
+    "saml_unavailable": "No pudimos iniciar la sesión de empresa. Verifica el identificador o vuelve al login.",
+    "saml_admission_required": "Necesitas una invitación vigente o acceso a la organización de ese proveedor.",
     "passkey_sign_in": "Entrar con una clave de acceso",
     "passkey_sign_in_failed": "No pudimos usar la clave de acceso. Puedes entrar con otro método.",
     "login_title": "Vuelve a tu tronco.",

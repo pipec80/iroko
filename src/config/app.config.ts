@@ -44,6 +44,8 @@ export type AppConfig = {
     onboarding: boolean;
     /** Offer native passkey login and management when Auth is configured for the same origin. */
     passkeys: boolean;
+    /** Offer SAML sign-in for organizations with an enabled private provider mapping. */
+    saml: boolean;
     /** Per-vertical toggles. */
     verticals: {
       /** Robot example availability: navigation, route and actions; SQL roles remain independent. */
@@ -79,6 +81,7 @@ export const appConfig: AppConfig = {
     analytics: true,
     onboarding: false,
     passkeys: false,
+    saml: false,
     verticals: {
       // Disabled in V1. This application flag does not revoke direct SQL access;
       // live membership roles and tenant policies remain the database boundary.

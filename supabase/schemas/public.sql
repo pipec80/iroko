@@ -4926,7 +4926,7 @@ ALTER FUNCTION private.organization_limit(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION private.organization_limit(uuid) FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.ensure_initial_organization() RETURNS uuid
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
 DECLARE
   v_uid uuid := (SELECT auth.uid());
   v_state text;
@@ -4942,6 +4942,15 @@ BEGIN
 
   SELECT organization_entry_state, active_account_id INTO STRICT v_state, v_active
   FROM public.profiles WHERE id = v_uid AND deleted_at IS NULL FOR UPDATE;
+  IF private.is_saml_user(v_uid) THEN
+    v_active := private.saml_team_for_user(v_uid);
+    IF NOT EXISTS (
+      SELECT 1 FROM public.accounts_memberships WHERE account_id = v_active AND user_id = v_uid
+    ) THEN RAISE EXCEPTION 'saml_admission_required' USING ERRCODE = '42501'; END IF;
+    UPDATE public.profiles SET active_account_id = v_active, organization_entry_state = 'ready'
+    WHERE id = v_uid;
+    RETURN v_active;
+  END IF;
   IF v_state <> 'pending' THEN RETURN v_active; END IF;
 
   SELECT a.id INTO v_active
@@ -4954,7 +4963,7 @@ BEGIN
   WHERE id = v_uid;
   RETURN v_active;
 END;
-$$;
+$;
 ALTER FUNCTION public.ensure_initial_organization() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.ensure_initial_organization() FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.ensure_initial_organization() TO authenticated;
@@ -5027,3 +5036,49 @@ $$;
 
 REVOKE ALL ON FUNCTION public.email_auth_recipient_state(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.email_auth_recipient_state(text) TO service_role;
+
+CREATE TRIGGER guard_saml_team_creation
+BEFORE INSERT ON public.accounts
+FOR EACH ROW EXECUTE FUNCTION private.guard_saml_team_creation();
+
+CREATE TRIGGER guard_saml_membership
+BEFORE INSERT OR UPDATE OF account_id, user_id ON public.accounts_memberships
+FOR EACH ROW EXECUTE FUNCTION private.guard_saml_membership();
+
+CREATE FUNCTION public.saml_provider_for_organization(p_slug text) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT p.provider_id
+  FROM private.saml_organization_providers p
+  JOIN public.accounts a ON a.id = p.account_id
+  WHERE a.slug = p_slug AND a.type = 'team' AND a.deleted_at IS NULL AND p.enabled;
+$$;
+
+CREATE FUNCTION public.saml_admission_status(p_invitation_token text) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_uid uuid := (SELECT auth.uid());
+  v_team uuid := private.saml_team_for_user(v_uid);
+BEGIN
+  IF v_team IS NULL THEN RETURN 'denied'; END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.accounts_memberships WHERE account_id = v_team AND user_id = v_uid
+  ) THEN RETURN 'member'; END IF;
+
+  IF p_invitation_token ~ '^[0-9a-f]{64}$' AND EXISTS (
+    SELECT 1 FROM public.invitations i
+    JOIN auth.users u ON u.id = v_uid
+    WHERE i.account_id = v_team AND i.status = 'pending'
+      AND i.expires_at > clock_timestamp()
+      AND i.token_hash = encode(extensions.digest(p_invitation_token, 'sha256'), 'hex')
+      AND lower(btrim(i.email)) = lower(btrim(u.email))
+  ) THEN RETURN 'invited'; END IF;
+
+  RETURN 'denied';
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.saml_provider_for_organization(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.saml_provider_for_organization(text) TO service_role;
+REVOKE ALL ON FUNCTION public.saml_admission_status(text) FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.saml_admission_status(text) TO authenticated;

@@ -80,6 +80,11 @@
     "quick_robot_desc": "AI-powered processing"
   },
   "Auth": {
+    "saml_sign_in": "Sign in with enterprise SSO",
+    "saml_organization": "Organization identifier",
+    "saml_continue": "Continue with SSO",
+    "saml_unavailable": "We couldn’t start enterprise sign-in. Check the organization identifier or return to sign-in.",
+    "saml_admission_required": "You need a valid invitation or access to the organization linked to this provider.",
     "passkey_sign_in": "Sign in with a passkey",
     "passkey_sign_in_failed": "We couldn’t use your passkey. You can sign in another way.",
     "login_title": "Welcome back to your trunk.",

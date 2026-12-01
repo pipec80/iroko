@@ -1,0 +1,50 @@
+# AUTH-06 · Laboratorio SAML y admisión por organización
+
+Rama `feat/auth-06-saml-admission` sobre `22754dc`.
+
+## Contrato nativo comprobado
+
+Compose Self-hosted `v0.8.5` en `0ee83da5e5c5c406747ffc35d293c81c144ba61f`,
+GoTrue `v2.198.0`, PostgreSQL `17.6.1.136`, Keycloak `26.8.2` y Chromium.
+El proyecto de laboratorio ejecutó Auth, PostgreSQL y Keycloak con puertos
+de loopback. La clave RSA fue efímera. Se retiraron los contenedores,
+volúmenes y archivos del laboratorio al terminar.
+
+`GET /sso/saml/metadata` entregó el entity ID, ACS y certificado de firma del
+SP. Se crearon dos realms de Keycloak y se registraron sus metadatos
+separadamente en `POST /admin/sso/providers`. Chromium completó
+`signInWithSSO` y el intercambio PKCE en ambos realms con solicitudes y
+assertions firmadas.
+
+El mismo correo de prueba produjo tres UUID diferentes al comparar ambos
+realms con la cuenta de contraseña. La identidad de cada sesión era
+`sso:<UUID de su proveedor>` y GoTrue reportó `aal1`. Iroko puede usar el
+UUID nativo de proveedor como vínculo con una organización. El correo se
+usa únicamente para verificar la invitación.
+
+## Admisión en Iroko
+
+La aplicación y el Auth Self-hosted se activan por separado. La opción de
+Iroko queda apagada por defecto. La página de SSO resuelve en servidor el
+identificador de la organización mediante una asignación privada y activa.
+El callback verifica el proveedor nativo y consulta la admisión antes de
+publicar cookies. Con invitación vigente, continúa en el recorrido que aplica
+la misma comprobación de correo, rol y cupo. Con membresía existente, abre
+el dashboard. La sesión web se cierra si la admisión ya no está vigente.
+
+La migración `20261201020000_saml_organization_admission.sql` agrega la
+asignación privada de proveedor a organización. Impide el alta automática
+de equipos para una identidad SAML y restringe nuevas membresías al tenant
+del proveedor con una invitación vigente. La migración se aplicó al stack
+oficial local. `run-reconciliation-db-test.mjs` aprobó 57 aserciones en los
+cuatro archivos de admisión, invitaciones, aislamiento y aprovisionamiento.
+Las firmas de las dos RPC se cotejaron con los tipos regenerados localmente.
+Vitest focal aprobó 47 pruebas de callback y proxy.
+
+El recorrido completo con Next, GoTrue y Keycloak en el mismo entorno,
+la rotación de certificados y la revocación de sesiones existentes desde
+el IdP quedan **[NO VERIFICADO]**. Mantener apagado el módulo hasta
+completar esas pruebas de activación.
+
+[Configuración SAML Self-hosted](https://supabase.com/docs/guides/self-hosting/self-hosted-saml-sso) ·
+[Keycloak en Docker](https://www.keycloak.org/getting-started/getting-started-docker)

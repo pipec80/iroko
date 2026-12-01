@@ -2605,6 +2605,14 @@ export type Database = {
         Returns: undefined
       }
       revoke_my_session: { Args: { p_session_id: string }; Returns: undefined }
+      saml_admission_status: {
+        Args: { p_invitation_token: string }
+        Returns: string
+      }
+      saml_provider_for_organization: {
+        Args: { p_slug: string }
+        Returns: string
+      }
       save_document_revision: {
         Args: {
           p_content: string

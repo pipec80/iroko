@@ -8,6 +8,7 @@ export default function LoginPage() {
     <LoginClient
       emailOtpEnabled={emailOtpEnabled()}
       passkeysEnabled={appConfig.features.passkeys}
+      samlEnabled={appConfig.features.saml}
     />
   );
 }

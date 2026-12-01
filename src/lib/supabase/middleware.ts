@@ -5,6 +5,7 @@ import { appConfig } from '@/config/app.config';
 import { env } from '@/env';
 import { routing } from '@/i18n/routing';
 import { invitationReturn } from '@/lib/auth/invitation-return';
+import { hasSamlProvider } from '@/lib/auth/saml-entry';
 import type { Database } from '@/types/database';
 
 /** Subset of the Supabase JWT claims the edge guard reads. */
@@ -161,6 +162,20 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     url.search = '';
     url.searchParams.set('next', `${request.nextUrl.pathname}${request.nextUrl.search}`);
     return redirectWithSession(url);
+  }
+
+  if (protectedRoute && hasSamlProvider(claims?.app_metadata)) {
+    const admission =
+      appConfig.features.saml ?
+        await supabase.rpc('saml_admission_status', { p_invitation_token: '' })
+      : null;
+    if (admission?.data !== 'member') {
+      await supabase.auth.signOut({ scope: 'local' });
+      const url = request.nextUrl.clone();
+      url.pathname = `/${locale}/login`;
+      url.search = '?error=saml_admission_required';
+      return redirectWithSession(url);
+    }
   }
 
   // MFA (AAL2) enforcement. A user with a verified factor who signed in with a

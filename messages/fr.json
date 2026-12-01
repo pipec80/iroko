@@ -80,6 +80,11 @@
     "quick_robot_desc": "Traitement par IA"
   },
   "Auth": {
+    "saml_sign_in": "Se connecter via le SSO d’entreprise",
+    "saml_organization": "Identifiant de l’organisation",
+    "saml_continue": "Continuer avec le SSO",
+    "saml_unavailable": "Impossible de démarrer la connexion d’entreprise. Vérifiez l’identifiant ou revenez à la connexion.",
+    "saml_admission_required": "Une invitation valide ou un accès à l’organisation de ce fournisseur est nécessaire.",
     "passkey_sign_in": "Se connecter avec une clé d’accès",
     "passkey_sign_in_failed": "Impossible d’utiliser la clé d’accès. Vous pouvez vous connecter autrement.",
     "login_title": "Bon retour sur votre tronc.",
