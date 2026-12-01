@@ -242,6 +242,9 @@ export function MfaSetup() {
   // Tracks which codes batch the user has already dismissed (by reference equality).
   const [dismissedCodes, setDismissedCodes] = useState<string[] | null>(null);
 
+  const verifiedTotp = factors.find(
+    (f) => f.status === 'verified' && (!f.factor_type || f.factor_type === 'totp'),
+  );
   const isMfaEnabled = factors.some((f) => f.status === 'verified');
   const { data: unusedCount = 0, refetch: refetchCount } = useQuery({
     queryKey: recoveryQueryKey,
@@ -325,12 +328,12 @@ export function MfaSetup() {
           </div>
 
           <div className="flex items-center gap-3">
-            {isMfaEnabled && !isEnrolling ?
+            {verifiedTotp && !isEnrolling ?
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  const id = factors.find((f) => f.status === 'verified')?.id;
+                  const id = verifiedTotp.id;
                   if (id) void onUnenroll(id);
                 }}
                 className="border-error/20 text-error hover:bg-error/5 rounded-xl">

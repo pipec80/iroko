@@ -15,6 +15,7 @@ import { Link } from '@/i18n/routing';
 import { safeRedirectPath } from '@/lib/auth/safe-redirect';
 import { invitationReturn } from '@/lib/auth/invitation-return';
 import { signInWithPasskeyAndCheckMfa } from '@/lib/auth/passkey-login';
+import type { MfaOption } from '@/lib/auth/phone-mfa';
 import { getPasskeyClient } from '@/lib/supabase/passkey-client';
 
 import type { AuthActionState } from '../actions';
@@ -23,6 +24,7 @@ import {
   oauthAction,
   signInAction,
   verifyLoginEmailOtpAction,
+  requestPhoneMfaChallengeAction,
   verifyMfaAction,
   verifyRecoveryAction,
 } from '../actions';
@@ -33,10 +35,12 @@ export function LoginClient({
   emailOtpEnabled,
   passkeysEnabled = false,
   samlEnabled = false,
+  phoneMfaEnabled = false,
 }: {
   emailOtpEnabled: boolean;
   passkeysEnabled?: boolean;
   samlEnabled?: boolean;
+  phoneMfaEnabled?: boolean;
 }) {
   const t = useTranslations('Auth');
   const locale = useLocale();
@@ -71,6 +75,12 @@ export function LoginClient({
   const [oauthPending, startOAuth] = useTransition();
   const [passkeyPending, startPasskey] = useTransition();
   const [passkeyFactor, setPasskeyFactor] = useState<string>();
+  const [passkeyFactors, setPasskeyFactors] = useState<MfaOption[]>();
+  const [selectedFactor, setSelectedFactor] = useState<string>();
+  const [smsState, smsAction, smsPending] = useActionState(
+    requestPhoneMfaChallengeAction,
+    initialState,
+  );
   const [passkeyError, setPasskeyError] = useState(false);
   const [showRecovery, setShowRecovery] = useState(false);
   const documentRedirect =
@@ -86,7 +96,12 @@ export function LoginClient({
     Boolean(passkeyFactor) ||
     signInState.success === 'mfa_required' ||
     otpState.success === 'mfa_required';
-  const mfaFactorId = passkeyFactor ?? otpState.mfaFactorId ?? signInState.mfaFactorId;
+  const mfaOptions = passkeyFactors ?? otpState.mfaOptions ?? signInState.mfaOptions ?? [];
+  const activeFactor = mfaOptions.find(({ id }) => id === selectedFactor) ?? mfaOptions[0];
+  const mfaFactorId =
+    activeFactor?.id ?? passkeyFactor ?? otpState.mfaFactorId ?? signInState.mfaFactorId;
+  const phoneFactor = phoneMfaEnabled && activeFactor?.kind === 'phone';
+  const challengeId = smsState.mfaFactorId === mfaFactorId ? smsState.mfaChallengeId : undefined;
   const mfaNext = otpState.mfaNext ?? next;
 
   const signInError =
@@ -118,9 +133,11 @@ export function LoginClient({
         return;
       }
       try {
-        const result = await signInWithPasskeyAndCheckMfa(getPasskeyClient().auth);
-        if (result.status === 'mfa') setPasskeyFactor(result.factorId);
-        else if (result.status === 'signedIn') window.location.assign(next);
+        const result = await signInWithPasskeyAndCheckMfa(getPasskeyClient().auth, phoneMfaEnabled);
+        if (result.status === 'mfa') {
+          setPasskeyFactor(result.factorId);
+          setPasskeyFactors(result.options);
+        } else if (result.status === 'signedIn') window.location.assign(next);
         else setPasskeyError(true);
       } catch {
         setPasskeyError(true);
@@ -136,14 +153,47 @@ export function LoginClient({
             {showRecovery ? t('recovery_login_title') : t('mfa_login_title')}
           </h1>
           <p className="text-muted-foreground text-sm">
-            {showRecovery ? t('recovery_login_desc') : t('mfa_login_desc')}
+            {showRecovery ?
+              t('recovery_login_desc')
+            : t(phoneFactor ? 'mfa_phone_desc' : 'mfa_login_desc')}
           </p>
         </div>
 
+        {!showRecovery && mfaOptions.length > 1 && (
+          <fieldset className="mb-4 flex flex-wrap gap-2">
+            <legend className="text-sm">{t('mfa_method')}</legend>
+            {mfaOptions.map(({ id, kind }) => (
+              <Button
+                key={id}
+                type="button"
+                variant={id === mfaFactorId ? 'default' : 'outline'}
+                aria-pressed={id === mfaFactorId}
+                onClick={() => setSelectedFactor(id)}>
+                {t(kind === 'phone' ? 'mfa_phone' : 'mfa_authenticator')}
+              </Button>
+            ))}
+          </fieldset>
+        )}
+        {!showRecovery && phoneFactor && (
+          <form action={smsAction} className="mb-4">
+            <input type="hidden" name="factorId" value={mfaFactorId} />
+            <Button type="submit" variant="outline" disabled={smsPending}>
+              {t(challengeId ? 'mfa_resend_sms' : 'mfa_send_sms')}
+            </Button>
+            {smsState.error && (
+              <p role="alert" className="text-destructive text-sm">
+                {t('errors.mfa_challenge_failed')}
+              </p>
+            )}
+          </form>
+        )}
         {!showRecovery ?
           <form action={mfaForm} className="space-y-6">
             <input type="hidden" name="next" value={mfaNext} readOnly />
             <input type="hidden" name="factorId" value={mfaFactorId} />
+            {phoneFactor && challengeId && (
+              <input type="hidden" name="challengeId" value={challengeId} />
+            )}
             <div className="space-y-2">
               <Label className="text-foreground block text-sm font-semibold" htmlFor="code">
                 {t('mfa_login_label')}
@@ -156,6 +206,9 @@ export function LoginClient({
                 className="bg-surface-2 border-border h-16 rounded-md text-center font-mono text-3xl tracking-[0.3em]"
                 autoFocus // eslint-disable-line jsx-a11y/no-autofocus -- sole-purpose OTP step; focus is expected
                 maxLength={6}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                disabled={phoneFactor && !challengeId}
               />
             </div>
 
@@ -167,7 +220,10 @@ export function LoginClient({
               </p>
             )}
 
-            <Button type="submit" disabled={mfaPending} className="h-11 w-full">
+            <Button
+              type="submit"
+              disabled={mfaPending || (phoneFactor && !challengeId)}
+              className="h-11 w-full">
               {t('mfa_login_verify')}
             </Button>
 
@@ -220,7 +276,7 @@ export function LoginClient({
               type="button"
               onClick={() => setShowRecovery(false)}
               className="text-muted-foreground hover:text-primary w-full text-center text-sm font-medium transition-colors">
-              {t('recovery_use_totp_instead')}
+              {t(phoneFactor ? 'mfa_phone' : 'recovery_use_totp_instead')}
             </button>
           </form>
         }

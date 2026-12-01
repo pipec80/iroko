@@ -7,6 +7,7 @@ import { env } from '@/env';
 import { redirect } from '@/i18n/routing';
 import { captureServer } from '@/lib/analytics/server';
 import { invitationReturn } from '@/lib/auth/invitation-return';
+import { selectMfaOptions, type MfaOption } from '@/lib/auth/phone-mfa';
 import {
   clearEmailOtpContext,
   emailOtpEnabled,
@@ -56,6 +57,8 @@ export type AuthActionState = {
   fieldErrors?: Record<string, string[]>;
   success?: string;
   mfaFactorId?: string;
+  mfaOptions?: MfaOption[];
+  mfaChallengeId?: string;
   documentRedirect?: string;
   mfaNext?: string;
 };
@@ -111,7 +114,12 @@ export async function signInAction(
 
   if (verifiedFactor) {
     logger.info({ userId: data.user.id, action: 'auth.signIn.mfa_required' }, 'MFA Required');
-    return { success: 'mfa_required', mfaFactorId: verifiedFactor.id };
+    const choices = selectMfaOptions(factors?.all ?? [], appConfig.features.phoneMfa);
+    return {
+      success: 'mfa_required',
+      mfaFactorId: choices[0]?.id ?? verifiedFactor.id,
+      ...(appConfig.features.phoneMfa ? { mfaOptions: choices } : {}),
+    };
   }
 
   // Log successful auth for compromise detection (SECURITY_AUDIT F-08)
@@ -146,6 +154,29 @@ export async function signInAction(
   return finishAuthRedirect(href, locale);
 }
 
+export async function requestPhoneMfaChallengeAction(
+  _prev: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  if (!appConfig.features.phoneMfa) return { error: 'mfa_challenge_failed' };
+  const factorId = formData.get('factorId');
+  if (typeof factorId !== 'string' || !factorId) return { error: 'mfa_challenge_failed' };
+  const supabase = await createClient();
+  const { data: factors, error: factorError } = await supabase.auth.mfa.listFactors();
+  if (
+    factorError ||
+    !factors?.all.some(
+      (factor) =>
+        factor.id === factorId && factor.status === 'verified' && factor.factor_type === 'phone',
+    )
+  )
+    return { error: 'mfa_challenge_failed' };
+
+  const { data, error } = await supabase.auth.mfa.challenge({ factorId, channel: 'sms' });
+  if (error || !data?.id) return { error: 'mfa_challenge_failed' };
+  return { mfaChallengeId: data.id, mfaFactorId: factorId };
+}
+
 export async function verifyMfaAction(
   _prev: AuthActionState,
   formData: FormData,
@@ -161,18 +192,34 @@ export async function verifyMfaAction(
 
   const supabase = await createClient();
 
-  // Challenge and verify the code
-  const { data: challengeData, error: challengeError } = await supabase.auth.mfa.challenge({
-    factorId: parsed.data.factorId,
-  });
-
-  if (challengeError) {
+  const submittedChallenge = formData.get('challengeId');
+  const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+  const factor = factors?.all.find((item) => item.id === parsed.data.factorId);
+  if (factorsError || !factor || factor.status !== 'verified')
     return { error: 'mfa_challenge_failed' };
+
+  let challengeId: string;
+  if (factor.factor_type === 'phone') {
+    if (
+      !appConfig.features.phoneMfa ||
+      typeof submittedChallenge !== 'string' ||
+      !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(submittedChallenge)
+    )
+      return { error: 'mfa_challenge_failed' };
+    challengeId = submittedChallenge;
+  } else {
+    if (submittedChallenge || (factor.factor_type && factor.factor_type !== 'totp'))
+      return { error: 'mfa_challenge_failed' };
+    const { data: challengeData, error: challengeError } = await supabase.auth.mfa.challenge({
+      factorId: parsed.data.factorId,
+    });
+    if (challengeError || !challengeData?.id) return { error: 'mfa_challenge_failed' };
+    challengeId = challengeData.id;
   }
 
   const { error: verifyError } = await supabase.auth.mfa.verify({
     factorId: parsed.data.factorId,
-    challengeId: challengeData.id,
+    challengeId,
     code: parsed.data.code,
   });
 
@@ -390,8 +437,15 @@ async function verifyEmailOtp(
   const next = safeRedirectPath(context.next, context.locale);
   const { data: factors } = await supabase.auth.mfa.listFactors();
   const factor = factors?.all.find((item) => item.status === 'verified');
-  if (factor && surface === 'login')
-    return { success: 'mfa_required', mfaFactorId: factor.id, mfaNext: next };
+  if (factor && surface === 'login') {
+    const choices = selectMfaOptions(factors?.all ?? [], appConfig.features.phoneMfa);
+    return {
+      success: 'mfa_required',
+      mfaFactorId: choices[0]?.id ?? factor.id,
+      mfaNext: next,
+      ...(appConfig.features.phoneMfa ? { mfaOptions: choices } : {}),
+    };
+  }
 
   return { documentRedirect: next };
 }

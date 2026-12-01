@@ -80,6 +80,12 @@
     "quick_robot_desc": "AI-powered processing"
   },
   "Auth": {
+    "mfa_phone_desc": "Send a code to your verified phone and enter it here.",
+    "mfa_method": "Verification method",
+    "mfa_phone": "Text message",
+    "mfa_authenticator": "Authenticator app",
+    "mfa_send_sms": "Send SMS code",
+    "mfa_resend_sms": "Resend SMS code",
     "saml_sign_in": "Sign in with enterprise SSO",
     "saml_organization": "Organization identifier",
     "saml_continue": "Continue with SSO",
@@ -174,6 +180,21 @@
     }
   },
   "Settings": {
+    "phoneMfa": {
+      "title": "SMS verification",
+      "description": "Add a number to verify your identity when signing in.",
+      "phone": "Phone number with country code",
+      "code": "6-digit code",
+      "send": "Send code",
+      "resend": "Resend code",
+      "verify": "Verify",
+      "verified": "Phone verified for MFA",
+      "remove": "Remove factor",
+      "cancel": "Cancel",
+      "invalidPhone": "Enter a phone number with a country code.",
+      "failed": "We couldn’t complete the operation.",
+      "invalidCode": "The code is incorrect or has expired."
+    },
     "passkeys": {
       "title": "Passkeys",
       "description": "Register a passkey to sign in with your device.",

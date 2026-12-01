@@ -327,14 +327,9 @@ content_path = "./templates/identity_unlinked.html"
 # IMPORTANTE sobre emulacion local:
 #   - Supabase NO tiene un provider SMS "dummy". Para que /auth/v1/otp
 #     acepte requests hay que tener Twilio (u otro) configurado SI O SI.
-#   - [auth.sms.test_otp] NO sustituye al provider: solo intercepta el
-#     verifyOtp() para que pase con un OTP predefinido SIN enviar SMS real.
-#   - Workflow recomendado para local:
-#       1. Crear cuenta gratis en Twilio trial (USD 15 de credito).
-#       2. Agregar TWILIO_* a .env.local.
-#       3. Descomentar [auth.sms.twilio] mas abajo.
-#       4. test_otp intercepta verificaciones de los numeros listados.
-#   - Si no necesitas testear phone en local, deja SMS apagado (actual).
+#   - En el laboratorio Self-hosted se verificó el hook Send SMS con un
+#     receptor SQL efímero y salida a internet bloqueada. Mantener SMS apagado
+#     en el stack de desarrollo habitual.
 # ----------------------------------------------------------------------------
 [auth.sms]
 # OFF por defecto: no forzar setup de Twilio solo para levantar el proyecto.
@@ -394,9 +389,9 @@ max_enrolled_factors = 10
 enroll_enabled = true
 verify_enabled = true
 
-# Phone MFA — ⚠️ REQUIERE PRO+ ($75/mes base + $10/mes).
-# Tambien requiere Twilio configurado (ver seccion [auth.sms.twilio] arriba).
-# Al upgradear a Pro, descomentar y configurar Twilio:
+# Phone MFA — Self-hosted requiere un proveedor SMS o un hook de laboratorio.
+# La activación alojada tiene condiciones de plan y cobro propias.
+# Con proveedor validado, los valores de referencia del laboratorio son:
 # [auth.mfa.phone]
 # enroll_enabled = true
 # verify_enabled = true

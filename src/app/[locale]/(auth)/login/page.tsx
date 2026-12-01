@@ -9,6 +9,7 @@ export default function LoginPage() {
       emailOtpEnabled={emailOtpEnabled()}
       passkeysEnabled={appConfig.features.passkeys}
       samlEnabled={appConfig.features.saml}
+      phoneMfaEnabled={appConfig.features.phoneMfa}
     />
   );
 }

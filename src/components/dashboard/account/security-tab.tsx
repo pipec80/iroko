@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label';
 import { appConfig } from '@/config/app.config';
 import { MfaSetup } from './mfa-setup';
 import { PasskeysCard } from './passkeys-card';
+import { PhoneMfaCard } from './phone-mfa-card';
 
 const initialState: SettingsActionState = {};
 
@@ -249,6 +250,7 @@ export function SecurityTab() {
       {/* MFA Management */}
       {appConfig.features.passkeys && <PasskeysCard />}
       <MfaSetup />
+      {appConfig.features.phoneMfa && <PhoneMfaCard />}
 
       {/* Reset password */}
       <Card className="border-outline-variant/10 rounded-3xl">

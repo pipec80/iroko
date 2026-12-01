@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 
 // vi.hoisted() garantiza que las referencias estén disponibles cuando vi.mock() es hoisted
 const mocks = vi.hoisted(() => ({
@@ -96,6 +96,7 @@ import { appConfig } from '@/config/app.config';
 import {
   signUpAction,
   signInAction,
+  requestPhoneMfaChallengeAction,
   verifyMfaAction,
   verifyRecoveryAction,
   magicLinkAction,
@@ -369,6 +370,10 @@ describe('verifyMfaAction', () => {
     mockRedirectThrows();
     mocks.getClaims.mockResolvedValue({ data: { claims: { sub: 'user-1', app_metadata: {} } } });
     appConfig.features.onboarding = true;
+    mocks.listFactors.mockResolvedValue({
+      data: { all: [{ id: 'factor-1', status: 'verified', factor_type: 'totp' }] },
+      error: null,
+    });
   });
 
   describe('validation', () => {
@@ -467,6 +472,54 @@ describe('verifyMfaAction', () => {
     await expect(verifyMfaAction(PREV, fd)).rejects.toThrow('NEXT_REDIRECT');
 
     expect(mocks.redirect).toHaveBeenCalledWith({ href: '/dashboard/onboarding', locale: 'es' });
+  });
+});
+
+describe('phone MFA', () => {
+  const challengeId = 'a9fed8f0-7122-4c07-8e45-5c0aff210003';
+  const factorId = 'own-phone';
+  const form = makeFormData({ factorId, challengeId, code: '123456' });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    appConfig.features.phoneMfa = true;
+    mocks.listFactors.mockResolvedValue({
+      data: { all: [{ id: factorId, status: 'verified', factor_type: 'phone' }] },
+      error: null,
+    });
+    mocks.mfaChallenge.mockResolvedValue({ data: { id: challengeId }, error: null });
+    mocks.mfaVerify.mockResolvedValue({ error: { code: 'mfa_verification_failed' } });
+  });
+
+  afterEach(() => {
+    appConfig.features.phoneMfa = false;
+  });
+
+  it('requires an enabled, owned phone factor before sending', async () => {
+    await expect(
+      requestPhoneMfaChallengeAction(PREV, makeFormData({ factorId: 'foreign' })),
+    ).resolves.toEqual({ error: 'mfa_challenge_failed' });
+    expect(mocks.mfaChallenge).not.toHaveBeenCalled();
+    await expect(requestPhoneMfaChallengeAction(PREV, form)).resolves.toEqual({
+      mfaChallengeId: challengeId,
+      mfaFactorId: factorId,
+    });
+    expect(mocks.mfaChallenge).toHaveBeenCalledWith({ factorId, channel: 'sms' });
+    appConfig.features.phoneMfa = false;
+    await expect(requestPhoneMfaChallengeAction(PREV, form)).resolves.toEqual({
+      error: 'mfa_challenge_failed',
+    });
+    expect(mocks.mfaChallenge).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the previous challenge and never sends SMS on verify or retry', async () => {
+    await expect(
+      verifyMfaAction(PREV, makeFormData({ factorId, code: '123456' })),
+    ).resolves.toEqual({ error: 'mfa_challenge_failed' });
+    expect(mocks.mfaVerify).not.toHaveBeenCalled();
+    await expect(verifyMfaAction(PREV, form)).resolves.toEqual({ error: 'invalid_mfa_code' });
+    expect(mocks.mfaVerify).toHaveBeenCalledWith({ factorId, challengeId, code: '123456' });
+    expect(mocks.mfaChallenge).not.toHaveBeenCalled();
   });
 });
 

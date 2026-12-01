@@ -80,6 +80,12 @@
     "quick_robot_desc": "Processamento com IA"
   },
   "Auth": {
+    "mfa_phone_desc": "Envie um código ao seu telefone verificado e digite-o aqui.",
+    "mfa_method": "Método de verificação",
+    "mfa_phone": "Mensagem de texto",
+    "mfa_authenticator": "Aplicativo autenticador",
+    "mfa_send_sms": "Enviar código por SMS",
+    "mfa_resend_sms": "Reenviar código por SMS",
     "saml_sign_in": "Entrar com SSO empresarial",
     "saml_organization": "Identificador da organização",
     "saml_continue": "Continuar com SSO",
@@ -174,6 +180,21 @@
     }
   },
   "Settings": {
+    "phoneMfa": {
+      "title": "Verificação por SMS",
+      "description": "Adicione um número para confirmar sua identidade ao entrar.",
+      "phone": "Telefone com código do país",
+      "code": "Código de 6 dígitos",
+      "send": "Enviar código",
+      "resend": "Reenviar código",
+      "verify": "Verificar",
+      "verified": "Telefone verificado para MFA",
+      "remove": "Remover fator",
+      "cancel": "Cancelar",
+      "invalidPhone": "Insira um telefone com código do país.",
+      "failed": "Não foi possível concluir a operação.",
+      "invalidCode": "O código está incorreto ou expirou."
+    },
     "passkeys": {
       "title": "Chaves de acesso",
       "description": "Registre uma chave de acesso para entrar com seu dispositivo.",
