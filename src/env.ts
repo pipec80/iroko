@@ -22,6 +22,14 @@ export const env = createEnv({
     SENTRY_AUTH_TOKEN: z.string().min(1).optional(),
     SENTRY_UPLOAD_SOURCE_MAPS: z.enum(['true', 'false']).optional(),
     LOCAL_VALIDATION: z.enum(['true']).optional(),
+    AUTH_EMAIL_OTP_ENABLED: z.enum(['true', 'false']).default('false'),
+    AUTH_EMAIL_OTP_COOKIE_SECRET: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/i)
+      .optional()
+      .refine((secret) => process.env.AUTH_EMAIL_OTP_ENABLED !== 'true' || Boolean(secret), {
+        message: 'AUTH_EMAIL_OTP_COOKIE_SECRET is required when Email OTP is enabled.',
+      }),
     RESEND_API_KEY: z
       .string()
       .min(1)
@@ -110,6 +118,8 @@ export const env = createEnv({
     SENTRY_AUTH_TOKEN: process.env.SENTRY_AUTH_TOKEN,
     SENTRY_UPLOAD_SOURCE_MAPS: process.env.SENTRY_UPLOAD_SOURCE_MAPS,
     LOCAL_VALIDATION: process.env.LOCAL_VALIDATION,
+    AUTH_EMAIL_OTP_ENABLED: process.env.AUTH_EMAIL_OTP_ENABLED,
+    AUTH_EMAIL_OTP_COOKIE_SECRET: process.env.AUTH_EMAIL_OTP_COOKIE_SECRET,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     FROM_EMAIL: process.env.FROM_EMAIL,
     MAILPIT_URL: process.env.MAILPIT_URL,

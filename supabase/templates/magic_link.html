@@ -91,6 +91,17 @@
                   contraseña. El enlace expira en 1 hora.
                 </p>
 
+                {{ if false }}
+                <p style="margin: 0 0 24px; font-size: 15px; color: #52525b; line-height: 1.65">
+                  También puedes ingresar este código de un solo uso en Iroko:
+                  <strong
+                    data-iroko-email-otp
+                    style="display: block; color: #0e1117; font-family: monospace; font-size: 24px">
+                    {{ .Token }}
+                  </strong>
+                </p>
+                {{ end }}
+
                 <!-- CTA -->
                 <table
                   cellpadding="0"

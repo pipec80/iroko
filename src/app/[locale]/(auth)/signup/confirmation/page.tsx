@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { setRequestLocale } from 'next-intl/server';
 import { invitationReturn } from '@/lib/auth/invitation-return';
+import { emailOtpEnabled } from '@/lib/auth/email-otp-context';
 
 import { ConfirmationClient } from './confirmation-client';
 
@@ -18,7 +19,11 @@ export default async function SignupConfirmationPage({
 
   return (
     <Suspense>
-      <ConfirmationClient email={email} next={invitationReturn(sp.next, locale)} />
+      <ConfirmationClient
+        email={email}
+        next={invitationReturn(sp.next, locale)}
+        emailOtpEnabled={emailOtpEnabled()}
+      />
     </Suspense>
   );
 }

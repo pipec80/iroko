@@ -134,7 +134,7 @@ export async function fetchLatestMessageTo(
   recipient: string,
   maxWaitMs = 15_000,
   requireConfirmationLink = false,
-): Promise<{ subject: string; confirmUrl: string | null }> {
+): Promise<{ subject: string; confirmUrl: string | null; otp: string | null }> {
   const deadline = Date.now() + maxWaitMs;
   while (Date.now() < deadline) {
     const res = await request.get(`${MAILPIT_BASE}/api/v1/search?query=to:${recipient}`);
@@ -153,7 +153,12 @@ export async function fetchLatestMessageTo(
               u.includes('/auth/confirm') ||
               u.includes('/auth/click'),
           ) ?? null;
-        if (!requireConfirmationLink || confirmUrl) return { subject: msg.Subject, confirmUrl };
+        const otp =
+          body.HTML?.match(
+            /<strong\b[^>]*\bdata-iroko-email-otp\b[^>]*>\s*(\d{8})\s*<\/strong>/i,
+          )?.[1] ?? null;
+        if (!requireConfirmationLink || confirmUrl)
+          return { subject: msg.Subject, confirmUrl, otp };
       }
     }
     await new Promise((r) => setTimeout(r, 500));

@@ -28,6 +28,7 @@ vi.mock('@/i18n/routing', () => ({
 vi.mock('@/app/[locale]/(auth)/actions', () => ({
   signInAction: actions.signIn,
   verifyMfaAction: vi.fn(),
+  verifyLoginEmailOtpAction: vi.fn(),
   verifyRecoveryAction: vi.fn(),
   magicLinkAction: actions.magic,
   oauthAction: vi.fn(),

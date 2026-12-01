@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { strongPassword } from './shared';
 
 export const emailSchema = z.string().email({ message: 'invalid_email' });
+export const EMAIL_OTP_LENGTH = 8;
+export const emailOtpSchema = z.string().trim().length(EMAIL_OTP_LENGTH).regex(/^\d+$/);
 
 export const loginSchema = z.object({
   email: emailSchema,

@@ -1,9 +1,9 @@
 import { createServerClient } from '@supabase/ssr';
-import { after, NextResponse, type NextRequest } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 
 import { env } from '@/env';
 import { safeRedirectPath } from '@/lib/auth/safe-redirect';
-import { sendWelcomeEmail } from '@/lib/email';
+import { scheduleWelcomeEmail } from '@/lib/auth/welcome-email';
 import { logger } from '@/lib/logger';
 import type { Database } from '@/types/database';
 
@@ -70,25 +70,7 @@ export async function GET(
     return response;
   }
 
-  // Enviar email de bienvenida al completar el registro — después de responder.
-  if (type === 'signup') {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user?.email) {
-      const email = user.email;
-      const userId = user.id;
-      const firstName = (user.user_metadata?.given_name as string | undefined) ?? '';
-      after(() =>
-        sendWelcomeEmail(email, firstName).catch((err: unknown) => {
-          logger.error(
-            { userId, action: 'welcome_email' },
-            err instanceof Error ? err.message : 'Unknown error',
-          );
-        }),
-      );
-    }
-  }
+  if (type === 'signup' && data.user) scheduleWelcomeEmail(data.user);
 
   return response;
 }

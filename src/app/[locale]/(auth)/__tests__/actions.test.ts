@@ -8,11 +8,18 @@ const mocks = vi.hoisted(() => ({
   resetPasswordForEmail: vi.fn(),
   updateUser: vi.fn(),
   resend: vi.fn(),
+  verifyOtp: vi.fn(),
   listFactors: vi.fn(),
   mfaChallenge: vi.fn(),
   mfaVerify: vi.fn(),
   getClaims: vi.fn(),
   rpc: vi.fn(),
+  adminRpc: vi.fn(),
+  readEmailOtpContext: vi.fn(),
+  writeEmailOtpContext: vi.fn(),
+  clearEmailOtpContext: vi.fn(),
+  scheduleWelcomeEmail: vi.fn(),
+  emailOtpEnabled: vi.fn(),
   recoverMfa: vi.fn(),
   redirect: vi.fn(),
   captureServer: vi.fn(),
@@ -27,6 +34,7 @@ vi.mock('@/lib/supabase/server', () => ({
       resetPasswordForEmail: mocks.resetPasswordForEmail,
       updateUser: mocks.updateUser,
       resend: mocks.resend,
+      verifyOtp: mocks.verifyOtp,
       getClaims: mocks.getClaims,
       mfa: {
         listFactors: mocks.listFactors,
@@ -36,6 +44,21 @@ vi.mock('@/lib/supabase/server', () => ({
     },
     rpc: mocks.rpc,
   }),
+}));
+
+vi.mock('@/lib/supabase/admin', () => ({
+  createAdminClient: () => ({ rpc: mocks.adminRpc }),
+}));
+
+vi.mock('@/lib/auth/email-otp-context', () => ({
+  emailOtpEnabled: mocks.emailOtpEnabled,
+  readEmailOtpContext: mocks.readEmailOtpContext,
+  writeEmailOtpContext: mocks.writeEmailOtpContext,
+  clearEmailOtpContext: mocks.clearEmailOtpContext,
+}));
+
+vi.mock('@/lib/auth/welcome-email', () => ({
+  scheduleWelcomeEmail: mocks.scheduleWelcomeEmail,
 }));
 
 vi.mock('@/lib/auth/recover-mfa', () => ({ recoverMfa: mocks.recoverMfa }));
@@ -79,6 +102,8 @@ import {
   forgotPasswordAction,
   updatePasswordAction,
   resendConfirmationAction,
+  verifySignupEmailOtpAction,
+  verifyLoginEmailOtpAction,
 } from '../actions';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -514,7 +539,29 @@ describe('magicLinkAction', () => {
       }),
     );
   });
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.adminRpc.mockResolvedValue({ data: 'confirmed', error: null });
+    mocks.emailOtpEnabled.mockReturnValue(false);
+  });
+
+  it('resends signup instead of rotating the password of a pending account', async () => {
+    const invite = `/es/auth/accept-invitation?token=${'a'.repeat(64)}`;
+    mocks.adminRpc.mockResolvedValue({ data: 'pending', error: null });
+    mocks.resend.mockResolvedValue({ error: null });
+
+    await expect(
+      magicLinkAction(PREV, makeFormData({ email: 'ana@example.com', next: invite })),
+    ).resolves.toEqual({ success: 'magic_link_sent' });
+    expect(mocks.signInWithOtp).not.toHaveBeenCalled();
+    expect(mocks.resend).toHaveBeenCalledWith({
+      email: 'ana@example.com',
+      type: 'signup',
+      options: {
+        emailRedirectTo: `http://localhost:3000/es/auth/confirm?next=${encodeURIComponent(invite)}`,
+      },
+    });
+  });
 
   it('returns fieldErrors for invalid email', async () => {
     const fd = makeFormData({ email: 'not-an-email' });
@@ -577,6 +624,73 @@ describe('magicLinkAction', () => {
         options: expect.objectContaining({ captchaToken: 'magic-fresh-token' }),
       }),
     );
+  });
+});
+
+describe('email OTP verification', () => {
+  const code = '01234567';
+  const invite = `/es/auth/accept-invitation?token=${'b'.repeat(64)}`;
+  const user = { id: 'fixture-user', email: 'ana@example.com' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.emailOtpEnabled.mockReturnValue(true);
+    mocks.readEmailOtpContext.mockResolvedValue({ email: user.email, next: invite, locale: 'es' });
+    mocks.adminRpc.mockResolvedValue({ data: 'pending', error: null });
+    mocks.verifyOtp.mockResolvedValue({ data: { user, session: {} }, error: null });
+    mocks.listFactors.mockResolvedValue({ data: { all: [] } });
+  });
+
+  it('rejects direct calls to both code actions when the feature is disabled', async () => {
+    mocks.emailOtpEnabled.mockReturnValue(false);
+    const fields = makeFormData({ code });
+    await expect(verifySignupEmailOtpAction(PREV, fields)).resolves.toEqual({
+      error: 'email_otp_unavailable',
+    });
+    await expect(verifyLoginEmailOtpAction(PREV, fields)).resolves.toEqual({
+      error: 'email_otp_unavailable',
+    });
+    expect(mocks.verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it('verifies signup for the server-bound email and finishes the original invitation', async () => {
+    await expect(
+      verifySignupEmailOtpAction(
+        PREV,
+        makeFormData({ code, email: 'other@example.com', next: 'https://evil.example' }),
+      ),
+    ).resolves.toEqual({ documentRedirect: invite });
+    expect(mocks.verifyOtp).toHaveBeenCalledWith({
+      email: user.email,
+      token: code,
+      type: 'signup',
+    });
+    expect(mocks.scheduleWelcomeEmail).toHaveBeenCalledExactlyOnceWith(user);
+  });
+
+  it('verifies login for confirmed accounts using the native login type without a welcome email', async () => {
+    mocks.adminRpc.mockResolvedValue({ data: 'confirmed', error: null });
+    await expect(verifyLoginEmailOtpAction(PREV, makeFormData({ code }))).resolves.toEqual({
+      documentRedirect: invite,
+    });
+    expect(mocks.verifyOtp).toHaveBeenCalledWith({
+      email: user.email,
+      token: code,
+      type: 'magiclink',
+    });
+    expect(mocks.scheduleWelcomeEmail).not.toHaveBeenCalled();
+  });
+
+  it('keeps the same public acknowledgement for missing and confirmed recipients', async () => {
+    const email = makeFormData({ email: user.email });
+    mocks.adminRpc
+      .mockResolvedValueOnce({ data: 'missing', error: null })
+      .mockResolvedValueOnce({ data: 'confirmed', error: null });
+    mocks.signInWithOtp.mockResolvedValue({ error: null });
+    await expect(magicLinkAction(PREV, email)).resolves.toEqual({ success: 'magic_link_sent' });
+    expect(mocks.signInWithOtp).not.toHaveBeenCalled();
+    await expect(magicLinkAction(PREV, email)).resolves.toEqual({ success: 'magic_link_sent' });
+    expect(mocks.signInWithOtp).toHaveBeenCalledOnce();
   });
 });
 
@@ -675,7 +789,10 @@ describe('updatePasswordAction', () => {
 // ─── resendConfirmationAction ────────────────────────────────────────────────
 
 describe('resendConfirmationAction', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.emailOtpEnabled.mockReturnValue(false);
+  });
 
   it('returns invalid_email for malformed input', async () => {
     const fd = makeFormData({ email: 'nope' });

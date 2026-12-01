@@ -10,6 +10,9 @@ import {
   querySqlAsPostgres,
 } from './helpers';
 
+const useEmailOtp = process.env.AUTH_EMAIL_OTP_ENABLED === 'true';
+if (useEmailOtp) test.use({ trace: 'off', screenshot: 'off', video: 'off' });
+
 /**
  * Ciclo completo de invitación: invitar → recibir el email → aceptar → quedar
  * dentro del team.
@@ -94,7 +97,10 @@ test.describe('Invitación — ciclo completo', () => {
         const inviteePage = await inviteeContext.newPage();
 
         await inviteePage.goto(invitationLink);
-        if (hasAccount) {
+        if (hasAccount && useEmailOtp) {
+          await inviteePage.locator('input[name="email"][type="email"]').fill(inviteeEmail);
+          await inviteePage.getByRole('button', { name: 'Enviar enlace y código' }).click();
+        } else if (hasAccount) {
           await inviteePage.locator('input[name="email"][type="email"]').fill(inviteeEmail);
           await inviteePage.locator('input[name="password"]').fill(password);
           await inviteePage.getByRole('button', { name: /iniciar sesión/i }).click();
@@ -105,6 +111,18 @@ test.describe('Invitación — ciclo completo', () => {
           await inviteePage.locator('input[name="password"]').fill(password);
           await inviteePage.locator('form button[type="submit"]').click();
           await inviteePage.waitForURL(/\/es\/signup\/confirmation/);
+        }
+        if (useEmailOtp) {
+          const { otp } = await fetchLatestMessageTo(request, inviteeEmail, 15_000, true);
+          if (!otp) throw new Error('Mailpit did not deliver the invited user an email code');
+          await inviteePage
+            .getByRole('textbox', { name: 'Código de 8 dígitos' })
+            .fill(otp)
+            .catch(() => {
+              throw new Error('Could not fill the invited user email code');
+            });
+          await inviteePage.getByRole('button', { name: 'Verificar código' }).click();
+        } else if (!hasAccount) {
           const { confirmUrl } = await fetchLatestMessageTo(request, inviteeEmail, 15_000, true);
           if (!confirmUrl) throw new Error('No signup confirmation URL');
           await inviteePage.goto(confirmUrl);

@@ -1,20 +1,36 @@
 'use client';
 
-import React, { useActionState } from 'react';
-import { useTranslations } from 'next-intl';
+import React, { useActionState, useEffect } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { Check, MailCheck } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { EmailOtpFields } from '@/components/auth/email-otp-fields';
 import { Link } from '@/i18n/routing';
+import { safeRedirectPath } from '@/lib/auth/safe-redirect';
 
 import type { AuthActionState } from '../../actions';
-import { resendConfirmationAction } from '../../actions';
+import { resendConfirmationAction, verifySignupEmailOtpAction } from '../../actions';
 
 const initialState: AuthActionState = {};
 
-export function ConfirmationClient({ email, next }: { email: string; next?: string | null }) {
+export function ConfirmationClient({
+  email,
+  next,
+  emailOtpEnabled,
+}: {
+  email: string;
+  next?: string | null;
+  emailOtpEnabled: boolean;
+}) {
   const t = useTranslations('Auth');
+  const locale = useLocale();
   const [state, formAction, pending] = useActionState(resendConfirmationAction, initialState);
+  const [otpState, otpForm, otpPending] = useActionState(verifySignupEmailOtpAction, initialState);
+  useEffect(() => {
+    if (otpState.documentRedirect)
+      window.location.assign(safeRedirectPath(otpState.documentRedirect, locale));
+  }, [locale, otpState.documentRedirect]);
 
   const success = state.success === 'confirmation_resent' ? t('confirmation_resent') : null;
   const error =
@@ -51,6 +67,13 @@ export function ConfirmationClient({ email, next }: { email: string; next?: stri
       </div>
 
       <div className="flex w-full flex-col gap-4 pt-4">
+        {emailOtpEnabled && (
+          <form
+            action={otpForm}
+            className="border-border bg-surface-2 space-y-3 rounded-lg border p-6 text-left">
+            <EmailOtpFields pending={otpPending} error={otpState.error} />
+          </form>
+        )}
         <div className="border-border bg-surface-2 rounded-lg border p-6">
           <form action={formAction}>
             <input type="hidden" name="email" value={email} readOnly />

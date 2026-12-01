@@ -7,12 +7,21 @@ import { env } from '@/env';
 import { redirect } from '@/i18n/routing';
 import { captureServer } from '@/lib/analytics/server';
 import { invitationReturn } from '@/lib/auth/invitation-return';
+import {
+  clearEmailOtpContext,
+  emailOtpEnabled,
+  readEmailOtpContext,
+  writeEmailOtpContext,
+} from '@/lib/auth/email-otp-context';
 import { safeRedirectPath } from '@/lib/auth/safe-redirect';
+import { scheduleWelcomeEmail } from '@/lib/auth/welcome-email';
 import { logger } from '@/lib/logger';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { recoverMfa } from '@/lib/auth/recover-mfa';
 import {
   emailSchema,
+  emailOtpSchema,
   forgotPasswordSchema,
   loginSchema,
   magicLinkSchema,
@@ -48,6 +57,7 @@ export type AuthActionState = {
   success?: string;
   mfaFactorId?: string;
   documentRedirect?: string;
+  mfaNext?: string;
 };
 
 /** Invitation handlers must run as document requests so their redirects and
@@ -241,6 +251,7 @@ export async function signUpAction(
     // Anti-enumeration: treat existing-email the same as success to prevent user discovery.
     // No new account was created here, so no signup_completed/account_created capture.
     if (error.code === 'user_already_exists' || error.code === 'email_exists') {
+      await rememberSignupEmailOtp(locale, email, invite);
       logger.info(
         { action: 'auth.signUp' },
         'signup_attempt_existing_email — returning generic confirmation',
@@ -269,11 +280,34 @@ export async function signUpAction(
     });
   }
 
+  await rememberSignupEmailOtp(locale, email, invite);
   redirect({
     href: `/signup/confirmation?email=${encodeURIComponent(email)}${invite ? `&next=${encodeURIComponent(invite)}` : ''}`,
     locale,
   });
   return {};
+}
+
+async function rememberSignupEmailOtp(locale: string, email: string, invite: string | null) {
+  await writeEmailOtpContext('signup', {
+    email,
+    next: invite ?? `/${locale}/dashboard`,
+    locale,
+  });
+}
+
+async function lookupEmailAuthState(email: string) {
+  const { data, error } = await createAdminClient().rpc('email_auth_recipient_state', {
+    p_email: email,
+  });
+  if (error) {
+    logger.warn(
+      { action: 'auth.emailRecipientState', code: error.code },
+      'Auth recipient lookup failed',
+    );
+    return 'unavailable';
+  }
+  return data;
 }
 
 export async function magicLinkAction(
@@ -287,27 +321,93 @@ export async function magicLinkAction(
   }
 
   const captchaToken = formData.get('captchaToken') as string | undefined;
-  const supabase = await createClient();
   const locale = await getLocale();
   const invite = invitationReturn(formData.get('next'), locale);
   const next = invite ? encodeURIComponent(invite) : `/${locale}/dashboard`;
+  const otpEnabled = emailOtpEnabled();
+  if (otpEnabled) {
+    await writeEmailOtpContext('login', {
+      email: parsed.data.email,
+      locale,
+      next: invite ?? `/${locale}/dashboard`,
+    });
+  }
+  const recipient = await lookupEmailAuthState(parsed.data.email);
+  if (recipient !== 'pending' && recipient !== 'confirmed') return { success: 'magic_link_sent' };
 
-  const { error } = await supabase.auth.signInWithOtp({
-    email: parsed.data.email,
-    options: {
-      shouldCreateUser: false,
-      emailRedirectTo: `${env.SITE_URL}/${locale}/auth/confirm?next=${next}`,
-      ...(captchaToken ? { captchaToken } : {}),
-    },
-  });
+  const supabase = await createClient();
+  const emailRedirectTo = `${env.SITE_URL}/${locale}/auth/confirm?next=${next}`;
+  const { error } =
+    recipient === 'pending' ?
+      await supabase.auth.resend({
+        type: 'signup',
+        email: parsed.data.email,
+        options: { emailRedirectTo },
+      })
+    : await supabase.auth.signInWithOtp({
+        email: parsed.data.email,
+        options: {
+          shouldCreateUser: false,
+          emailRedirectTo,
+          ...(captchaToken ? { captchaToken } : {}),
+        },
+      });
 
   if (error && error.code !== 'otp_disabled') {
     logger.warn({ action: 'auth.magicLink', code: error.code }, 'Magic link failed');
-    return { error: error.code ?? 'magic_link_failed' };
+    if (!otpEnabled && recipient === 'confirmed')
+      return { error: error.code ?? 'magic_link_failed' };
   }
 
   // Use the same acknowledgement when passwordless signup is disabled for the recipient.
   return { success: 'magic_link_sent' };
+}
+
+async function verifyEmailOtp(
+  surface: 'signup' | 'login',
+  formData: FormData,
+): Promise<AuthActionState> {
+  if (!emailOtpEnabled()) return { error: 'email_otp_unavailable' };
+  const parsed = emailOtpSchema.safeParse(formData.get('code'));
+  const context = await readEmailOtpContext(surface);
+  if (!parsed.success || !context) return { error: 'invalid_email_otp' };
+
+  const state = await lookupEmailAuthState(context.email);
+  if (state !== 'pending' && (surface === 'signup' || state !== 'confirmed'))
+    return { error: 'invalid_email_otp' };
+
+  const type = state === 'pending' ? 'signup' : 'magiclink';
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.verifyOtp({
+    email: context.email,
+    token: parsed.data,
+    type,
+  });
+  if (error || !data.user || !data.session) return { error: 'invalid_email_otp' };
+
+  await clearEmailOtpContext(surface);
+  if (type === 'signup') scheduleWelcomeEmail(data.user);
+  const next = safeRedirectPath(context.next, context.locale);
+  const { data: factors } = await supabase.auth.mfa.listFactors();
+  const factor = factors?.all.find((item) => item.status === 'verified');
+  if (factor && surface === 'login')
+    return { success: 'mfa_required', mfaFactorId: factor.id, mfaNext: next };
+
+  return { documentRedirect: next };
+}
+
+export async function verifySignupEmailOtpAction(
+  _prev: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  return verifyEmailOtp('signup', formData);
+}
+
+export async function verifyLoginEmailOtpAction(
+  _prev: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  return verifyEmailOtp('login', formData);
 }
 
 export async function forgotPasswordAction(
@@ -390,9 +490,10 @@ export async function resendConfirmationAction(
 
   if (error) {
     logger.warn({ action: 'auth.resend', code: error.code }, 'Resend failed');
-    return { error: error.code ?? 'resend_failed' };
+    if (!emailOtpEnabled()) return { error: error.code ?? 'resend_failed' };
   }
 
+  await rememberSignupEmailOtp(locale, email, invite);
   return { success: 'confirmation_resent' };
 }
 
