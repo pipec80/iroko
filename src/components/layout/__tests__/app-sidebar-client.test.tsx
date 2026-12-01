@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, it, expect, vi } from 'vitest';
 import { appConfig } from '@/config/app.config';
@@ -37,6 +38,24 @@ function renderWithIntl(ui: React.ReactElement) {
 }
 
 describe('AppSidebarClient logo rendering', () => {
+  it('disables the server-rendered organization control until React can handle the click', () => {
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(
+      <NextIntlClientProvider locale="es" messages={es}>
+        <AppSidebarClient orgs={[ORG_WITHOUT_LOGO]} />
+      </NextIntlClientProvider>,
+    );
+    expect(
+      container.querySelector('button[aria-haspopup="listbox"]')?.hasAttribute('disabled'),
+    ).toBe(true);
+
+    renderWithIntl(<AppSidebarClient orgs={[ORG_WITHOUT_LOGO]} />);
+    const switcher = screen.getByRole('button', { name: es.Navigation.org_switcher_label });
+    expect(switcher.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(switcher);
+    expect(screen.getByRole('listbox')).toBeDefined();
+  });
+
   it('omits the deferred modules while retaining the offered navigation', () => {
     renderWithIntl(<AppSidebarClient orgs={[ORG_WITHOUT_LOGO]} />);
     expect(screen.queryByRole('link', { name: es.Navigation.nav_projects })).toBeNull();

@@ -1,0 +1,33 @@
+# Evolución de Auth de Iroko
+
+El trabajo parte de `main` en `27fd917` y avanza en ramas locales apiladas en el checkout principal. La rama final `feat/auth-05-phone-otp` incluye los seis commits de los módulos y la corrección del baseline de onboarding.
+
+| ID | Rama y commit local | Evidencia | Aceptación pendiente |
+| --- | --- | --- | --- |
+| AUTH-00 | Baseline de `main` en `27fd917` | Preflight, GoTrue CLI 2.195 y baseline corregido de Chrome, 8 de 8 | Aceptación Cloud de los cambios de esta rama |
+| AUTH-01 | `feat/auth-01-email-otp` · `f4f5472` | [Email OTP](2026-12-01-iroko-auth-01-email-otp.md). El reenvío nativo de alta permitió confirmar y conservar la contraseña. | Cloud |
+| AUTH-02 | `feat/auth-02-identity-linking` · `186fd5f` | [Google](2026-12-01-iroko-auth-02-identity-linking.md). Inicio OAuth, AMR y pruebas de la aplicación aprobados. | Consentimiento, colisión y política efectiva del gateway |
+| AUTH-03 | `feat/auth-03-passkeys` · `22754dc` | [Passkeys](2026-12-01-iroko-auth-03-passkeys.md). Chromium virtual y sesión SSR aprobados. | RP ID estable, recorrido completo en Iroko y Windows Hello |
+| AUTH-06 | `feat/auth-06-saml-admission` · `8b67af0` | [SAML](2026-12-01-iroko-auth-06-saml.md). Dos realms de Keycloak y reglas SQL de admisión aprobados. | Recorrido completo en Iroko, certificado y revocación del IdP |
+| AUTH-04 | `feat/auth-04-phone-mfa` · `9628520` | [MFA por SMS](2026-12-01-iroko-auth-04-phone-mfa.md). Desafío nativo y elevación a `aal2` en laboratorio, 80 pruebas focalizadas. | Proveedor SMS autorizado, entrega real, expiración y límites |
+| AUTH-05 | `feat/auth-05-phone-otp` · `e0e2277` | [Inicio por SMS](2026-12-01-iroko-auth-05-phone-otp.md). Mismo UUID y correo confirmado, sesión `aal1`, número desconocido rechazado. 227 pruebas acumuladas y 38 aserciones pgTAP. | Proveedor SMS autorizado, recorrido integrado, gateway y entrega |
+| AUTH-07 | Condicional | Admisión SAML disponible como base | Una organización y su IdP OIDC concreto |
+| AUTH-08 | Condicional | Caso delegado pendiente de definición | Un cliente externo y un recurso de Iroko que deba acceder |
+
+Cloud y los pendientes de aceptación de la tabla quedan **[NO VERIFICADO]**. Las capacidades opcionales quedan apagadas en el código y no se publicaron los commits. Las migraciones se aplicaron en el proyecto local `saas-boilerplate`. Las horas no se cronometraron formalmente.
+
+## Regresión de onboarding
+
+En el lote original, los siete casos de acceso pasaron. Tras la recarga de onboarding, el clic dejó el selector cerrado a pesar de que «Mi organización» estaba presente. Una sonda comprobó que el botón visible todavía no tenía los eventos de React y que, al hidratarse, el mismo recorrido abría el menú. El selector se deshabilita en el HTML inicial y se habilita al hidratarse.
+
+Con la corrección, Playwright en Chrome instalado, Next dev y el stack oficial local ejecutó los ocho casos del baseline con un worker y sin reintentos. Pasaron las mismas aserciones de onboarding y el control posterior encontró cero fixtures recientes. El lote Vitest de navegación aprobó 28 pruebas en tres archivos. Un arranque separado del servidor para repetir dos veces el caso aislado agotó el timeout de preparación antes de ejecutar casos.
+
+[Hidratación y acciones en Playwright](https://playwright.dev/docs/navigations#hydration)
+
+## Coordinación con el dominio
+
+La rama `feat/custom-domain-seo-origin` en `5969539` tiene su checkout independiente. La lectura de nombres modificados detectó cruces en `.env.example`, `src/env.ts`, `supabase/config.toml` y los cuatro catálogos de mensajes.
+
+Vercel confirmó los tres dominios del proyecto. El host raíz tiene un 308 configurado a `www.chelipe.com`. En la consulta de solo lectura, `www` apuntaba al despliegue Production en `main` `27fd917`. El sondeo HTTP de raíz, www, robots y sitemap respondió 429 desde este entorno. El redirect HTTP y el SEO del artefacto publicado quedan **[NO VERIFICADO]** en esta pasada.
+
+El plan de la rama del dominio ya registra el cambio de Site URL y redirects de Supabase, SMTP de Resend y una recuperación de contraseña recibida y abierta en www. Quedan por validar otros flujos de correo y Google OAuth en el dominio, y la revisión efectiva de las plantillas antes de activar Email OTP. El sitio propio puede seguir usando el endpoint actual de Supabase.
