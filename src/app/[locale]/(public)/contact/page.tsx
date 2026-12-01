@@ -1,7 +1,12 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Mail, MapPin, Phone } from 'lucide-react';
 
+import { appConfig } from '@/config/app.config';
+import { publicPageMetadata } from '@/lib/seo/public-routes';
+
 import { ContactForm } from './contact-form';
+
+export const generateMetadata = publicPageMetadata('/contact');
 
 export default async function ContactPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -75,8 +80,8 @@ export default async function ContactPage({ params }: { params: Promise<{ locale
                     </h3>
                     <a
                       className="text-muted-foreground hover:text-foreground font-mono text-sm transition-colors"
-                      href="mailto:hola@iroko.dev">
-                      hola@iroko.dev
+                      href={`mailto:${appConfig.supportEmail}`}>
+                      {appConfig.supportEmail}
                     </a>
                   </div>
                 </div>

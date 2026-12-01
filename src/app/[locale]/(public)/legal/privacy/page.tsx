@@ -1,9 +1,14 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 
+import { appConfig } from '@/config/app.config';
+import { publicPageMetadata } from '@/lib/seo/public-routes';
+
 interface LegalSection {
   heading: string;
   paragraphs: string[];
 }
+
+export const generateMetadata = publicPageMetadata('/legal/privacy');
 
 export default async function PrivacyPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -28,7 +33,7 @@ export default async function PrivacyPage({ params }: { params: Promise<{ locale
             <h2 className="text-foreground mb-3 text-xl font-bold">{section.heading}</h2>
             {section.paragraphs.map((paragraph) => (
               <p key={paragraph} className="text-muted-foreground mb-3 text-base/relaxed">
-                {paragraph}
+                {paragraph.replaceAll('{supportEmail}', appConfig.supportEmail)}
               </p>
             ))}
           </div>

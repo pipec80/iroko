@@ -166,19 +166,18 @@ allowed_mime_types = [
 [auth]
 enabled = true
 site_url = "env(SITE_URL)"
-# Local: SITE_URL=http://localhost:3000
-# Cloud: SITE_URL=https://project-a89lv.vercel.app (o tu dominio custom)
-# ⚠️ SECURITY: "https://*.vercel.app/**" acepta CUALQUIER app de vercel.app como
-# destino de redirect de auth (magic links, OAuth) — conveniente para previews
-# en local, pero NUNCA lo copies al allowlist de Supabase Cloud. En cloud, lista
-# solo tu dominio de produccion y el patron exacto de tus previews
-# (ej. https://iroko-git-*-pipec80-labs.vercel.app/**).
+# Este perfil es solo local: SITE_URL=http://localhost:3000.
+# Cloud se administra aparte (docs/runbooks/custom-domain-onboarding.md): Site URL
+# = origen canónico y redirects solo con hosts propios (dominio canónico, alias
+# en transición y el patrón de previews del team). Nunca un comodín global como
+# "https://*.vercel.app/**", que acepta cualquier app de vercel.app.
+# ⚠️ No ejecutar `supabase config push` desde este archivo contra Cloud: también
+# empujaría los valores locales (captcha desactivado, SMTP de Mailpit, etc.).
+# Para Cloud, usar un config.toml mínimo con solo las propiedades a cambiar.
 additional_redirect_urls = [
   "http://localhost:3000",
   "http://localhost:3000/**",
   "http://127.0.0.1:3000/**",
-  "https://project-a89lv.vercel.app/**",
-  "https://*.vercel.app/**",
 ]
 # JWT: 1h es el default recomendado. No bajar de 5 min (clock skew).
 jwt_expiry = 3600
@@ -246,16 +245,18 @@ otp_length = 8
 otp_expiry = 3600
 
 # ----------------------------------------------------------------------------
-# SMTP — Inbucket captura local. En prod usar Resend/Postmark/SES.
-# NO descomentar en local: Inbucket cubre todo el testing.
+# SMTP — Inbucket captura local. En Cloud es obligatorio un SMTP propio: el de
+# Supabase solo entrega a miembros del equipo. Referencia para Cloud (Resend),
+# con una clave API dedicada solo de envío y un remitente de un dominio
+# verificado. NO descomentar en local: Inbucket cubre todo el testing.
 # ----------------------------------------------------------------------------
 # [auth.email.smtp]
 # enabled = true
 # host = "smtp.resend.com"
-# port = 587
+# port = 465
 # user = "resend"
-# pass = "env(RESEND_API_KEY)"
-# admin_email = "no-reply@iroko.vercel.app"
+# pass = "env(RESEND_SMTP_PASS)"
+# admin_email = "no-reply@example.com"
 # sender_name = "Iroko"
 
 # ----------------------------------------------------------------------------

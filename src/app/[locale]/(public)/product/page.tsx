@@ -12,6 +12,9 @@ import {
 
 import { Button } from '@/components/ui/button';
 import { Link } from '@/i18n/routing';
+import { publicPageMetadata } from '@/lib/seo/public-routes';
+
+export const generateMetadata = publicPageMetadata('/product');
 
 export default async function ProductPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;

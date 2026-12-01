@@ -4,6 +4,9 @@ import { Check, Code2, Layers, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Link } from '@/i18n/routing';
 import { appConfig } from '@/config/app.config';
+import { publicPageMetadata } from '@/lib/seo/public-routes';
+
+export const generateMetadata = publicPageMetadata('/solutions');
 
 export default async function SolutionsPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;

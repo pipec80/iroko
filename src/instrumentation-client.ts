@@ -13,11 +13,9 @@ if (process.env.NEXT_PUBLIC_LOCAL_VALIDATION !== 'true') {
 
     tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
 
-    tracePropagationTargets: [
-      'localhost',
-      /^https:\/\/[^/]+\.supabase\.co/,
-      /^https:\/\/iroko\.vercel\.app/,
-    ],
+    // Same-origin paths match whatever host serves the app (canonical domain,
+    // legacy alias or preview), so no deployment hostname is hardcoded here.
+    tracePropagationTargets: ['localhost', /^\/(?!\/)/, /^https:\/\/[^/]+\.supabase\.co/],
 
     // GDPR: mask all inputs and text in Session Replay
     replaysSessionSampleRate: 0.05,

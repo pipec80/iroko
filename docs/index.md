@@ -199,6 +199,7 @@ plan directory or parallel status inventory is introduced.
 - [Email queue worker runbook](runbooks/email-queue.md)
 - [Webhook safe delivery transition runbook](runbooks/webhook-safe-delivery.md)
 - [Sentry tunnel Cloud smoke check runbook](runbooks/sentry-tunnel-smoke.md)
+- [Custom domain onboarding runbook](runbooks/custom-domain-onboarding.md)
 
 ## Execution support
 
