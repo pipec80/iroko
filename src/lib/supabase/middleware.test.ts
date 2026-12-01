@@ -45,7 +45,7 @@ vi.mock('@/env', () => ({
 }));
 
 vi.mock('@/config/app.config', () => ({
-  appConfig: { features: { onboarding: true } },
+  appConfig: { features: { onboarding: true, saml: false } },
 }));
 
 import { appConfig } from '@/config/app.config';
@@ -97,6 +97,68 @@ describe('updateSession', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     appConfig.features.onboarding = true;
+    appConfig.features.saml = false;
+  });
+
+  describe('existing SAML sessions', () => {
+    beforeEach(() => {
+      mocks.getClaims.mockResolvedValue({
+        data: {
+          claims: {
+            sub: 'saml-user',
+            app_metadata: { providers: ['sso:organization-provider'] },
+          },
+        },
+      });
+      mocks.signOut.mockResolvedValue({ error: null });
+    });
+
+    it('allows the dashboard only when the organization still admits the session', async () => {
+      appConfig.features.saml = true;
+      mocks.rpc.mockResolvedValue({ data: 'member', error: null });
+
+      const result = await updateSession(makeRequest('/es/dashboard'));
+
+      expect(result.status).toBe(200);
+      expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith('saml_admission_status', {
+        p_invitation_token: '',
+      });
+      expect(mocks.signOut).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['membership removed', { data: 'denied', error: null }],
+      ['admission check failed', { data: null, error: { code: 'PGRST000' } }],
+    ])('closes the browser session when %s', async (_reason, admission) => {
+      appConfig.features.saml = true;
+      mocks.rpc.mockResolvedValue(admission);
+      mocks.signOut.mockImplementationOnce(async () => {
+        mocks.writeCookies?.(
+          [{ name: 'auth-session', value: '', options: { path: '/', httpOnly: true } }],
+          { 'Cache-Control': 'private, no-cache, no-store, must-revalidate, max-age=0' },
+        );
+        return { error: null };
+      });
+
+      const result = await updateSession(makeRequest('/es/dashboard'));
+
+      expect(result.status).toBe(307);
+      expect(result.headers.get('location')).toBe(
+        'http://localhost:3000/es/login?error=saml_admission_required',
+      );
+      expect(result.cookies.get('auth-session')?.value).toBe('');
+      expect(result.headers.get('cache-control')).toContain('no-store');
+      expect(mocks.signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' });
+    });
+
+    it('closes an old SAML session while the feature is turned off', async () => {
+      const result = await updateSession(makeRequest('/es/dashboard'));
+
+      expect(result.status).toBe(307);
+      expect(result.headers.get('location')).toContain('error=saml_admission_required');
+      expect(mocks.rpc).not.toHaveBeenCalled();
+      expect(mocks.signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' });
+    });
   });
 
   it('provisions a pending organization before opening the dashboard', async () => {

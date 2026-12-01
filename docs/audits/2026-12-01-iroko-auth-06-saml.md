@@ -41,6 +41,15 @@ cuatro archivos de admisión, invitaciones, aislamiento y aprovisionamiento.
 Las firmas de las dos RPC se cotejaron con los tipos regenerados localmente.
 Vitest focal aprobó 47 pruebas de callback y proxy.
 
+La segunda pasada amplió pgTAP a 18 aserciones para SAML. Confirmó acceso
+posterior como miembro, conservación del rol invitado, ausencia de rol en la
+otra organización, reutilización de la organización admitida y denegación al
+desactivar el proveedor o quitar la membresía. La invitación consumida no se
+puede volver a usar para obtener acceso. El lote compartido aprobó 104
+aserciones. Las nuevas pruebas del guard verificaron el cierre de sesión y
+la propagación de la cookie de salida cuando la admisión falla. El lote
+de proxy, callbacks, vinculación y passkeys aprobó 96 pruebas.
+
 El recorrido completo con Next, GoTrue y Keycloak en el mismo entorno,
 la rotación de certificados y la revocación de sesiones existentes desde
 el IdP quedan **[NO VERIFICADO]**. Mantener apagado el módulo hasta

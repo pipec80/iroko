@@ -31,3 +31,13 @@ La rama `feat/custom-domain-seo-origin` en `5969539` tiene su checkout independi
 Vercel confirmó los tres dominios del proyecto. El host raíz tiene un 308 configurado a `www.chelipe.com`. En la consulta de solo lectura, `www` apuntaba al despliegue Production en `main` `27fd917`. El sondeo HTTP de raíz, www, robots y sitemap respondió 429 desde este entorno. El redirect HTTP y el SEO del artefacto publicado quedan **[NO VERIFICADO]** en esta pasada.
 
 El plan de la rama del dominio ya registra el cambio de Site URL y redirects de Supabase, SMTP de Resend y una recuperación de contraseña recibida y abierta en www. Quedan por validar otros flujos de correo y Google OAuth en el dominio, y la revisión efectiva de las plantillas antes de activar Email OTP. El sitio propio puede seguir usando el endpoint actual de Supabase.
+
+## Segunda pasada de aceptación
+
+- Supabase local tiene `20261201010000`, `20261201020000` y `20261201030000`. El runner de reconciliación aprobó 104 aserciones en siete archivos de invitación, aislamiento, onboarding, recuperación MFA, admisión SAML y elegibilidad de OTP. La suite de servidor con Vitest y un worker aprobó 96 pruebas de proxy, sesiones, callbacks, vinculación y passkeys.
+- Supabase Cloud respondió `ACTIVE_HEALTHY`. El conector enumeró 195 migraciones hasta `20261130173000`. Las tres migraciones de Auth siguen pendientes en ese destino. Vercel resolvió www al despliegue Production `READY` en `main` `27fd917`.
+- El checkout de dominio estaba limpio en `83f5bdf` y ya incluye la corrección de locale en el enlace de recuperación. Para una integración futura hay que conservar esa corrección, los redirects acotados y los defaults de los flags de Auth. La consulta de historial y diferencias se hizo en lectura.
+
+El primer candidato a aceptación publicada es AUTH-01. El paso operativo es acordar la revisión que se publicará, aplicar únicamente la migración de elegibilidad de correo y comprobar el despliegue con el flag apagado. La habilitación requiere cotejar las plantillas de confirmación y enlace mágico con el contrato de ocho dígitos y comprobar en www el alta pendiente, la contraseña conservada, el enlace alternativo y la sesión SSR con una cuenta autorizada.
+
+La admisión SAML se probó en SQL y en el dashboard. Quedan por demostrar la revocación originada en el IdP y el efecto de una baja sobre datos y almacenamiento para una sesión emitida. Google y passkeys conservan sus comprobaciones de proveedor y navegador en la tabla. SMS, OIDC personalizado y OAuth 2.1 conservan sus condiciones de activación.

@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(9);
+SELECT plan(18);
 
 INSERT INTO auth.users (id, aud, email, email_confirmed_at, is_sso_user, raw_user_meta_data)
 VALUES
@@ -46,6 +46,46 @@ SELECT throws_ok($$SELECT * FROM public.accept_invitation(repeat('b', 64))$$, '4
   'direct invite acceptance cannot cross the provider boundary');
 SELECT lives_ok($$SELECT * FROM public.accept_invitation(repeat('a', 64))$$,
   'the existing invitation RPC can finish admission into the mapped organization');
+SELECT is(public.saml_admission_status(NULL), 'member',
+  'the accepted invitation admits subsequent sessions without a token');
+SELECT is(public.get_my_account_role('64000000-0000-0000-0000-000000000020')::text, 'member',
+  'SAML admission preserves the invited role');
+SELECT is(public.get_my_account_role('64000000-0000-0000-0000-000000000030')::text, NULL::text,
+  'the session has no role in the other organization');
+SELECT is(public.ensure_initial_organization(), '64000000-0000-0000-0000-000000000020'::uuid,
+  'onboarding reuses the mapped organization for an admitted SAML member');
+RESET ROLE;
+
+UPDATE private.saml_organization_providers SET enabled = false
+WHERE provider_id = '64000000-0000-0000-0000-000000000010';
+
+SET LOCAL ROLE service_role;
+SELECT is(public.saml_provider_for_organization('saml-fixture-a'), NULL::uuid,
+  'a disabled provider cannot start new organization sign-ins');
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT is(public.saml_admission_status(NULL), 'denied',
+  'a disabled provider fails admission for an existing session');
+RESET ROLE;
+
+UPDATE private.saml_organization_providers SET enabled = true
+WHERE provider_id = '64000000-0000-0000-0000-000000000010';
+
+SET LOCAL ROLE authenticated;
+SELECT is(public.saml_admission_status(NULL), 'member',
+  're-enabling the provider restores admission for a current member');
+RESET ROLE;
+
+DELETE FROM public.accounts_memberships
+WHERE account_id = '64000000-0000-0000-0000-000000000020'
+  AND user_id = '64000000-0000-0000-0000-000000000001';
+
+SET LOCAL ROLE authenticated;
+SELECT is(public.saml_admission_status(repeat('a', 64)), 'denied',
+  'a removed member cannot regain admission with the consumed invitation');
+SELECT throws_ok($$SELECT public.ensure_initial_organization()$$, '42501', 'saml_admission_required',
+  'onboarding also rejects a formerly admitted member in the same session');
 RESET ROLE;
 
 SELECT * FROM finish();
