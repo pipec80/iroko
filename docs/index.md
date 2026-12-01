@@ -1,5 +1,6 @@
 # Iroko Engineering Documentation
 
+[Plan del entorno QA en preview.chelipe.com](exec-plans/active/2026-12-01-entorno-qa-preview.md) (propuesta pendiente de aprobación) ·
 [Plan de cierre del QA humano de acceso y cuenta](exec-plans/active/2026-11-26-cierre-qa-acceso-cuenta.md)
 consolida la pasada local del 26 de noviembre y enlaza su ejecución y evidencia.
 
