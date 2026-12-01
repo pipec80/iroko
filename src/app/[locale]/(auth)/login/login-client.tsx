@@ -325,6 +325,11 @@ export function LoginClient({
       </div>
 
       <form action={signInForm} className="space-y-5" noValidate>
+        {emailOtpEnabled && searchParams.get('error') === 'signup_code_required' && (
+          <p role="status" className="text-muted-foreground text-sm">
+            {t('signup_code_required')}
+          </p>
+        )}
         {searchParams.get('recovered') === '1' && (
           <p role="status" className="text-muted-foreground text-sm">
             {t('recovery_completed')}

@@ -37,6 +37,8 @@ vi.mock('@/app/[locale]/(auth)/actions', () => ({
   requestPhoneOtpAction: actions.phoneSend,
   verifyPhoneOtpAction: actions.phoneVerify,
   verifyLoginEmailOtpAction: vi.fn(),
+  verifySignupEmailOtpAction: vi.fn(),
+  resendConfirmationAction: vi.fn(),
   verifyRecoveryAction: vi.fn(),
   magicLinkAction: actions.magic,
   oauthAction: vi.fn(),
@@ -50,6 +52,23 @@ vi.mock('@marsidev/react-turnstile', () => ({
 import { CaptchaField } from '../captcha-field';
 import LoginPage from '@/app/[locale]/(auth)/login/page';
 import { LoginClient } from '@/app/[locale]/(auth)/login/login-client';
+import { ConfirmationClient } from '@/app/[locale]/(auth)/signup/confirmation/confirmation-client';
+
+describe('signup confirmation method', () => {
+  it('shows code entry and code instructions when enabled', () => {
+    render(<ConfirmationClient email="user@example.test" emailOtpEnabled />);
+    expect(screen.getByText('confirmation_code_desc')).toBeDefined();
+    expect(screen.getByLabelText('email_otp_label').getAttribute('maxlength')).toBe('8');
+    expect(screen.queryByText('confirmation_desc')).toBeNull();
+  });
+
+  it('shows the link instructions and resend when disabled', () => {
+    render(<ConfirmationClient email="user@example.test" emailOtpEnabled={false} />);
+    expect(screen.getByText('confirmation_desc')).toBeDefined();
+    expect(screen.queryByLabelText('email_otp_label')).toBeNull();
+    expect(screen.getByRole('button', { name: 'resend_email' })).toBeDefined();
+  });
+});
 
 describe('passkey login visibility', () => {
   it('leaves password available and hides passkeys by default', () => {

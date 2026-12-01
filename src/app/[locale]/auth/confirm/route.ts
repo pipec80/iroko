@@ -2,6 +2,8 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { env } from '@/env';
+import { emailOtpEnabled } from '@/lib/auth/email-otp-context';
+import { invitationReturn } from '@/lib/auth/invitation-return';
 import { safeRedirectPath } from '@/lib/auth/safe-redirect';
 import { scheduleWelcomeEmail } from '@/lib/auth/welcome-email';
 import { logger } from '@/lib/logger';
@@ -31,6 +33,16 @@ export async function GET(
 
   if (!tokenHash || !type || !VALID_TYPES.includes(type)) {
     return NextResponse.redirect(`${env.SITE_URL}/${locale}/login?error=confirmation_failed`);
+  }
+
+  if ((type === 'signup' || type === 'email') && emailOtpEnabled()) {
+    const destination = new URL(`/${locale}/login`, env.SITE_URL);
+    destination.searchParams.set('error', 'signup_code_required');
+    const invitation = invitationReturn(next, locale);
+    if (invitation) destination.searchParams.set('next', invitation);
+    const response = NextResponse.redirect(destination);
+    response.headers.set('Cache-Control', 'private, no-store');
+    return response;
   }
 
   const response = NextResponse.redirect(`${env.SITE_URL}${next}`);

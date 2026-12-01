@@ -23,7 +23,7 @@ test('keeps the link option and omits email-code entry when disabled', async ({
   );
   await page.goto('/es/login');
   await expect(page.getByRole('button', { name: 'Enviar enlace mágico' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Enviar enlace y código' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Enviar correo de acceso' })).toHaveCount(0);
   await page.goto('/es/signup/confirmation?email=fixture%40example.test');
   await expect(page.getByRole('textbox', { name: 'Código de 8 dígitos' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /reenviar/i })).toBeVisible();
@@ -63,8 +63,17 @@ test('confirms signup once by code, keeps the password and issues an SSR session
       id = findFixture();
       if (!id) throw new Error('Signup fixture missing');
 
-      const { confirmUrl, otp } = await fetchLatestMessageTo(request, email, 15_000, true);
-      if (!confirmUrl || !otp) throw new Error('Mailpit did not deliver both confirmation options');
+      const { confirmUrl, otp } = await fetchLatestMessageTo(request, email);
+      expect(confirmUrl, 'the enabled signup email contains no verification link').toBeNull();
+      if (!otp) throw new Error('Mailpit did not deliver an eight-digit signup code');
+      await expect(page.getByText(/ingresa el código de ocho dígitos/i)).toBeVisible();
+      const legacy = await request.get('/es/auth/confirm?type=signup&token_hash=fixture', {
+        maxRedirects: 0,
+      });
+      expect(legacy.status()).toBe(307);
+      expect(new URL(legacy.headers().location ?? '', page.url()).searchParams.get('error')).toBe(
+        'signup_code_required',
+      );
       const input = page.getByRole('textbox', { name: 'Código de 8 dígitos' });
       await expect(input).toHaveAttribute('autocomplete', 'one-time-code');
       await expect(input).toHaveAttribute('inputmode', 'numeric');
@@ -89,22 +98,6 @@ test('confirms signup once by code, keeps the password and issues an SSR session
         },
       );
       expect(passwordResponse.status()).toBe(200);
-      const url = new URL(confirmUrl);
-      expect(url.origin).toBe(new URL(page.url()).origin);
-      const retry = await request
-        .get(
-          `/es/auth/confirm?type=signup&token_hash=${encodeURIComponent(url.searchParams.get('token_hash') ?? '')}`,
-          {
-            maxRedirects: 0,
-          },
-        )
-        .catch(() => {
-          throw new Error('Could not verify that the signup link was consumed');
-        });
-      expect(new URL(retry.headers().location ?? '', url.origin).searchParams.get('error')).toBe(
-        'confirmation_failed',
-      );
-
       await expect
         .poll(
           async () => {

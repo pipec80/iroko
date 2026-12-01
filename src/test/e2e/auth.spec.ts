@@ -69,7 +69,11 @@ test.describe('Auth flow', () => {
     await expect(page).toHaveURL(/\/es\/signup/);
   });
 
-  test('signup confirms account via OTP email and reaches dashboard', async ({ page, request }) => {
+  test('signup confirms account via email link and reaches dashboard in link mode', async ({
+    page,
+    request,
+  }) => {
+    test.skip(process.env.AUTH_EMAIL_OTP_ENABLED === 'true', 'Code mode is covered by AUTH-01');
     test.setTimeout(90_000);
     const email = uniqueEmail();
     const password = 'TestPass123';

@@ -62,18 +62,37 @@ El valor por defecto de `AUTH_EMAIL_OTP_ENABLED` es `false`. Para habilitarlo
 en un destino, provisionar la clave de cookie descrita en `.env.example`,
 habilitar los bloques `{{ if true }}` de las dos plantillas en ese destino y
 activar la opción de la aplicación. Verificar que la configuración efectiva de
-GoTrue emita ocho dígitos. Las dos plantillas preservan su enlace.
+GoTrue emita ocho dígitos. En `confirmation.html` el bloque activo ofrece
+solo el código. En `magic_link.html` el código se agrega al enlace de
+acceso de cuentas ya confirmadas.
 
 En una reversión, apagar la opción de la aplicación y restaurar `{{ if false }}`
 en ambas plantillas del destino. Las acciones de Iroko rechazan la verificación
 numérica cuando la opción está apagada. GoTrue controla el consumo y la
 caducidad de los códigos emitidos. El cambio de plantilla afecta los envíos
-posteriores y los enlaces siguen disponibles. En GoTrue local se verificó un
-código emitido antes de apagar el bloque. La verificación nativa dio HTTP 200
+posteriores. Si el usuario recibió un código antes de la reversión, puede
+solicitar un nuevo correo para recibir un enlace. En la primera pasada de GoTrue
+local se verificó un código emitido antes de apagar el bloque. La verificación nativa dio HTTP 200
 y consumió su enlace alternativo. Las acciones de Iroko rechazaron llamadas
 directas con el flag deshabilitado.
 
-## Verificación de la aplicación
+## Alta solo por código
+
+Con el flag activo, Iroko indica que la cuenta nueva se confirma con el
+código de ocho dígitos. Un enlace antiguo de alta recibido en la ruta de
+confirmación de Iroko vuelve a login para solicitar un código y conserva
+una invitación válida. Los enlaces de acceso para cuentas confirmadas,
+recuperación, cambio de correo e invitación conservan su tratamiento.
+El cambio se aplica al correo de alta y a las rutas de Iroko. GoTrue
+mantiene su mecanismo nativo para los enlaces emitidos anteriormente.
+
+GoTrue v2.198.0 y Mailpit renderizaron los dos modos en un laboratorio
+aislado. En cada modo se comprobó el correo de alta y el de reenvío,
+la confirmación efectiva y el acceso posterior con la contraseña original.
+El modo código entregó ocho dígitos y ningún enlace de verificación.
+El modo enlace entregó el enlace sin código. Se retiró el laboratorio.
+
+## Verificación inicial de la aplicación
 
 - `supabase migration up --local` aplicó únicamente `20261201010000` después de
   cotejar el historial de PostgreSQL local y la etiqueta del contenedor oficial.

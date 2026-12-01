@@ -55,7 +55,7 @@ export function ConfirmationClient({
           {t('confirmation_title')}
         </h2>
         <p className="text-muted-foreground text-lg/relaxed opacity-80">
-          {t.rich('confirmation_desc', {
+          {t.rich(emailOtpEnabled ? 'confirmation_code_desc' : 'confirmation_desc', {
             email: (chunks) => (
               <span className="text-primary decoration-primary/30 font-mono font-bold underline decoration-2 underline-offset-4">
                 {chunks}

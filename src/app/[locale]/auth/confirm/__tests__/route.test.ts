@@ -1,9 +1,10 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { verifyOtp, createServerClient } = vi.hoisted(() => ({
+const { verifyOtp, createServerClient, emailOtpEnabled } = vi.hoisted(() => ({
   verifyOtp: vi.fn(),
   createServerClient: vi.fn(),
+  emailOtpEnabled: vi.fn(),
 }));
 
 vi.mock('@supabase/ssr', () => ({ createServerClient }));
@@ -16,6 +17,7 @@ vi.mock('@/env', () => ({
   },
 }));
 vi.mock('@/lib/email', () => ({ sendWelcomeEmail: vi.fn() }));
+vi.mock('@/lib/auth/email-otp-context', () => ({ emailOtpEnabled }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn() } }));
 
 import { GET } from '../route';
@@ -27,6 +29,49 @@ function emailChangeRequest() {
     'http://localhost:3000/es/auth/confirm?type=email_change&token_hash=test&next=%2Fes%2Fdashboard',
   );
 }
+
+describe('signup links when numeric confirmation is available', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    createServerClient.mockReturnValue({ auth: { verifyOtp } });
+  });
+
+  it.each(['signup', 'email'])('redirects old %s links to request a code', async (type) => {
+    emailOtpEnabled.mockReturnValue(true);
+    const invitation = `/es/auth/accept-invitation?token=${'a'.repeat(64)}`;
+    const request = new NextRequest(
+      `http://localhost:3000/es/auth/confirm?type=${type}&token_hash=test&next=${encodeURIComponent(invitation)}`,
+    );
+    const response = await GET(request, params);
+    const destination = new URL(response.headers.get('location')!);
+
+    expect(destination.pathname).toBe('/es/login');
+    expect(destination.searchParams.get('error')).toBe('signup_code_required');
+    expect(destination.searchParams.get('next')).toBe(invitation);
+    expect(destination.searchParams.has('token_hash')).toBe(false);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(createServerClient).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['signup', false],
+    ['email', false],
+    ['magiclink', true],
+    ['recovery', true],
+    ['invite', true],
+    ['email_change', true],
+  ] as const)('passes %s links to GoTrue with OTP mode %s', async (type, enabled) => {
+    emailOtpEnabled.mockReturnValue(enabled);
+    verifyOtp.mockResolvedValue({ data: { user: null, session: null }, error: null });
+    const request = new NextRequest(
+      `http://localhost:3000/es/auth/confirm?type=${type}&token_hash=test`,
+    );
+
+    await GET(request, params);
+
+    expect(verifyOtp).toHaveBeenCalledExactlyOnceWith({ token_hash: 'test', type });
+  });
+});
 
 describe('email change confirmation', () => {
   beforeEach(() => {
