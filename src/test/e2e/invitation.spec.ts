@@ -115,7 +115,7 @@ test.describe('Invitación — ciclo completo', () => {
           await inviteePage.waitForURL(/\/es\/signup\/confirmation/);
         }
         if (useEmailOtp) {
-          const { otp } = await fetchLatestMessageTo(request, inviteeEmail, 15_000, true);
+          const { otp } = await fetchLatestMessageTo(request, inviteeEmail, 15_000, 'code');
           if (!otp) throw new Error('Mailpit did not deliver the invited user an email code');
           await inviteePage
             .getByRole('textbox', { name: 'Código de 8 dígitos' })
@@ -125,7 +125,7 @@ test.describe('Invitación — ciclo completo', () => {
             });
           await inviteePage.getByRole('button', { name: 'Verificar código' }).click();
         } else if (!hasAccount) {
-          const { confirmUrl } = await fetchLatestMessageTo(request, inviteeEmail, 15_000, true);
+          const { confirmUrl } = await fetchLatestMessageTo(request, inviteeEmail, 15_000, 'link');
           if (!confirmUrl) throw new Error('No signup confirmation URL');
           await inviteePage.goto(confirmUrl);
           await inviteePage.getByRole('button', { name: /confirmar cuenta/i }).click();

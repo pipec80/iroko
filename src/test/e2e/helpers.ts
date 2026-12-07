@@ -126,14 +126,14 @@ export async function createTeamViaUi(
 }
 
 /**
- * Polls Mailpit until an email arrives for `recipient`, then extracts the
- * OTP confirmation URL from its content.
+ * Polls Mailpit for the latest email to `recipient` and waits for the requested
+ * confirmation link or one-time code when the caller specifies one.
  */
 export async function fetchLatestMessageTo(
   request: APIRequestContext,
   recipient: string,
   maxWaitMs = 15_000,
-  requireConfirmationLink = false,
+  expected?: 'link' | 'code',
 ): Promise<{ subject: string; confirmUrl: string | null; otp: string | null }> {
   const deadline = Date.now() + maxWaitMs;
   while (Date.now() < deadline) {
@@ -157,13 +157,17 @@ export async function fetchLatestMessageTo(
           body.HTML?.match(
             /<strong\b[^>]*\bdata-iroko-email-otp\b[^>]*>\s*(\d{8})\s*<\/strong>/i,
           )?.[1] ?? null;
-        if (!requireConfirmationLink || confirmUrl)
+        const confirmation = { link: confirmUrl, code: otp };
+        if (!expected || confirmation[expected]) {
           return { subject: msg.Subject, confirmUrl, otp };
+        }
       }
     }
     await new Promise((r) => setTimeout(r, 500));
   }
-  throw new Error(`No email delivered to ${recipient} within ${maxWaitMs}ms`);
+  throw new Error(
+    `No matching email (${expected ?? 'any'}) for ${recipient} within ${maxWaitMs}ms`,
+  );
 }
 
 /**

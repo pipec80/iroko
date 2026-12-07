@@ -83,7 +83,7 @@ test('shows pending and complete status after the two email change links', async
         [oldEmail, 'pending'],
         [newEmail, 'complete'],
       ] as const) {
-        const { confirmUrl } = await fetchLatestMessageTo(request, email, 15_000, true);
+        const { confirmUrl } = await fetchLatestMessageTo(request, email, 15_000, 'link');
         if (!confirmUrl) throw new Error('No email-change confirmation URL in Mailpit');
         expect(new URL(confirmUrl).origin).toBe(new URL(page.url()).origin);
         await page.goto(confirmUrl);
