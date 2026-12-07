@@ -32,7 +32,10 @@ export function ConfirmationClient({
       window.location.assign(safeRedirectPath(otpState.documentRedirect, locale));
   }, [locale, otpState.documentRedirect]);
 
-  const success = state.success === 'confirmation_resent' ? t('confirmation_resent') : null;
+  const success =
+    state.success === 'confirmation_resent' ?
+      t(emailOtpEnabled ? 'confirmation_code_resend_requested' : 'confirmation_resent')
+    : null;
   const error =
     state.error ?
       t(`errors.${state.error}` as 'errors.generic', { default: t('errors.generic') })
@@ -82,7 +85,11 @@ export function ConfirmationClient({
               {t('resend_email')}
             </Button>
           </form>
-          {success && <p className="text-primary mt-3 text-xs">{success}</p>}
+          {success && (
+            <p role="status" className="text-primary mt-3 text-xs">
+              {success}
+            </p>
+          )}
           {error && (
             <p role="alert" className="text-destructive mt-3 text-xs">
               {error}
