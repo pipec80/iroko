@@ -159,6 +159,24 @@ describe('updateSession', () => {
       expect(mocks.rpc).not.toHaveBeenCalled();
       expect(mocks.signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' });
     });
+
+    it('blocks the dashboard and keeps the login notice visible during a service outage', async () => {
+      appConfig.features.saml = true;
+      mocks.rpc.mockRejectedValueOnce(new Error('admission service unavailable'));
+      mocks.signOut.mockRejectedValueOnce(new Error('sign-out service unavailable'));
+
+      const denied = await updateSession(makeRequest('/es/dashboard'));
+      expect(denied.headers.get('location')).toBe(
+        'http://localhost:3000/es/login?error=saml_admission_required',
+      );
+      expect(denied.headers.get('cache-control')).toBe('private, no-store');
+      expect(mocks.signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' });
+
+      const login = await updateSession(makeRequest('/es/login?error=saml_admission_required'));
+      expect(login.status).toBe(200);
+      expect(login.headers.get('location')).toBeNull();
+      expect(mocks.rpc).toHaveBeenCalledOnce();
+    });
   });
 
   it('provisions a pending organization before opening the dashboard', async () => {

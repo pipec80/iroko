@@ -229,6 +229,7 @@ export function LoginClient({
                 {t('mfa_login_label')}
               </Label>
               <Input
+                key={phoneFactor ? (challengeId ?? mfaFactorId) : mfaFactorId}
                 id="code"
                 name="code"
                 placeholder="000000"

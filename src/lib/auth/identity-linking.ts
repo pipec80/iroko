@@ -1,5 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
+import { hasSamlProvider } from './saml-entry';
+
 const FRESHNESS_SECONDS = 600;
 const INTERACTIVE_METHODS = new Set(['password', 'oauth', 'otp', 'magiclink']);
 
@@ -41,11 +43,7 @@ export function getRecentIdentitySession(
     return null;
 
   const metadata = claims.app_metadata;
-  const providers: unknown[] = Array.isArray(metadata?.providers) ? metadata.providers : [];
-  if (
-    providers.some((provider) => typeof provider === 'string' && provider.startsWith('sso:')) ||
-    (metadata?.mfa_enrolled === true && claims.aal !== 'aal2')
-  )
+  if (hasSamlProvider(metadata) || (metadata?.mfa_enrolled === true && claims.aal !== 'aal2'))
     return null;
 
   if (!Array.isArray(claims.amr)) return null;

@@ -584,6 +584,15 @@ describe('phone OTP', () => {
     ).resolves.toEqual({ error: 'invalid_phone' });
   });
 
+  it('keeps the same acknowledgement when the SMS transport throws', async () => {
+    mocks.signInWithOtp.mockRejectedValueOnce(new Error('transport unavailable'));
+
+    await expect(requestPhoneOtpAction(PREV, form)).resolves.toEqual({
+      success: 'phone_otp_sent',
+    });
+    expect(mocks.signInWithOtp).toHaveBeenCalledOnce();
+  });
+
   it('commits the same confirmed account, retains invitation and requires its enrolled TOTP', async () => {
     mocks.listFactors.mockResolvedValue({
       data: { all: [{ id: 'factor-1', status: 'verified', factor_type: 'totp' }] },
@@ -853,6 +862,8 @@ describe('forgotPasswordAction', () => {
   });
 
   it('sends the reset link with redirect to /auth/confirm → /reset-password', async () => {
+    mocks.emailOtpEnabled.mockReturnValue(true);
+    mocks.adminRpc.mockResolvedValue({ data: 'confirmed', error: null });
     mocks.resetPasswordForEmail.mockResolvedValue({ error: null });
 
     const fd = makeFormData({ email: 'ana@example.com' });
@@ -862,18 +873,30 @@ describe('forgotPasswordAction', () => {
     expect(mocks.resetPasswordForEmail).toHaveBeenCalledWith(
       'ana@example.com',
       expect.objectContaining({
-        redirectTo: expect.stringContaining('/auth/confirm?next=/es/reset-password'),
+        redirectTo: 'http://localhost:3000/es/auth/confirm?next=/es/reset-password',
       }),
     );
   });
 
-  it('returns the Supabase error code when sending fails', async () => {
+  it('returns the Supabase error code when sending fails with email OTP disabled', async () => {
+    mocks.emailOtpEnabled.mockReturnValue(false);
     mocks.resetPasswordForEmail.mockResolvedValue({ error: { code: 'over_request_rate_limit' } });
 
     const fd = makeFormData({ email: 'ana@example.com' });
     const result = await forgotPasswordAction(PREV, fd);
 
     expect(result.error).toBe('over_request_rate_limit');
+  });
+
+  it('acknowledges recovery requests when email OTP is enabled and the provider rejects delivery', async () => {
+    mocks.emailOtpEnabled.mockReturnValue(true);
+    mocks.adminRpc.mockResolvedValue({ data: 'confirmed', error: null });
+    mocks.resetPasswordForEmail.mockResolvedValue({ error: { code: 'over_request_rate_limit' } });
+
+    await expect(
+      forgotPasswordAction(PREV, makeFormData({ email: 'ana@example.com' })),
+    ).resolves.toEqual({ success: 'reset_link_sent' });
+    expect(mocks.resetPasswordForEmail).toHaveBeenCalledOnce();
   });
 });
 

@@ -43,6 +43,12 @@ describe('identity mutation session', () => {
       ),
     ).toBeNull();
   });
+
+  it('rejects SAML when only the primary provider is present', () => {
+    expect(
+      getRecentIdentitySession({ ...claims, app_metadata: { provider: 'sso:example' } }, now),
+    ).toBeNull();
+  });
 });
 
 describe('Google unlink fallback', () => {

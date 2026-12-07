@@ -36,5 +36,31 @@ La prueba de navegador del PoC ejercitó el SDK y la lectura SSR de la cookie.
 El recorrido completo en la interfaz de Iroko con passkeys habilitadas
 queda **[NO VERIFICADO]**.
 
+## Revisión técnica del 7 de diciembre de 2026
+
+Seguridad permite retirar una passkey desde una sesión autenticada en un
+contexto seguro aunque el navegador carezca de WebAuthn. El alta sigue
+requiriendo WebAuthn. La regresión simula el SDK y comprueba que se solicita
+la baja de la credencial elegida y que la lista se actualiza.
+
+Pasaron 17 pruebas de gestión, login, MFA y formularios con
+`node node_modules/vitest/vitest.mjs run --pool threads --maxWorkers=1 --no-file-parallelism passkeys-card passkey-login auth-form-contracts`.
+Docker no respondió, por lo que se conserva la evidencia de Chromium virtual
+del PoC anterior. La prueba con el servidor Auth y la interfaz de Iroko
+queda para la QA final.
+
+Para el dominio de Iroko, el RP ID candidato es `www.chelipe.com` y el origen
+exacto es `https://www.chelipe.com`, según la configuración de Vercel
+registrada en la [bitácora de ejecución](2026-12-01-iroko-auth-execution.md).
+El sondeo de esta revisión no pudo resolver el host. Antes de activar la
+opción, confirmar que el login HTTPS se sirve desde ese origen y que Auth
+tiene el mismo RP ID y origen configurados. Cambiar el RP ID invalida las
+credenciales registradas para el anterior.
+
+En la QA final, registrar una passkey con Windows Hello, cerrar sesión,
+volver a entrar con el mismo usuario y recargar el dashboard. Si hay MFA
+configurado, completar su desafío. Eliminar la passkey desde Seguridad y
+comprobar que se puede volver a entrar con la contraseña.
+
 [API experimental de passkeys](https://supabase.com/docs/guides/auth/passkeys) ·
 [Configuración Self-hosted](https://supabase.com/docs/guides/self-hosting/self-hosted-passkeys)

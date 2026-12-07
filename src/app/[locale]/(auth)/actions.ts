@@ -485,19 +485,26 @@ export async function requestPhoneOtpAction(
   const phone = normalizeAuthPhone(formData.get('phone'));
   if (!phone) return { error: 'invalid_phone' };
 
-  if (await lookupPhoneAuthRecipient(phone)) {
-    const captcha = formData.get('captchaToken');
-    const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithOtp({
-      phone,
-      options: {
-        channel: 'sms',
-        shouldCreateUser: false,
-        captchaToken: typeof captcha === 'string' && captcha ? captcha : undefined,
-      },
-    });
-    if (error)
-      logger.warn({ action: 'auth.phoneOtp.send', code: error.code }, 'Phone code request failed');
+  try {
+    if (await lookupPhoneAuthRecipient(phone)) {
+      const captcha = formData.get('captchaToken');
+      const supabase = await createClient();
+      const { error } = await supabase.auth.signInWithOtp({
+        phone,
+        options: {
+          channel: 'sms',
+          shouldCreateUser: false,
+          captchaToken: typeof captcha === 'string' && captcha ? captcha : undefined,
+        },
+      });
+      if (error)
+        logger.warn(
+          { action: 'auth.phoneOtp.send', code: error.code },
+          'Phone code request failed',
+        );
+    }
+  } catch {
+    logger.warn({ action: 'auth.phoneOtp.request' }, 'Phone code request failed unexpectedly');
   }
   return { success: 'phone_otp_sent' };
 }

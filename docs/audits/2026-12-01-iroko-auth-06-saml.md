@@ -57,3 +57,34 @@ completar esas pruebas de activación.
 
 [Configuración SAML Self-hosted](https://supabase.com/docs/guides/self-hosting/self-hosted-saml-sso) ·
 [Keycloak en Docker](https://www.keycloak.org/getting-started/getting-started-docker)
+
+## Revisión técnica del 7 de diciembre de 2026
+
+Si falla el servicio de admisión, el callback redirige a Login sin publicar
+las cookies intercambiadas. Una sesión SAML emitida tampoco abre el
+dashboard sin una comprobación satisfactoria. Si falla el cierre de
+sesión, Login conserva el aviso y el dashboard sigue protegido.
+
+Las dos regresiones fallaron antes de la corrección. Después aprobaron 135
+pruebas en ocho archivos con
+`node node_modules/vitest/vitest.mjs run --environment node --pool threads --maxWorkers=1 --no-file-parallelism 'auth/callback' lib/supabase/middleware.test.ts identity-linking passkey-login '(auth)/__tests__/actions.test.ts' recover-mfa`.
+El runtime local de Docker no respondió. Las comprobaciones nativas y SQL
+registradas arriba corresponden a las pasadas anteriores.
+
+### Aceptación final
+
+- Entrar con invitaciones para dos organizaciones, confirmar el rol y
+  comprobar acceso solo a la organización admitida. Comparar el UUID con el
+  de una cuenta personal con el mismo correo y verificar el AAL y MFA de Iroko.
+- Quitar la membresía con una sesión abierta y comprobar dashboard, refresh,
+  Data API y Storage. Las políticas revisadas para proyectos y objetos
+  privados usan la membresía vigente. El control de navegación cubre la
+  desactivación del proveedor. Probar ambas operaciones por separado.
+- Dar de baja al usuario solo en el IdP y probar un login nuevo, el refresh y
+  una sesión existente. Confirmar qué proceso aplica la baja a la membresía
+  en Iroko. Repetir después de rotar el certificado del IdP.
+
+Mantener SAML apagado hasta aprobar esas comprobaciones. SAML para usuarios
+de Iroko sigue fuera de Supabase Cloud Free.
+[Planes de Supabase](https://supabase.com/pricing) ·
+[Sesiones de Supabase](https://supabase.com/docs/guides/auth/sessions)

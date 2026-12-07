@@ -5,6 +5,7 @@ const config = vi.hoisted(() => ({ siteKey: undefined as string | undefined, nex
 const actions = vi.hoisted(() => ({
   signIn: vi.fn(),
   magic: vi.fn(),
+  smsChallenge: vi.fn(),
   phoneSend: vi.fn(),
   phoneVerify: vi.fn(),
 }));
@@ -33,7 +34,7 @@ vi.mock('@/i18n/routing', () => ({
 vi.mock('@/app/[locale]/(auth)/actions', () => ({
   signInAction: actions.signIn,
   verifyMfaAction: vi.fn(),
-  requestPhoneMfaChallengeAction: vi.fn(),
+  requestPhoneMfaChallengeAction: actions.smsChallenge,
   requestPhoneOtpAction: actions.phoneSend,
   verifyPhoneOtpAction: actions.phoneVerify,
   verifyLoginEmailOtpAction: vi.fn(),
@@ -115,6 +116,47 @@ describe('CAPTCHA-free form retry', () => {
       fireEvent.submit(form);
     });
     expect(actions.signIn).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('phone MFA login contract', () => {
+  it('clears the previous code after a successful resend and keeps recovery available', async () => {
+    config.siteKey = undefined;
+    config.next = '';
+    const factorId = 'verified-phone';
+    actions.signIn.mockReset().mockResolvedValue({
+      success: 'mfa_required',
+      mfaFactorId: factorId,
+      mfaOptions: [{ id: factorId, kind: 'phone' }],
+    });
+    actions.smsChallenge
+      .mockReset()
+      .mockResolvedValueOnce({ mfaFactorId: factorId, mfaChallengeId: 'first-challenge' })
+      .mockResolvedValueOnce({ mfaFactorId: factorId, mfaChallengeId: 'second-challenge' });
+    render(<LoginClient emailOtpEnabled={false} phoneMfaEnabled />);
+
+    async function submit(name: string) {
+      const form = screen.getByRole('button', { name }).closest('form');
+      if (!form) throw new Error(`Missing form for ${name}`);
+      await act(async () => {
+        fireEvent.submit(form);
+      });
+    }
+
+    await submit('sign_in');
+    await submit('mfa_send_sms');
+    const input = screen.getByLabelText('mfa_login_label');
+    fireEvent.change(input, { target: { value: '123456' } });
+    await submit('mfa_resend_sms');
+
+    const currentInput = screen.getByLabelText('mfa_login_label');
+    expect(currentInput).toHaveProperty('value', '');
+    expect(currentInput.closest('form')?.querySelector('input[name="challengeId"]')).toHaveProperty(
+      'value',
+      'second-challenge',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'recovery_use_instead' }));
+    expect(screen.getByLabelText('recovery_login_label')).toBeTruthy();
   });
 });
 

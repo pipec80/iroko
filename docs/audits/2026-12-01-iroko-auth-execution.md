@@ -40,4 +40,18 @@ El plan de la rama del dominio ya registra el cambio de Site URL y redirects de 
 
 El primer candidato a aceptación publicada es AUTH-01. El paso operativo es acordar la revisión que se publicará, aplicar únicamente la migración de elegibilidad de correo y comprobar el despliegue con el flag apagado. Con el flag encendido, el alta y el reenvío deben enviar solo el código de ocho dígitos. El enlace de alta vuelve a estar disponible en el modo de reversión. La aceptación en www debe comprobar el alta pendiente, la contraseña conservada, la sesión SSR y los enlaces de recuperación en el idioma correcto con una cuenta autorizada.
 
-La admisión SAML se probó en SQL y en el dashboard. Quedan por demostrar la revocación originada en el IdP y el efecto de una baja sobre datos y almacenamiento para una sesión emitida. Google y passkeys conservan sus comprobaciones de proveedor y navegador en la tabla. SMS, OIDC personalizado y OAuth 2.1 conservan sus condiciones de activación.
+La admisión SAML se probó en SQL y en el dashboard. Quedan por demostrar la revocación originada en el IdP y el efecto de una baja sobre datos y almacenamiento para una sesión emitida. Google y passkeys conservan sus comprobaciones de proveedor y navegador en la tabla. SMS conserva sus condiciones de activación.
+
+## Cierre del alcance activo del 7 de diciembre de 2026
+
+AUTH-06 termina el trabajo técnico de esta etapa. El callback y el control
+de sesión SAML se reforzaron frente a fallas de admisión. La
+[revisión de AUTH-06](2026-12-01-iroko-auth-06-saml.md) registra las
+pruebas automatizadas y los criterios de QA de la sesión, la baja y el
+aislamiento entre organizaciones. La aprobación funcional y las
+habilitaciones siguen sujetas a la QA final y al entorno de destino.
+
+Por decisión del propietario, AUTH-07 queda diferido hasta que una
+organización requiera un IdP OIDC concreto. AUTH-08 queda diferido hasta que
+exista un cliente externo con un caso definido de acceso delegado. Ambos
+quedan fuera de la pasada final de este plan.

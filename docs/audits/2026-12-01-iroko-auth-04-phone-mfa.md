@@ -16,4 +16,29 @@ La evaluación documental no identificó un servicio que permita ofrecer SMS a c
 
 Antes de habilitar, validar entrega, expiración, reintentos y límites con el proveedor aprobado, incluido el recorrido de recuperación. Para revertir con cuentas enroladas, conservar temporalmente su método de verificación mientras migran a TOTP o recuperan el acceso.
 
+## Revisión técnica del 7 de diciembre de 2026
+
+Al recibir un desafío SMS nuevo, el formulario limpia el código anterior y
+usa el identificador del nuevo desafío. El enlace a recuperación sigue
+disponible. La prueba de regresión falló antes de la corrección. También se
+ajustaron las pruebas compartidas de recuperación por correo para fijar el
+modo OTP y el estado de confirmación de la cuenta en cada caso.
+
+Pasaron 143 pruebas en seis archivos con
+`node node_modules/vitest/vitest.mjs run --pool threads --maxWorkers=1 --no-file-parallelism auth-form-contracts '(auth)/__tests__/actions.test.ts' recover-mfa mfa-setup mfa-identity lib/supabase/middleware.test.ts`.
+Las llamadas de MFA en estas pruebas usan el SDK simulado. El laboratorio
+anterior aporta la evidencia de elevación nativa a `aal2`.
+
+Mantener MFA por SMS desactivado para la oferta actual. Supabase alojado
+cobra por habilitar MFA telefónico y el proveedor cobra la entrega de SMS.
+No se enviaron mensajes reales en esta revisión.
+[Facturación de MFA telefónico de Supabase](https://supabase.com/docs/guides/platform/manage-your-usage/advanced-mfa-phone)
+
+En la QA final y con proveedor autorizado, enrolar un móvil chileno, cerrar
+sesión y volver a entrar con contraseña. Confirmar que TOTP se ofrece primero
+si está enrolado. Probar código incorrecto, vencimiento, reenvío, limpieza del
+código anterior, límites de envío y elevación a `aal2` con el último código.
+En otra pasada con la cuenta de prueba, comprobar la recuperación estricta y
+volver a entrar en una sesión nueva.
+
 [Telefonía Self-hosted](https://supabase.com/docs/guides/self-hosting/self-hosted-phone-mfa)

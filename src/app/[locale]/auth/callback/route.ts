@@ -122,10 +122,17 @@ export async function GET(
       return samlDenied();
 
     const invitation = samlInvitation(next, locale);
-    const { data: admission, error: admissionError } = await supabase.rpc('saml_admission_status', {
-      p_invitation_token: invitation?.token ?? '',
-    });
-    if (admissionError || (admission !== 'member' && !(admission === 'invited' && invitation)))
+    const admission = await supabase
+      .rpc('saml_admission_status', { p_invitation_token: invitation?.token ?? '' })
+      .then(
+        (result) => result,
+        () => null,
+      );
+    if (
+      !admission ||
+      admission.error ||
+      (admission.data !== 'member' && !(admission.data === 'invited' && invitation))
+    )
       return samlDenied();
 
     const destination = new URL(invitation?.path ?? `/${locale}/dashboard`, env.SITE_URL);

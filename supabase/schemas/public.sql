@@ -4926,7 +4926,7 @@ ALTER FUNCTION private.organization_limit(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION private.organization_limit(uuid) FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.ensure_initial_organization() RETURNS uuid
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_uid uuid := (SELECT auth.uid());
   v_state text;
@@ -4963,7 +4963,7 @@ BEGIN
   WHERE id = v_uid;
   RETURN v_active;
 END;
-$;
+$$;
 ALTER FUNCTION public.ensure_initial_organization() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.ensure_initial_organization() FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.ensure_initial_organization() TO authenticated;

@@ -41,7 +41,7 @@ export function PasskeysCard() {
       try {
         if (
           !window.isSecureContext ||
-          !window.PublicKeyCredential ||
+          (action === 'add' && !window.PublicKeyCredential) ||
           (action === 'remove' && !id)
         ) {
           setStatus('failed');

@@ -164,17 +164,23 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     return redirectWithSession(url);
   }
 
-  if (protectedRoute && hasSamlProvider(claims?.app_metadata)) {
+  const samlSession = hasSamlProvider(claims?.app_metadata);
+  if (protectedRoute && samlSession) {
     const admission =
       appConfig.features.saml ?
-        await supabase.rpc('saml_admission_status', { p_invitation_token: '' })
+        await supabase.rpc('saml_admission_status', { p_invitation_token: '' }).then(
+          (result) => result,
+          () => null,
+        )
       : null;
-    if (admission?.data !== 'member') {
-      await supabase.auth.signOut({ scope: 'local' });
+    if (admission?.error || admission?.data !== 'member') {
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => null);
       const url = request.nextUrl.clone();
       url.pathname = `/${locale}/login`;
       url.search = '?error=saml_admission_required';
-      return redirectWithSession(url);
+      const response = redirectWithSession(url);
+      response.headers.set('Cache-Control', 'private, no-store');
+      return response;
     }
   }
 
@@ -302,7 +308,17 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   // starting with /dashboard) never sees it. This is the request that actually
   // runs the middleware for a fresh login, so it must pick the right destination
   // itself instead of relying on a second pass that never happens.
-  if (claims && !mfaPending && (isRoot(pathWithoutLocale) || isAuthOnly(pathWithoutLocale))) {
+  // A failed sign-out can leave cookies behind. Keep the SAML denial visible on Login.
+  const samlDenial =
+    samlSession &&
+    pathWithoutLocale === '/login' &&
+    request.nextUrl.searchParams.get('error') === 'saml_admission_required';
+  if (
+    claims &&
+    !mfaPending &&
+    !samlDenial &&
+    (isRoot(pathWithoutLocale) || isAuthOnly(pathWithoutLocale))
+  ) {
     const invitation =
       pathWithoutLocale === '/login' || pathWithoutLocale === '/signup' ?
         invitationReturn(request.nextUrl.searchParams.get('next'), locale)

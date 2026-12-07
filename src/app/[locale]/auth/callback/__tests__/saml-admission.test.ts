@@ -113,4 +113,14 @@ describe('SAML callback admission', () => {
     expect(ordinary.cookies.get('fixture-session')?.value).toBe('new-session');
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
+
+  it('denies sign-in without publishing cookies when the admission service is unreachable', async () => {
+    mocks.rpc.mockRejectedValue(new Error('admission service unavailable'));
+
+    const response = await callback({ samlProvider: provider, next: invitation });
+
+    expect(response.headers.get('location')).toContain('saml_admission_required');
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(response.cookies.get('fixture-session')).toBeUndefined();
+  });
 });
