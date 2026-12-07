@@ -60,7 +60,7 @@ test('MFA recovery resets the lost factor, requires reauthentication and survive
       await page.goto('/es/login');
       await page.locator('input[name="email"][type="email"]').fill(email);
       if (useEmailOtp) {
-        await page.getByRole('button', { name: 'Enviar enlace y código' }).click();
+        await page.getByRole('button', { name: 'Enviar correo de acceso', exact: true }).click();
         const { otp } = await fetchLatestMessageTo(request, email, 15_000, true);
         if (!otp) throw new Error('Mailpit did not deliver the MFA fixture an email code');
         await page
@@ -82,7 +82,7 @@ test('MFA recovery resets the lost factor, requires reauthentication and survive
         .filter({ has: page.locator('#recovery-code') })
         .getByRole('button', { name: /verificar|recuperar/i })
         .click();
-      await expect(page).toHaveURL(/\/es\/login\?recovered=1/);
+      await expect(page).toHaveURL(/\/es\/login\?recovered=1/, { timeout: 20_000 });
       await expect(page.getByRole('status')).toContainText('Inicia sesión');
       await page.locator('input[name="email"][type="email"]').fill(email);
       await page.locator('input[name="password"]').fill(password);

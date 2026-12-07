@@ -27,7 +27,11 @@ test.describe('Auth flow', () => {
     await expect(page.locator('input[name="email"][type="email"]')).toBeVisible();
     await expect(page.locator('input[name="password"]')).toBeVisible();
     await expect(page.getByRole('button', { name: /iniciar sesión/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /enlace mágico/i })).toBeVisible();
+    const emailAccessLabel =
+      process.env.AUTH_EMAIL_OTP_ENABLED === 'true' ?
+        'Enviar correo de acceso'
+      : 'Enviar enlace mágico';
+    await expect(page.getByRole('button', { name: emailAccessLabel, exact: true })).toBeVisible();
 
     // Salta en WebKit: mismo problema de renderizado documentado en
     // hydration.spec.ts — el panel de marca (cita + stats, texto
