@@ -668,7 +668,7 @@
       {
         "heading": "7. Contato",
         "paragraphs": [
-          "Se você tiver dúvidas sobre estes termos, entre em contato conosco em pipec800@gmail.com."
+          "Se você tiver dúvidas sobre estes termos, entre em contato conosco em {supportEmail}."
         ]
       }
     ]
@@ -718,7 +718,7 @@
       },
       {
         "heading": "7. Contato",
-        "paragraphs": ["Para dúvidas sobre privacidade, escreva para pipec800@gmail.com."]
+        "paragraphs": ["Para dúvidas sobre privacidade, escreva para {supportEmail}."]
       }
     ]
   },

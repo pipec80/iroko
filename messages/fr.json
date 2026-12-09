@@ -668,7 +668,7 @@
       {
         "heading": "7. Contact",
         "paragraphs": [
-          "Pour toute question concernant ces conditions, contactez-nous à pipec800@gmail.com."
+          "Pour toute question concernant ces conditions, contactez-nous à {supportEmail}."
         ]
       }
     ]
@@ -719,7 +719,7 @@
       {
         "heading": "7. Contact",
         "paragraphs": [
-          "Pour toute question relative à la confidentialité, écrivez-nous à pipec800@gmail.com."
+          "Pour toute question relative à la confidentialité, écrivez-nous à {supportEmail}."
         ]
       }
     ]

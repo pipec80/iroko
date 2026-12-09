@@ -15,10 +15,11 @@ if (!isLocalValidation(process.env)) {
 
     tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
 
+    // String targets match as substrings; SITE_URL covers calls back to the app.
     tracePropagationTargets: [
       'localhost',
       /^https:\/\/[^/]+\.supabase\.co/,
-      /^https:\/\/iroko\.vercel\.app/,
+      ...(process.env.SITE_URL ? [process.env.SITE_URL] : []),
     ],
 
     beforeSend(event) {

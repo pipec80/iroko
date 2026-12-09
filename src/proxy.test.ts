@@ -32,6 +32,7 @@ vi.mock('@/i18n/routing', () => ({
 vi.mock('@/env', () => ({
   env: {
     NODE_ENV: 'test',
+    SITE_URL: 'https://www.example.com',
     NEXT_PUBLIC_SUPABASE_URL: 'http://localhost:54321',
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'test-anon-key',
   },
@@ -41,7 +42,7 @@ vi.mock('@/config/app.config', () => ({
   appConfig: { features: { onboarding: true } },
 }));
 
-import { buildCspHeader as buildPolicy, config, proxy } from './proxy';
+import { buildCspHeader as buildPolicy, config, isCanonicalHost, proxy } from './proxy';
 
 function buildCspHeader(isDev: boolean, isPreview: boolean, supabaseUrl: string) {
   return buildPolicy({ nonce: 'fixture-nonce', isDev, isPreview, supabaseUrl });
@@ -315,5 +316,44 @@ describe('proxy', () => {
     const response = await proxy(request);
 
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+  });
+
+  it('keeps the canonical SITE_URL host indexable', async () => {
+    getClaimsMock.mockResolvedValue({ data: null });
+    const request = new NextRequest('https://www.example.com/es/pricing', {
+      headers: { host: 'www.example.com' },
+    });
+    mockIntlPassThrough(request);
+
+    const response = await proxy(request);
+
+    expect(response.headers.get('X-Robots-Tag')).toBeNull();
+  });
+
+  it('marks legacy aliases and previews as noindex on pages and infrastructure paths', async () => {
+    getClaimsMock.mockResolvedValue({ data: null });
+    const page = new NextRequest('https://old-alias.vercel.app/es/pricing', {
+      headers: { host: 'old-alias.vercel.app' },
+    });
+    mockIntlPassThrough(page);
+    const robots = new NextRequest('https://old-alias.vercel.app/robots.txt', {
+      headers: { host: 'old-alias.vercel.app' },
+    });
+
+    expect((await proxy(page)).headers.get('X-Robots-Tag')).toBe('noindex');
+    expect((await proxy(robots)).headers.get('X-Robots-Tag')).toBe('noindex');
+  });
+});
+
+describe('isCanonicalHost', () => {
+  it('compares the Host header with the SITE_URL host, case-insensitively and with port', () => {
+    expect(isCanonicalHost('WWW.Example.com', 'https://www.example.com')).toBe(true);
+    expect(isCanonicalHost('example.com', 'https://www.example.com')).toBe(false);
+    expect(isCanonicalHost('localhost:3000', 'http://localhost:3000')).toBe(true);
+    expect(isCanonicalHost('127.0.0.1:3000', 'http://localhost:3000')).toBe(false);
+  });
+
+  it('treats a missing Host header as canonical', () => {
+    expect(isCanonicalHost(null, 'https://www.example.com')).toBe(true);
   });
 });

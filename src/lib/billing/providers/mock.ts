@@ -32,7 +32,7 @@ export const mockProvider: PaymentProvider = {
         cancelUrl: params.cancelUrl,
       }),
     );
-    const base = new URL('/es/billing/mock-checkout', env.SITE_URL ?? 'http://localhost:3000');
+    const base = new URL('/es/billing/mock-checkout', env.SITE_URL);
     base.searchParams.set('data', token);
     return { url: base.toString() };
   },

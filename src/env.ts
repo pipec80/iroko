@@ -3,7 +3,12 @@ import { z } from 'zod';
 import { appConfig } from '@/config/app.config';
 import { isMockBillingOptedIn } from '@/lib/billing/mock-policy';
 import { missingIntegrationRequirements } from '@/lib/config/integration-requirements';
+import { LOCAL_SITE_ORIGIN, isSiteOrigin, parseSiteOrigin } from '@/lib/config/site-origin';
 export { isMockBillingAllowed } from '@/lib/billing/mock-policy';
+
+// Vercel sets VERCEL=1 on every build and runtime: a deployment without SITE_URL
+// must fail instead of publishing localhost in metadata, robots and emails.
+const siteUrlInput = process.env.VERCEL ? z.string() : z.string().default(LOCAL_SITE_ORIGIN);
 
 export const env = createEnv({
   // GitHub Actions passes unset secrets as empty strings.
@@ -16,7 +21,11 @@ export const env = createEnv({
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
-    SITE_URL: z.string().url().default('http://localhost:3000'),
+    SITE_URL: siteUrlInput
+      .refine(isSiteOrigin, {
+        message: 'SITE_URL must be an absolute HTTP(S) origin without path, query or credentials.',
+      })
+      .transform(parseSiteOrigin),
     SUPABASE_SECRET_KEY: z.string().min(1),
     IMPERSONATION_COOKIE_SECRET: z.string().regex(/^[0-9a-f]{64}$/i),
     SENTRY_AUTH_TOKEN: z.string().min(1).optional(),

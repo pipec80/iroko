@@ -1,5 +1,6 @@
 # Iroko Engineering Documentation
 
+[Plan del entorno QA en preview.chelipe.com](exec-plans/active/2026-12-01-entorno-qa-preview.md) (propuesta pendiente de aprobación) ·
 [Plan de cierre del QA humano de acceso y cuenta](exec-plans/active/2026-11-26-cierre-qa-acceso-cuenta.md)
 consolida la pasada local del 26 de noviembre y enlaza su ejecución y evidencia.
 
@@ -199,6 +200,7 @@ plan directory or parallel status inventory is introduced.
 - [Email queue worker runbook](runbooks/email-queue.md)
 - [Webhook safe delivery transition runbook](runbooks/webhook-safe-delivery.md)
 - [Sentry tunnel Cloud smoke check runbook](runbooks/sentry-tunnel-smoke.md)
+- [Custom domain onboarding runbook](runbooks/custom-domain-onboarding.md)
 
 ## Execution support
 
