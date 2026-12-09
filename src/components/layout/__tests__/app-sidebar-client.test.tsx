@@ -56,10 +56,10 @@ describe('AppSidebarClient logo rendering', () => {
     expect(screen.getByRole('listbox')).toBeDefined();
   });
 
-  it('omits the deferred modules while retaining the offered navigation', () => {
+  it('shows Projects and Robot alongside the offered navigation', () => {
     renderWithIntl(<AppSidebarClient orgs={[ORG_WITHOUT_LOGO]} />);
-    expect(screen.queryByRole('link', { name: es.Navigation.nav_projects })).toBeNull();
-    expect(screen.queryByRole('link', { name: `${appConfig.brand} Robot` })).toBeNull();
+    expect(screen.getByRole('link', { name: es.Navigation.nav_projects })).toBeDefined();
+    expect(screen.getByRole('link', { name: `${appConfig.brand} Robot` })).toBeDefined();
     expect(screen.getByRole('link', { name: es.Navigation.nav_members })).toBeDefined();
   });
   it.each([null, 'unknown-account'])(

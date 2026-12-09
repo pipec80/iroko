@@ -98,10 +98,13 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     return response;
   }
 
+  // Supabase updates the session's device metadata when it refreshes a token.
+  const userAgent = request.headers.get('user-agent');
   const supabase = createServerClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      ...(userAgent ? { global: { headers: { 'User-Agent': userAgent } } } : {}),
       cookies: {
         getAll() {
           return request.cookies.getAll();

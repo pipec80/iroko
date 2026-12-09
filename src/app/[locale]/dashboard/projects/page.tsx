@@ -61,10 +61,7 @@ export default async function ProjectsPage({ params }: { params: Promise<{ local
       {/* Header */}
       <header className="flex flex-col items-start gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <span className="eyebrow-sm">{t('page_eyebrow')}</span>
-          <h1
-            className="display-italic text-foreground mt-1.5"
-            style={{ fontSize: 44, lineHeight: 1 }}>
+          <h1 className="display-italic text-foreground" style={{ fontSize: 44, lineHeight: 1 }}>
             {t('page_title')}
           </h1>
           <p className="text-muted-foreground mt-1.5 text-[15px]">

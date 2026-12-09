@@ -48,6 +48,27 @@ const sessions = ['older', 'current'].map((id) => ({
 describe('SessionsTabClient', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('uses the current browser for a legacy Node session and leaves other devices independent', () => {
+    render(
+      <SessionsTabClient
+        sessions={[
+          { ...sessions[0]!, user_agent: 'node' },
+          { ...sessions[1]!, user_agent: 'node' },
+          { ...sessions[0]!, id: 'mobile', user_agent: 'Mozilla/5.0 (iPhone)' },
+        ]}
+        currentSessionId="current"
+        currentUserAgent="Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+        locale="en"
+        labels={labels}
+      />,
+    );
+    const rows = screen.getAllByTestId('session-item');
+    expect(rows[0]?.textContent).toContain('Unknown');
+    expect(rows[1]?.textContent).toContain('Windows');
+    expect(rows[2]?.textContent).toContain('iPhone');
+    expect(screen.queryByText('node')).toBeNull();
+  });
+
   it('marks and protects the verified current session by ID, regardless of order', () => {
     render(
       <SessionsTabClient

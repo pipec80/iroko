@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { appConfig } from '../app.config';
 
 describe('appConfig', () => {
-  it('excludes the deferred Projects/editor and Robot modules from the MVP', () => {
-    expect(appConfig.features.projects).toBe(false);
-    expect(appConfig.features.verticals.robot).toBe(false);
+  it('enables Projects and the Robot vertical in the shared configuration', () => {
+    expect(appConfig.features.projects).toBe(true);
+    expect(appConfig.features.verticals.robot).toBe(true);
   });
   it('has a non-empty name and brand', () => {
     expect(appConfig.name.length).toBeGreaterThan(0);

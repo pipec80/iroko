@@ -1008,7 +1008,6 @@
     "readonly_notice": "Only the owner can change the plan or cancel the subscription."
   },
   "Projects": {
-    "page_eyebrow": "Forest",
     "page_title": "Your projects",
     "page_lead": "Every project is a branch growing from the same {brand} trunk.",
     "new_project_btn": "New project",

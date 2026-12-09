@@ -77,8 +77,7 @@ export const appConfig: AppConfig = {
   locales: routing.locales,
   features: {
     billing: true,
-    // ADR 0005 defers the reference Projects/editor surface until its own acceptance.
-    projects: false,
+    projects: true,
     members: true,
     activityLog: true,
     cookieConsent: true,
@@ -89,9 +88,7 @@ export const appConfig: AppConfig = {
     phoneMfa: false,
     phoneOtp: false,
     verticals: {
-      // Disabled in V1. This application flag does not revoke direct SQL access;
-      // live membership roles and tenant policies remain the database boundary.
-      robot: false,
+      robot: true,
     },
   },
   theme: {

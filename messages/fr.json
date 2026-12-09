@@ -1012,7 +1012,6 @@
     "readonly_notice": "Seul le propriétaire peut modifier le forfait ou résilier l’abonnement."
   },
   "Projects": {
-    "page_eyebrow": "Forêt",
     "page_title": "Vos projets",
     "page_lead": "Chaque projet est une branche qui pousse du même tronc {brand}.",
     "new_project_btn": "Nouveau projet",

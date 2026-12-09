@@ -1010,7 +1010,6 @@
     "readonly_notice": "Solo el propietario puede cambiar el plan o cancelar la suscripción."
   },
   "Projects": {
-    "page_eyebrow": "Bosque",
     "page_title": "Tus proyectos",
     "page_lead": "Cada proyecto es una rama que crece del mismo tronco {brand}.",
     "new_project_btn": "Nuevo proyecto",

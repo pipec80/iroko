@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { createServerClient } from '@supabase/ssr';
 import { NextRequest } from 'next/server';
 
 type CookieWriter = (
@@ -98,6 +99,20 @@ describe('updateSession', () => {
     vi.clearAllMocks();
     appConfig.features.onboarding = true;
     appConfig.features.saml = false;
+  });
+
+  it('keeps the browser user agent when the proxy refreshes a session', async () => {
+    mockSession();
+    const userAgent = 'Mozilla/5.0 (iPhone)';
+    const request = new NextRequest('http://localhost:3000/es/dashboard', {
+      headers: { 'user-agent': userAgent },
+    });
+
+    await updateSession(request);
+
+    expect(vi.mocked(createServerClient).mock.calls[0]?.[2]?.global?.headers).toEqual({
+      'User-Agent': userAgent,
+    });
   });
 
   describe('existing SAML sessions', () => {

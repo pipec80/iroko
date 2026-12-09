@@ -1010,7 +1010,6 @@
     "readonly_notice": "Somente o proprietário pode alterar o plano ou cancelar a assinatura."
   },
   "Projects": {
-    "page_eyebrow": "Floresta",
     "page_title": "Seus projetos",
     "page_lead": "Cada projeto é um galho que cresce do mesmo tronco {brand}.",
     "new_project_btn": "Novo projeto",
