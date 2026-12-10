@@ -37,16 +37,11 @@ export function useNotifications(userId: string) {
   useEffect(() => {
     ownerRef.current = userId;
   }, [userId]);
-  function setNotifications(
-    update: Notification[] | ((previous: Notification[]) => Notification[]),
-  ) {
+  function setNotifications(update: (previous: Notification[]) => Notification[]) {
     if (ownerRef.current !== userId) return;
     setOwned((previous) => ({
       userId,
-      items:
-        typeof update === 'function' ?
-          update(previous.userId === userId ? previous.items : [])
-        : update,
+      items: update(previous.userId === userId ? previous.items : []),
     }));
   }
   const channelRef = useRef<RealtimeChannel | null>(null);
