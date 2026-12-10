@@ -2,6 +2,18 @@
 
 Rama `feat/auth-06-saml-admission` sobre `22754dc`.
 
+## QA local del 9 de diciembre de 2026
+
+El propietario confirmó el recorrido de acceso SSO en Iroko local con
+Keycloak. Se corrigió el correo de invitación para abrir la entrada que
+ofrece SSO cuando la función está habilitada. Los enlaces anteriores a
+registro también permiten continuar por SSO con el token original.
+Pasaron 29 pruebas enfocadas de envío y callback. El cierre cubre el
+recorrido humano local. Para una habilitación compartida siguen vigentes
+las comprobaciones de aceptación final indicadas abajo.
+
+[Instructivo de configuración y repetición](../history/ContinuidadSupabase/06-configuracion-y-qa-acceso.md)
+
 ## Contrato nativo comprobado
 
 Compose Self-hosted `v0.8.5` en `0ee83da5e5c5c406747ffc35d293c81c144ba61f`,

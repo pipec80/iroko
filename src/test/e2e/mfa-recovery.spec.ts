@@ -60,7 +60,7 @@ test('MFA recovery resets the lost factor, requires reauthentication and survive
       await page.goto('/es/login');
       await page.locator('input[name="email"][type="email"]').fill(email);
       if (useEmailOtp) {
-        await page.getByRole('button', { name: 'Enviar correo de acceso', exact: true }).click();
+        await page.getByRole('button', { name: 'Continuar', exact: true }).click();
         const { otp } = await fetchLatestMessageTo(request, email, 15_000, 'code');
         if (!otp) throw new Error('Mailpit did not deliver the MFA fixture an email code');
         await page

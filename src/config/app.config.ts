@@ -77,18 +77,20 @@ export const appConfig: AppConfig = {
   locales: routing.locales,
   features: {
     billing: true,
-    projects: true,
+    // ADR 0005 defers the reference Projects/editor surface until its own acceptance.
+    projects: false,
     members: true,
     activityLog: true,
     cookieConsent: true,
     analytics: true,
     onboarding: false,
-    passkeys: false,
-    saml: false,
-    phoneMfa: false,
+    passkeys: process.env.NEXT_PUBLIC_AUTH_PASSKEYS_ENABLED === 'true',
+    saml: process.env.NEXT_PUBLIC_AUTH_SAML_ENABLED === 'true',
+    phoneMfa: process.env.NEXT_PUBLIC_AUTH_PHONE_MFA_ENABLED === 'true',
     phoneOtp: false,
     verticals: {
-      robot: true,
+      // Disabled in V1. This flag does not revoke direct SQL access.
+      robot: false,
     },
   },
   theme: {

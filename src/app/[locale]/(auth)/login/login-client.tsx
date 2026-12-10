@@ -22,6 +22,7 @@ import type { AuthActionState } from '../actions';
 import {
   magicLinkAction,
   oauthAction,
+  readPendingMfaAction,
   signInAction,
   verifyLoginEmailOtpAction,
   requestPhoneMfaChallengeAction,
@@ -35,12 +36,14 @@ const initialState: AuthActionState = {};
 
 export function LoginClient({
   emailOtpEnabled,
+  magicLinkEnabled = false,
   passkeysEnabled = false,
   samlEnabled = false,
   phoneMfaEnabled = false,
   phoneOtpEnabled = false,
 }: {
   emailOtpEnabled: boolean;
+  magicLinkEnabled?: boolean;
   passkeysEnabled?: boolean;
   samlEnabled?: boolean;
   phoneMfaEnabled?: boolean;
@@ -49,9 +52,28 @@ export function LoginClient({
   const t = useTranslations('Auth');
   const locale = useLocale();
   const searchParams = useSearchParams();
+  const resumeMfa = searchParams.get('mfa') === 'required';
+  const [resumedMfa, setResumedMfa] = useState<AuthActionState>();
+  useEffect(() => {
+    if (!resumeMfa) return;
+    let active = true;
+    void readPendingMfaAction().then(
+      (state) => {
+        if (active) setResumedMfa(state);
+      },
+      () => {
+        if (active) setResumedMfa({ error: 'mfa_challenge_failed' });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [resumeMfa]);
   const next = safeRedirectPath(searchParams.get('next'), locale);
   const invite = invitationReturn(next, locale);
   const [email, setEmail] = useState('');
+  const [emailStep, setEmailStep] = useState<'email' | 'code' | 'password'>('email');
+  const magicLinkOnly = !emailOtpEnabled && magicLinkEnabled;
   const [signInState, signInForm, signInPending] = useActionState(signInAction, initialState);
   const [mfaState, mfaForm, mfaPending] = useActionState(verifyMfaAction, initialState);
   const [prevSignInState, setPrevSignInState] = useState(signInState);
@@ -73,8 +95,11 @@ export function LoginClient({
   const [magicCaptchaReady, setMagicCaptchaReady] = useState(!env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
   if (prevMagicState !== magicState) {
     setPrevMagicState(magicState);
+    if ((emailOtpEnabled || magicLinkOnly) && magicState.success === 'magic_link_sent') {
+      setEmailStep('code');
+    }
     setMagicCaptchaResetKey((key) => key + 1);
-    setMagicCaptchaReady(false);
+    setMagicCaptchaReady(!env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
   }
   const [oauthPending, startOAuth] = useTransition();
   const [passkeyPending, startPasskey] = useTransition();
@@ -120,16 +145,23 @@ export function LoginClient({
     Boolean(passkeyFactor) ||
     signInState.success === 'mfa_required' ||
     otpState.success === 'mfa_required' ||
-    phoneVerify.success === 'mfa_required';
+    phoneVerify.success === 'mfa_required' ||
+    (resumeMfa && resumedMfa?.success === 'mfa_required');
   const mfaOptions =
-    passkeyFactors ?? phoneVerify.mfaOptions ?? otpState.mfaOptions ?? signInState.mfaOptions ?? [];
+    passkeyFactors ??
+    phoneVerify.mfaOptions ??
+    otpState.mfaOptions ??
+    signInState.mfaOptions ??
+    (resumeMfa ? resumedMfa?.mfaOptions : undefined) ??
+    [];
   const activeFactor = mfaOptions.find(({ id }) => id === selectedFactor) ?? mfaOptions[0];
   const mfaFactorId =
     activeFactor?.id ??
     passkeyFactor ??
     phoneVerify.mfaFactorId ??
     otpState.mfaFactorId ??
-    signInState.mfaFactorId;
+    signInState.mfaFactorId ??
+    (resumeMfa ? resumedMfa?.mfaFactorId : undefined);
   const phoneFactor = phoneMfaEnabled && activeFactor?.kind === 'phone';
   const challengeId = smsState.mfaFactorId === mfaFactorId ? smsState.mfaChallengeId : undefined;
   const mfaNext = phoneVerify.mfaNext ?? otpState.mfaNext ?? next;
@@ -320,288 +352,364 @@ export function LoginClient({
       <div className="mb-8">
         <span className="eyebrow text-muted-foreground">{t('sign_in')}</span>
         <h1 className="text-foreground mt-2 text-[36px] leading-none font-bold tracking-tight">
-          {t('login_title')}
+          {t(
+            magicLinkOnly && emailStep === 'code' ? 'magic_link_check_email'
+            : emailOtpEnabled && emailStep === 'code' ? 'email_otp_label'
+            : emailOtpEnabled && emailStep === 'password' ? 'email_otp_use_password'
+            : 'login_title',
+          )}
         </h1>
-        <p className="text-muted-foreground mt-2 text-sm">{t('login_desc')}</p>
+        {!magicLinkOnly && (!emailOtpEnabled || emailStep === 'email') && (
+          <p className="text-muted-foreground mt-2 text-sm">
+            {t(emailOtpEnabled ? 'email' : 'login_desc')}
+          </p>
+        )}
       </div>
 
-      <form action={signInForm} className="space-y-5" noValidate>
-        {emailOtpEnabled && searchParams.get('error') === 'signup_code_required' && (
-          <p role="status" className="text-muted-foreground text-sm">
-            {t('signup_code_required')}
-          </p>
-        )}
-        {searchParams.get('recovered') === '1' && (
-          <p role="status" className="text-muted-foreground text-sm">
-            {t('recovery_completed')}
-          </p>
-        )}
-        <input type="hidden" name="next" value={next} readOnly />
-        <div className="space-y-1.5">
-          <Label className="text-foreground block text-sm font-semibold" htmlFor="email">
-            {t('email')}
-          </Label>
-          <div className="relative">
-            <Mail
-              className="text-muted-foreground absolute top-1/2 left-3 size-3.75 -translate-y-1/2"
-              strokeWidth={1.5}
-            />
-            <Input
-              className="h-11 pl-10"
-              id="email"
-              name="email"
-              placeholder="name@company.com"
-              required
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              aria-describedby={signInState.fieldErrors?.email ? 'email-error' : undefined}
-              aria-invalid={!!signInState.fieldErrors?.email}
-            />
-          </div>
-          {signInState.fieldErrors?.email && (
-            <p
-              id="email-error"
-              className="bg-destructive/10 text-destructive mt-1.5 rounded-md px-3 py-2 text-xs font-medium">
-              {t(`errors.${signInState.fieldErrors.email[0] ?? ''}` as 'errors.generic', {
-                default: signInState.fieldErrors.email[0] ?? '',
-              })}
+      {emailOtpEnabled && searchParams.get('error') === 'signup_code_required' && (
+        <p role="status" className="text-muted-foreground text-sm">
+          {t('signup_code_required')}
+        </p>
+      )}
+      {resumeMfa && resumedMfa?.error && (
+        <p role="alert" className="text-destructive mb-3 text-sm">
+          {t('errors.mfa_challenge_failed')}
+        </p>
+      )}
+      {!magicLinkOnly && (!emailOtpEnabled || emailStep === 'password') && (
+        <form action={signInForm} className="space-y-5" noValidate>
+          {searchParams.get('recovered') === '1' && (
+            <p role="status" className="text-muted-foreground text-sm">
+              {t('recovery_completed')}
             </p>
           )}
-        </div>
-
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <Label className="text-foreground block text-sm font-semibold" htmlFor="password">
-              {t('password')}
+          <input type="hidden" name="next" value={next} readOnly />
+          <div className="space-y-1.5">
+            <Label className="text-foreground block text-sm font-semibold" htmlFor="email">
+              {t('email')}
             </Label>
-            <Link
-              className="text-primary hover:text-primary/80 text-xs font-semibold transition-colors"
-              href="/forgot-password">
-              {t('forgot_password')}
-            </Link>
+            <div className="relative">
+              <Mail
+                className="text-muted-foreground absolute top-1/2 left-3 size-3.75 -translate-y-1/2"
+                strokeWidth={1.5}
+              />
+              <Input
+                className="h-11 pl-10"
+                id="email"
+                name="email"
+                placeholder="name@company.com"
+                required
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                aria-describedby={signInState.fieldErrors?.email ? 'email-error' : undefined}
+                aria-invalid={!!signInState.fieldErrors?.email}
+              />
+            </div>
+            {signInState.fieldErrors?.email && (
+              <p
+                id="email-error"
+                className="bg-destructive/10 text-destructive mt-1.5 rounded-md px-3 py-2 text-xs font-medium">
+                {t(`errors.${signInState.fieldErrors.email[0] ?? ''}` as 'errors.generic', {
+                  default: signInState.fieldErrors.email[0] ?? '',
+                })}
+              </p>
+            )}
           </div>
-          <div className="relative">
-            <Lock
-              className="text-muted-foreground absolute top-1/2 left-3 size-3.75 -translate-y-1/2"
-              strokeWidth={1.5}
-            />
-            <Input
-              className="h-11 pl-10"
-              id="password"
-              name="password"
-              placeholder="••••••••"
-              required
-              type="password"
-              aria-describedby={signInState.fieldErrors?.password ? 'password-error' : undefined}
-              aria-invalid={!!signInState.fieldErrors?.password}
-            />
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label className="text-foreground block text-sm font-semibold" htmlFor="password">
+                {t('password')}
+              </Label>
+              <Link
+                className="text-primary hover:text-primary/80 text-xs font-semibold transition-colors"
+                href="/forgot-password">
+                {t('forgot_password')}
+              </Link>
+            </div>
+            <div className="relative">
+              <Lock
+                className="text-muted-foreground absolute top-1/2 left-3 size-3.75 -translate-y-1/2"
+                strokeWidth={1.5}
+              />
+              <Input
+                className="h-11 pl-10"
+                id="password"
+                name="password"
+                placeholder="••••••••"
+                required
+                type="password"
+                aria-describedby={signInState.fieldErrors?.password ? 'password-error' : undefined}
+                aria-invalid={!!signInState.fieldErrors?.password}
+              />
+            </div>
+            {signInState.fieldErrors?.password && (
+              <p
+                id="password-error"
+                className="bg-destructive/10 text-destructive mt-1.5 rounded-md px-3 py-2 text-xs font-medium">
+                {t(`errors.${signInState.fieldErrors.password[0] ?? ''}` as 'errors.generic', {
+                  default: signInState.fieldErrors.password[0] ?? '',
+                })}
+              </p>
+            )}
           </div>
-          {signInState.fieldErrors?.password && (
+
+          {signInError && (
             <p
-              id="password-error"
-              className="bg-destructive/10 text-destructive mt-1.5 rounded-md px-3 py-2 text-xs font-medium">
-              {t(`errors.${signInState.fieldErrors.password[0] ?? ''}` as 'errors.generic', {
-                default: signInState.fieldErrors.password[0] ?? '',
-              })}
+              role="alert"
+              className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm font-medium">
+              {signInError}
             </p>
           )}
-        </div>
 
-        {signInError && (
-          <p
-            role="alert"
-            className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm font-medium">
-            {signInError}
-          </p>
-        )}
+          <CaptchaField resetKey={captchaResetKey} onReadyChange={setCaptchaReady} />
+          <Button
+            type="submit"
+            disabled={signInPending || passkeyPending || !captchaReady}
+            className="h-11 w-full">
+            {t('sign_in')}
+          </Button>
+        </form>
+      )}
 
-        <CaptchaField resetKey={captchaResetKey} onReadyChange={setCaptchaReady} />
-        <Button
-          type="submit"
-          disabled={signInPending || passkeyPending || !captchaReady}
-          className="h-11 w-full">
-          {t('sign_in')}
-        </Button>
-      </form>
-
-      <form action={magicForm} className="mt-3" noValidate>
-        <input type="hidden" name="email" value={email} readOnly />
-        {invite && <input type="hidden" name="next" value={invite} />}
-        <CaptchaField resetKey={magicCaptchaResetKey} onReadyChange={setMagicCaptchaReady} />
-        <Button
-          variant="outline"
-          className="h-11 w-full gap-2"
-          type="submit"
-          disabled={magicPending || passkeyPending || !email || !magicCaptchaReady}>
-          <WandSparkles size={14} strokeWidth={1.5} />
-          {t(emailOtpEnabled ? 'email_otp_send' : 'magic_link')}
-        </Button>
-        {magicError && (
-          <p
-            role="alert"
-            className="bg-destructive/10 text-destructive mt-1.5 rounded-md px-3 py-2 text-xs font-medium">
-            {magicError}
-          </p>
-        )}
-        {magicSuccess && (
-          <p role="status" className="text-primary mt-1 text-xs">
+      {emailOtpEnabled && emailStep === 'code' && (
+        <form action={otpForm} className="space-y-3">
+          <p role="status" className="text-muted-foreground text-sm">
             {magicSuccess}
           </p>
-        )}
-      </form>
-      {emailOtpEnabled && magicSuccess && (
-        <form action={otpForm} className="mt-4 space-y-3">
           <EmailOtpFields pending={otpPending} error={otpState.error} />
         </form>
       )}
-      {phoneOtpEnabled && (
-        <div className="mt-3 space-y-3">
+      {(emailOtpEnabled ? emailStep !== 'password' : magicLinkEnabled) && (
+        <form action={magicForm} className="mt-3 space-y-3">
+          {(emailOtpEnabled || magicLinkOnly) && emailStep === 'email' ?
+            <div className="space-y-1.5">
+              <Label htmlFor="otp-email">{t('email')}</Label>
+              <Input
+                id="otp-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </div>
+          : <input type="hidden" name="email" value={email} readOnly />}
+          {invite && <input type="hidden" name="next" value={invite} />}
+          <CaptchaField resetKey={magicCaptchaResetKey} onReadyChange={setMagicCaptchaReady} />
           <Button
-            type="button"
-            variant="outline"
-            className="h-11 w-full"
-            aria-expanded={showPhone}
-            onClick={() => setShowPhone(!showPhone)}>
-            {t('phone_otp_sign_in')}
+            variant={emailStep === 'email' ? 'default' : 'outline'}
+            className="h-11 w-full gap-2"
+            type="submit"
+            disabled={magicPending || passkeyPending || !email || !magicCaptchaReady}>
+            {!emailOtpEnabled && <WandSparkles size={14} strokeWidth={1.5} />}
+            {t(
+              emailStep === 'code' ? 'resend_email'
+              : emailOtpEnabled ? 'email_otp_continue'
+              : 'magic_link',
+            )}
           </Button>
-          {showPhone && (
-            <>
-              <form
-                action={sendPhone}
-                onSubmit={() => setSubmittedPhone(phone)}
-                className="space-y-2">
-                <Label htmlFor="login-phone">{t('phone_otp_phone')}</Label>
-                <Input
-                  id="login-phone"
-                  name="phone"
-                  type="tel"
-                  autoComplete="tel"
-                  required
-                  value={phone}
-                  disabled={phoneSendPending || phoneVerifyPending}
-                  onChange={(event) => {
-                    setPhone(event.target.value);
-                    setSubmittedPhone('');
-                  }}
-                />
-                <CaptchaField resetKey={phoneCaptchaKey} onReadyChange={setPhoneCaptchaReady} />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  className="h-11 w-full"
-                  disabled={phoneSendPending || phoneVerifyPending || !phoneCaptchaReady}>
-                  {t('mfa_send_sms')}
-                </Button>
-                {phoneSend.error && (
-                  <p role="alert" className="text-destructive text-sm">
-                    {t(
-                      phoneSend.error === 'invalid_phone' ?
-                        'errors.invalid_phone'
-                      : 'errors.phone_otp_unavailable',
-                    )}
-                  </p>
-                )}
-              </form>
-              {phoneSend.success === 'phone_otp_sent' && submittedPhone && !phoneSendPending && (
-                <form action={verifyPhone} className="space-y-2">
-                  <p role="status" className="text-muted-foreground text-sm">
-                    {t('phone_otp_sent')}
-                  </p>
-                  <input type="hidden" name="phone" value={submittedPhone} />
-                  <input type="hidden" name="next" value={next} />
-                  <EmailOtpFields
-                    delivery="sms"
-                    pending={phoneVerifyPending}
-                    error={phoneVerify.error}
-                  />
-                </form>
-              )}
-            </>
-          )}
-        </div>
-      )}
-      {passkeysEnabled && (
-        <div className="mt-3">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={passkeyPending || signInPending || magicPending}
-            onClick={startPasskeySignIn}
-            className="h-11 w-full gap-2">
-            <KeyRound size={14} strokeWidth={1.5} aria-hidden="true" />
-            {t('passkey_sign_in')}
-          </Button>
-          {passkeyError && (
-            <p role="alert" className="text-destructive mt-1 text-xs">
-              {t('passkey_sign_in_failed')}
+          {magicError && (
+            <p
+              role="alert"
+              className="bg-destructive/10 text-destructive mt-1.5 rounded-md px-3 py-2 text-xs font-medium">
+              {magicError}
             </p>
           )}
-        </div>
+          {magicLinkOnly && emailStep === 'code' && magicSuccess && (
+            <p role="status" className="text-primary mt-1 text-xs">
+              {magicSuccess}
+            </p>
+          )}
+        </form>
       )}
-      {samlEnabled && (
-        <Button asChild variant="outline" className="mt-3 h-11 w-full">
-          <Link href={invite ? `/sso?next=${encodeURIComponent(invite)}` : '/sso'}>
-            {t('saml_sign_in')}
-          </Link>
-        </Button>
-      )}
-      {searchParams.get('error') === 'saml_admission_required' && (
-        <p role="alert" className="text-destructive mt-2 text-sm">
-          {t('saml_admission_required')}
-        </p>
-      )}
-
-      <div className="my-7 flex items-center gap-4">
-        <div className="border-border grow border-t" />
-        <span className="eyebrow text-muted-foreground">{t('or_continue_with')}</span>
-        <div className="border-border grow border-t" />
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
+      {emailOtpEnabled && (
         <Button
-          variant="outline"
-          disabled={oauthPending}
-          onClick={() =>
-            startOAuth(() => {
-              void oauthAction('google', invite ?? undefined);
-            })
-          }
-          className="h-11 gap-2">
-          <Image src="/logo-google.svg" alt="" width={15} height={15} aria-hidden="true" />
-          Google
+          type="button"
+          className="mt-3 h-11 w-full bg-(--color-cobalt) text-white hover:bg-(--color-cobalt-deep)"
+          disabled={magicPending || otpPending || signInPending}
+          onClick={() => setEmailStep(emailStep === 'password' ? 'email' : 'password')}>
+          {t(emailStep === 'password' ? 'email_otp_send' : 'email_otp_use_password')}
         </Button>
-        <Button variant="outline" disabled className="h-11 gap-2">
-          <svg viewBox="0 0 24 24" width={15} height={15} fill="currentColor" aria-hidden="true">
-            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
-          </svg>
-          GitHub
+      )}
+      {emailOtpEnabled && emailStep === 'code' && magicLinkEnabled && (
+        <details className="border-border mt-3 rounded-md border px-4 py-3 text-sm">
+          <summary className="text-foreground cursor-pointer font-medium">
+            {t('email_otp_use_magic_link')}
+          </summary>
+          <p className="text-muted-foreground mt-2">{t('email_otp_magic_link_help')}</p>
+        </details>
+      )}
+      {(emailOtpEnabled || magicLinkOnly) && emailStep === 'code' && (
+        <Button
+          type="button"
+          variant="ghost"
+          className="w-full"
+          disabled={magicPending || otpPending}
+          onClick={() => setEmailStep('email')}>
+          {t('back_to_login')}
         </Button>
-      </div>
+      )}
+      {!magicLinkOnly && (!emailOtpEnabled || emailStep === 'email') && (
+        <>
+          {phoneOtpEnabled && (
+            <div className="mt-3 space-y-3">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 w-full"
+                aria-expanded={showPhone}
+                onClick={() => setShowPhone(!showPhone)}>
+                {t('phone_otp_sign_in')}
+              </Button>
+              {showPhone && (
+                <>
+                  <form
+                    action={sendPhone}
+                    onSubmit={() => setSubmittedPhone(phone)}
+                    className="space-y-2">
+                    <Label htmlFor="login-phone">{t('phone_otp_phone')}</Label>
+                    <Input
+                      id="login-phone"
+                      name="phone"
+                      type="tel"
+                      autoComplete="tel"
+                      required
+                      value={phone}
+                      disabled={phoneSendPending || phoneVerifyPending}
+                      onChange={(event) => {
+                        setPhone(event.target.value);
+                        setSubmittedPhone('');
+                      }}
+                    />
+                    <CaptchaField resetKey={phoneCaptchaKey} onReadyChange={setPhoneCaptchaReady} />
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      className="h-11 w-full"
+                      disabled={phoneSendPending || phoneVerifyPending || !phoneCaptchaReady}>
+                      {t('mfa_send_sms')}
+                    </Button>
+                    {phoneSend.error && (
+                      <p role="alert" className="text-destructive text-sm">
+                        {t(
+                          phoneSend.error === 'invalid_phone' ?
+                            'errors.invalid_phone'
+                          : 'errors.phone_otp_unavailable',
+                        )}
+                      </p>
+                    )}
+                  </form>
+                  {phoneSend.success === 'phone_otp_sent' &&
+                    submittedPhone &&
+                    !phoneSendPending && (
+                      <form action={verifyPhone} className="space-y-2">
+                        <p role="status" className="text-muted-foreground text-sm">
+                          {t('phone_otp_sent')}
+                        </p>
+                        <input type="hidden" name="phone" value={submittedPhone} />
+                        <input type="hidden" name="next" value={next} />
+                        <EmailOtpFields
+                          delivery="sms"
+                          pending={phoneVerifyPending}
+                          error={phoneVerify.error}
+                        />
+                      </form>
+                    )}
+                </>
+              )}
+            </div>
+          )}
+          {passkeysEnabled && (
+            <div className="mt-3">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={passkeyPending || signInPending || magicPending}
+                onClick={startPasskeySignIn}
+                className="h-11 w-full gap-2">
+                <KeyRound size={14} strokeWidth={1.5} aria-hidden="true" />
+                {t('passkey_sign_in')}
+              </Button>
+              {passkeyError && (
+                <p role="alert" className="text-destructive mt-1 text-xs">
+                  {t('passkey_sign_in_failed')}
+                </p>
+              )}
+            </div>
+          )}
+          {searchParams.get('error') === 'saml_admission_required' && (
+            <p role="alert" className="text-destructive mt-2 text-sm">
+              {t('saml_admission_required')}
+            </p>
+          )}
 
-      <div className="mt-7 text-center">
-        <p className="text-muted-foreground text-xs">
-          {t.rich('terms_privacy', {
-            terms: (chunks) => (
-              <Link href="/legal/terms" className="text-primary font-medium hover:underline">
-                {chunks}
+          <div className="my-7 flex items-center gap-4">
+            <div className="border-border grow border-t" />
+            <span className="eyebrow text-muted-foreground">{t('or_continue_with')}</span>
+            <div className="border-border grow border-t" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant="outline"
+              disabled={oauthPending}
+              onClick={() =>
+                startOAuth(() => {
+                  void oauthAction('google', invite ?? undefined);
+                })
+              }
+              className="h-11 gap-2">
+              <Image src="/logo-google.svg" alt="" width={15} height={15} aria-hidden="true" />
+              Google
+            </Button>
+            <Button variant="outline" disabled className="h-11 gap-2">
+              <svg
+                viewBox="0 0 24 24"
+                width={15}
+                height={15}
+                fill="currentColor"
+                aria-hidden="true">
+                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
+              </svg>
+              GitHub
+            </Button>
+            {samlEnabled && (
+              <Button asChild variant="outline" className="col-span-2 h-11">
+                <Link href={invite ? `/sso?next=${encodeURIComponent(invite)}` : '/sso'}>
+                  {t('saml_sign_in')}
+                </Link>
+              </Button>
+            )}
+          </div>
+
+          <div className="mt-7 text-center">
+            <p className="text-muted-foreground text-xs">
+              {t.rich('terms_privacy', {
+                terms: (chunks) => (
+                  <Link href="/legal/terms" className="text-primary font-medium hover:underline">
+                    {chunks}
+                  </Link>
+                ),
+                privacy: (chunks) => (
+                  <Link href="/legal/privacy" className="text-primary font-medium hover:underline">
+                    {chunks}
+                  </Link>
+                ),
+              })}
+            </p>
+            <p className="text-muted-foreground mt-4 text-sm">
+              <Link
+                href={invite ? `/signup?next=${encodeURIComponent(invite)}` : '/signup'}
+                className="text-foreground hover:text-primary font-semibold transition-colors">
+                {t('create_account')}
               </Link>
-            ),
-            privacy: (chunks) => (
-              <Link href="/legal/privacy" className="text-primary font-medium hover:underline">
-                {chunks}
-              </Link>
-            ),
-          })}
-        </p>
-        <p className="text-muted-foreground mt-4 text-sm">
-          <Link
-            href={invite ? `/signup?next=${encodeURIComponent(invite)}` : '/signup'}
-            className="text-foreground hover:text-primary font-semibold transition-colors">
-            {t('create_account')}
-          </Link>
-        </p>
-      </div>
+            </p>
+          </div>
+        </>
+      )}
     </div>
   );
 }

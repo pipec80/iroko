@@ -25,13 +25,19 @@ test.describe('Auth flow', () => {
     await page.goto('/es/login');
     await expect(page.getByRole('heading', { name: /vuelve a tu tronco/i })).toBeVisible();
     await expect(page.locator('input[name="email"][type="email"]')).toBeVisible();
+    if (process.env.AUTH_EMAIL_OTP_ENABLED === 'true') {
+      await expect(page.locator('input[name="password"]')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Continuar', exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Ingresar con contraseña', exact: true }).click();
+    } else if (process.env.AUTH_MAGIC_LINK_ENABLED === 'true') {
+      await expect(
+        page.getByRole('button', { name: 'Enviar enlace de acceso', exact: true }),
+      ).toBeVisible();
+      await expect(page.locator('input[name="password"]')).toHaveCount(0);
+      return;
+    }
     await expect(page.locator('input[name="password"]')).toBeVisible();
     await expect(page.getByRole('button', { name: /iniciar sesión/i })).toBeVisible();
-    const emailAccessLabel =
-      process.env.AUTH_EMAIL_OTP_ENABLED === 'true' ?
-        'Enviar correo de acceso'
-      : 'Enviar enlace mágico';
-    await expect(page.getByRole('button', { name: emailAccessLabel, exact: true })).toBeVisible();
 
     // Salta en WebKit: mismo problema de renderizado documentado en
     // hydration.spec.ts — el panel de marca (cita + stats, texto
@@ -46,7 +52,15 @@ test.describe('Auth flow', () => {
   });
 
   test('login with wrong password shows the generic credentials error', async ({ page }) => {
+    test.skip(
+      process.env.AUTH_MAGIC_LINK_ENABLED === 'true' &&
+        process.env.AUTH_EMAIL_OTP_ENABLED !== 'true',
+      'Password is disabled in the Magic Link profile',
+    );
     await page.goto('/es/login');
+    if (process.env.AUTH_EMAIL_OTP_ENABLED === 'true') {
+      await page.getByRole('button', { name: 'Ingresar con contraseña', exact: true }).click();
+    }
     // [type="email"]: el form de enlace mágico duplica name="email" en un hidden.
     await page.locator('input[name="email"][type="email"]').fill('nadie@saasboilerplate.local');
     await page.locator('input[name="password"]').fill('WrongPass123!');

@@ -1,5 +1,15 @@
 # AUTH-04 · MFA por SMS
 
+## QA local con Twilio Verify — 9 de diciembre de 2026
+
+El propietario confirmó el alta del factor con un SMS real y el reingreso
+con correo, contraseña y desafío SMS hasta el dashboard. Se usó Twilio
+Verify Trial y un móvil verificado. Se corrigió la colisión con factores
+sin nombre asignando `SMS` al factor nuevo. El prefijo «sample test» del
+mensaje quedó como observación para revisar en el servicio Verify.
+El perfil local conserva MFA por SMS activo. El ingreso solo con SMS y
+la validación en Cloud siguen pendientes.
+
 El laboratorio Self-hosted usó GoTrue 2.198.0 y PostgreSQL 17.6.1.136. Una cuenta de prueba entró con contraseña en `aal1`, enroló un factor telefónico, solicitó el desafío por SMS y recibió seis dígitos en el receptor SQL temporal del hook Send SMS. GoTrue rechazó un código incorrecto y elevó la sesión a `aal2` con el código válido. Se verificó la eliminación del laboratorio y de sus fixtures.
 
 La aplicación mantiene TOTP como primera opción y conserva los códigos de recuperación. El desafío SMS exige un factor verificado de la sesión actual. La verificación usa el identificador de ese desafío. Solicitar otro envío es una acción separada sujeta a los límites de GoTrue. Tanto el flag de aplicación como los flags nativos de alta y verificación quedan apagados.

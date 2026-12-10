@@ -4,6 +4,7 @@ import { getLocale } from 'next-intl/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
+import { appConfig } from '@/config/app.config';
 import { env } from '@/env';
 import { captureServer } from '@/lib/analytics/server';
 import { sendInvitationEmail } from '@/lib/email';
@@ -173,20 +174,22 @@ export const inviteMembers = withServerAction(async function inviteMembers(
       const next = `/${locale}/auth/accept-invitation?token=${inv.token}`;
       let destination = new URL(next, env.SITE_URL);
 
-      try {
-        const { data, error } = await createAdminClient().rpc('invitation_recipient_exists', {
-          p_email: inv.email,
-        });
-        if (error) throw error;
-        if (data !== null) {
-          destination = new URL(`/${locale}/${data ? 'login' : 'signup'}`, env.SITE_URL);
-          destination.searchParams.set('next', next);
+      if (!appConfig.features.saml) {
+        try {
+          const { data, error } = await createAdminClient().rpc('invitation_recipient_exists', {
+            p_email: inv.email,
+          });
+          if (error) throw error;
+          if (data !== null) {
+            destination = new URL(`/${locale}/${data ? 'login' : 'signup'}`, env.SITE_URL);
+            destination.searchParams.set('next', next);
+          }
+        } catch {
+          logger.warn(
+            { action: 'team.invite.recipient_lookup', accountId },
+            'Invitation lookup failed',
+          );
         }
-      } catch {
-        logger.warn(
-          { action: 'team.invite.recipient_lookup', accountId },
-          'Invitation lookup failed',
-        );
       }
 
       await sendInvitationEmail(inv.email, {

@@ -99,9 +99,7 @@ test.describe('Invitación — ciclo completo', () => {
         await inviteePage.goto(invitationLink);
         if (hasAccount && useEmailOtp) {
           await inviteePage.locator('input[name="email"][type="email"]').fill(inviteeEmail);
-          await inviteePage
-            .getByRole('button', { name: 'Enviar correo de acceso', exact: true })
-            .click();
+          await inviteePage.getByRole('button', { name: 'Continuar', exact: true }).click();
         } else if (hasAccount) {
           await inviteePage.locator('input[name="email"][type="email"]').fill(inviteeEmail);
           await inviteePage.locator('input[name="password"]').fill(password);

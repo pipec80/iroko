@@ -4,6 +4,10 @@ Ejecución local iniciada sobre `main` base `ac1cd4b`. La revisión Cloud
 `1390d89` es histórica. La bitácora registra los resultados de esta pasada
 y las verificaciones que siguen pendientes.
 
+El [estado de entrega del 30 de noviembre](../../audits/2026-11-30-iroko-delivery-and-followups.md)
+registra el despliegue posterior y el seguimiento de entrega real con Resend.
+La recepción en el buzón del destinatario sigue **[NO VERIFICADO]** para el SDK actualizado.
+
 [Bitácora](../../quality/manual-qa-register.md) ·
 [Seguimiento FIX-01 a FIX-12](../../quality/iroko-qa-corrections-tracker.md) ·
 [Plan de organización e invitaciones](2026-11-20-organizacion-inicial-e-invitaciones.md) ·

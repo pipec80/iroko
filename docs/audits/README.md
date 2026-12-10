@@ -1,5 +1,8 @@
 # Auditorías y evidencia
 
+[Estado de entrega y pendientes del 30 de noviembre](2026-11-30-iroko-delivery-and-followups.md).
+Resume el despliegue, las incidencias y las comprobaciones pendientes.
+
 [Auditoría PostgreSQL y Supabase del 27 de noviembre](2026-11-27-db-audit.md).
 DB-01 conserva P2. Incluye el inventario de 197 objetos, el contraste de catálogos
 local y Cloud, la disposición de Advisors y los resultados pgTAP locales.

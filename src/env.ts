@@ -32,6 +32,7 @@ export const env = createEnv({
     SENTRY_UPLOAD_SOURCE_MAPS: z.enum(['true', 'false']).optional(),
     LOCAL_VALIDATION: z.enum(['true']).optional(),
     AUTH_EMAIL_OTP_ENABLED: z.enum(['true', 'false']).default('false'),
+    AUTH_MAGIC_LINK_ENABLED: z.enum(['true', 'false']).default('false'),
     AUTH_EMAIL_OTP_COOKIE_SECRET: z
       .string()
       .regex(/^[0-9a-f]{64}$/i)
@@ -110,6 +111,9 @@ export const env = createEnv({
   },
   client: {
     NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
+    NEXT_PUBLIC_AUTH_SAML_ENABLED: z.enum(['true', 'false']).default('false'),
+    NEXT_PUBLIC_AUTH_PASSKEYS_ENABLED: z.enum(['true', 'false']).default('false'),
+    NEXT_PUBLIC_AUTH_PHONE_MFA_ENABLED: z.enum(['true', 'false']).default('false'),
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
     NEXT_PUBLIC_SENTRY_DSN: z.string().url().optional(),
     NEXT_PUBLIC_LOCAL_VALIDATION: z.enum(['true', 'false']).optional(),
@@ -134,6 +138,7 @@ export const env = createEnv({
     SENTRY_UPLOAD_SOURCE_MAPS: process.env.SENTRY_UPLOAD_SOURCE_MAPS,
     LOCAL_VALIDATION: process.env.LOCAL_VALIDATION,
     AUTH_EMAIL_OTP_ENABLED: process.env.AUTH_EMAIL_OTP_ENABLED,
+    AUTH_MAGIC_LINK_ENABLED: process.env.AUTH_MAGIC_LINK_ENABLED,
     AUTH_EMAIL_OTP_COOKIE_SECRET: process.env.AUTH_EMAIL_OTP_COOKIE_SECRET,
     AUTH_IDENTITY_LINKING_ENABLED: process.env.AUTH_IDENTITY_LINKING_ENABLED,
     AUTH_IDENTITY_LINKING_INTERNAL_URL: process.env.AUTH_IDENTITY_LINKING_INTERNAL_URL,
@@ -155,6 +160,9 @@ export const env = createEnv({
     VERCEL_ENV: process.env.VERCEL_ENV,
     POSTHOG_HOST: process.env.POSTHOG_HOST ?? 'https://us.i.posthog.com',
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_AUTH_SAML_ENABLED: process.env.NEXT_PUBLIC_AUTH_SAML_ENABLED,
+    NEXT_PUBLIC_AUTH_PASSKEYS_ENABLED: process.env.NEXT_PUBLIC_AUTH_PASSKEYS_ENABLED,
+    NEXT_PUBLIC_AUTH_PHONE_MFA_ENABLED: process.env.NEXT_PUBLIC_AUTH_PHONE_MFA_ENABLED,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
     NEXT_PUBLIC_LOCAL_VALIDATION: process.env.NEXT_PUBLIC_LOCAL_VALIDATION,

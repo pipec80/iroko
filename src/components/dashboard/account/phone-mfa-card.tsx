@@ -21,7 +21,9 @@ export function PhoneMfaCard() {
   const [factorId, setFactorId] = useState('');
   const [challengeId, setChallengeId] = useState('');
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<'invalidPhone' | 'failed' | 'invalidCode'>();
+  const [error, setError] = useState<
+    'invalidPhone' | 'failed' | 'invalidCode' | 'reauthenticate'
+  >();
   const factors = useQuery({
     queryKey,
     enabled: !!scope,
@@ -66,7 +68,7 @@ export function PhoneMfaCard() {
           const result = await auth.mfa.unenroll({ factorId: factor.id });
           if (result.error) throw result.error;
         }
-        const result = await auth.mfa.enroll({ factorType: 'phone', phone });
+        const result = await auth.mfa.enroll({ factorType: 'phone', phone, friendlyName: 'SMS' });
         if (result.error) throw result.error;
         id = result.data.id;
         setFactorId(id);
@@ -87,6 +89,10 @@ export function PhoneMfaCard() {
     setError(undefined);
     try {
       const result = await auth.mfa.unenroll({ factorId: id });
+      if (result.error?.code === 'insufficient_aal') {
+        setError('reauthenticate');
+        return;
+      }
       if (result.error) throw result.error;
       setFactorId('');
       setChallengeId('');

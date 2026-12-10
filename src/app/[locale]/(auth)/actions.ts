@@ -88,6 +88,9 @@ export async function signInAction(
   _prev: AuthActionState,
   formData: FormData,
 ): Promise<AuthActionState> {
+  if (env.AUTH_MAGIC_LINK_ENABLED === 'true' && !emailOtpEnabled()) {
+    return { error: 'magic_link_failed' };
+  }
   const parsed = loginSchema.safeParse({
     email: formData.get('email'),
     password: formData.get('password'),
@@ -176,6 +179,19 @@ export async function requestPhoneMfaChallengeAction(
   const { data, error } = await supabase.auth.mfa.challenge({ factorId, channel: 'sms' });
   if (error || !data?.id) return { error: 'mfa_challenge_failed' };
   return { mfaChallengeId: data.id, mfaFactorId: factorId };
+}
+
+export async function readPendingMfaAction(): Promise<AuthActionState> {
+  const supabase = await createClient();
+  const { data: claims, error: claimsError } = await supabase.auth.getClaims();
+  if (claimsError || claims?.claims.aal !== 'aal1') return {};
+
+  const { data: factors, error } = await supabase.auth.mfa.listFactors();
+  if (error || !factors) return { error: 'mfa_challenge_failed' };
+  const options = selectMfaOptions(factors.all, appConfig.features.phoneMfa);
+  const factor = options[0];
+  if (!factor) return {};
+  return { success: 'mfa_required', mfaFactorId: factor.id, mfaOptions: options };
 }
 
 export async function verifyMfaAction(
@@ -362,6 +378,8 @@ export async function magicLinkAction(
   _prev: AuthActionState,
   formData: FormData,
 ): Promise<AuthActionState> {
+  const otpEnabled = emailOtpEnabled();
+  if (!otpEnabled && env.AUTH_MAGIC_LINK_ENABLED === 'false') return { error: 'magic_link_failed' };
   const parsed = magicLinkSchema.safeParse({ email: formData.get('email') });
 
   if (!parsed.success) {
@@ -372,7 +390,6 @@ export async function magicLinkAction(
   const locale = await getLocale();
   const invite = invitationReturn(formData.get('next'), locale);
   const next = invite ? encodeURIComponent(invite) : `/${locale}/dashboard`;
-  const otpEnabled = emailOtpEnabled();
   if (otpEnabled) {
     await writeEmailOtpContext('login', {
       email: parsed.data.email,

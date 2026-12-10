@@ -1,5 +1,13 @@
 # AUTH-05 · Inicio de sesión con código SMS
 
+## Contraste con QA local del 9 de diciembre de 2026
+
+El propietario reportó una entrada que percibió como solo SMS después de
+retirar MFA. Los eventos recientes de Auth mostraron entradas con contraseña,
+desafíos SMS de MFA y retiros de factores. No registraron una solicitud
+`/otp` seguida de `/verify` para abrir sesión. `phoneOtp` sigue apagado.
+La prueba integrada de AUTH-05 queda pendiente.
+
 El laboratorio Self-hosted usó GoTrue 2.198.0 y PostgreSQL 17.6.1.136. Con el hook Send SMS y salida a internet bloqueada, se obtuvo un código de seis dígitos para un número confirmado. GoTrue autenticó el mismo UUID y conservó el correo confirmado. La sesión quedó en `aal1`. Una solicitud para un número inexistente con `create_user:false` obtuvo `otp_disabled` y la base quedó sin una cuenta para ese número. Se retiraron el receptor temporal, los fixtures y los contenedores.
 
 Iroko consulta el número en `auth.users` con un RPC de servidor antes de solicitar y verificar el código. Requiere correo y teléfono confirmados. El número de contacto del perfil queda fuera del recorrido. Una cuenta cuyo segundo factor SMS usa el mismo número entra por otro método. Iroko vuelve a comprobar el UUID y la elegibilidad antes de escribir las cookies de sesión. Aplica el desafío MFA existente cuando corresponde y conserva los destinos internos, incluidas las invitaciones.

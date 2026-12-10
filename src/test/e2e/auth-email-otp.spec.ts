@@ -13,7 +13,7 @@ import {
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 
-test('keeps the link option and omits email-code entry when disabled', async ({
+test('shows the configured non-OTP method and omits email-code entry when disabled', async ({
   baseURL,
   page,
 }) => {
@@ -22,8 +22,14 @@ test('keeps the link option and omits email-code entry when disabled', async ({
     'Verifies the default local configuration',
   );
   await page.goto('/es/login');
-  await expect(page.getByRole('button', { name: 'Enviar enlace mágico' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Enviar correo de acceso' })).toHaveCount(0);
+  if (process.env.AUTH_MAGIC_LINK_ENABLED === 'true') {
+    await expect(page.getByRole('button', { name: 'Enviar enlace de acceso' })).toBeVisible();
+    await expect(page.getByLabel('Contraseña', { exact: true })).toHaveCount(0);
+  } else {
+    await expect(page.getByLabel('Contraseña', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Enviar enlace de acceso' })).toHaveCount(0);
+  }
+  await expect(page.getByRole('button', { name: 'Continuar', exact: true })).toHaveCount(0);
   await page.goto('/es/signup/confirmation?email=fixture%40example.test');
   await expect(page.getByRole('textbox', { name: 'Código de 8 dígitos' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /reenviar/i })).toBeVisible();

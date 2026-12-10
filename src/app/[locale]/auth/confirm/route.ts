@@ -38,6 +38,12 @@ export async function GET(
     return NextResponse.redirect(`${env.SITE_URL}/${locale}/login?error=confirmation_failed`);
   }
 
+  if (type === 'magiclink' && env.AUTH_MAGIC_LINK_ENABLED === 'false') {
+    return NextResponse.redirect(`${env.SITE_URL}/${locale}/login?error=confirmation_failed`, {
+      headers: { 'Cache-Control': 'private, no-store' },
+    });
+  }
+
   if ((type === 'signup' || type === 'email') && emailOtpEnabled()) {
     const destination = new URL(`/${locale}/login`, env.SITE_URL);
     destination.searchParams.set('error', 'signup_code_required');

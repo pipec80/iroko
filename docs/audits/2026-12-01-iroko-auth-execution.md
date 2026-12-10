@@ -16,6 +16,26 @@ El trabajo parte de `main` en `27fd917` y avanza en ramas locales apiladas en el
 
 Cloud y los pendientes de aceptación de la tabla quedan **[NO VERIFICADO]**. Las capacidades opcionales quedan apagadas en el código y no se publicaron los commits. Las migraciones se aplicaron en el proyecto local `saas-boilerplate`. Las horas no se cronometraron formalmente.
 
+## Estado consolidado de QA local — 9 de diciembre de 2026
+
+AUTH-00 es el preflight. AUTH-01 a AUTH-08 son los ocho módulos del plan.
+
+| ID | Módulo | Estado | Evidencia y seguimiento |
+| --- | --- | --- | --- |
+| AUTH-00 | Preflight y baseline | Cerrado en local | Baseline de acceso y onboarding aprobado. La publicación se verifica por separado. |
+| AUTH-01 | OTP por correo | Recorrido local aprobado | El propietario validó inicio por código y código seguido de MFA. Alta y reenvío con contraseña conservada tienen evidencia técnica. Queda verificar en Mailpit los textos finales y, si se publica, repetir en Cloud. |
+| AUTH-02 | Vinculación de Google | Login aprobado, vinculación pendiente de QA | Google y Google con MFA aprobados por el propietario. Falta evidencia humana de vincular y desvincular desde Seguridad conservando la cuenta y de manejar colisiones. |
+| AUTH-03 | Claves de acceso | Cerrado en QA local | Windows Hello, entrada con MFA, eliminación y retorno al acceso habitual confirmados. RP ID y origen del despliegue quedan para la aceptación del destino. |
+| AUTH-04 | MFA por SMS | Cerrado en QA local | Entrega real con Twilio Verify Trial, alta, reingreso y retiro del factor confirmados por el propietario. El nombre de marca del SMS queda como observación. |
+| AUTH-05 | Inicio de sesión solo con SMS | Pendiente de QA integrado | Implementado y probado con simulación. Falta validar entrega real y acceso a la misma cuenta, y comprobar la política del gateway. Sigue apagado. |
+| AUTH-06 | SSO SAML | Cerrado en QA local | Acceso por invitación a través de Keycloak confirmado. Para habilitación compartida quedan los controles de aislamiento, baja y rotación de certificado. |
+| AUTH-07 | OIDC personalizado | Diferido | Se retoma cuando una organización identifique un proveedor concreto. |
+| AUTH-08 | OAuth 2.1 delegado | Diferido | Se retoma cuando exista un cliente externo y un recurso de Iroko que deba consumir. |
+
+Fuera de la numeración, el propietario también validó contraseña, MFA con autenticador, recuperación con código de respaldo, Magic Link con y sin MFA y la vuelta al acceso básico tras retirar el factor. La recuperación pública de contraseña quedó aprobada en Master QA. El botón de mostrar contraseña y el nombre del SMS quedan como observaciones de interfaz y marca.
+
+La aceptación en Cloud y la publicación del candidato quedan [NO VERIFICADO].
+
 ## Regresión de onboarding
 
 En el lote original, los siete casos de acceso pasaron. Tras la recarga de onboarding, el clic dejó el selector cerrado a pesar de que «Mi organización» estaba presente. Una sonda comprobó que el botón visible todavía no tenía los eventos de React y que, al hidratarse, el mismo recorrido abría el menú. El selector se deshabilita en el HTML inicial y se habilita al hidratarse.

@@ -1,6 +1,7 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 
 import { Button } from '@/components/ui/button';
+import { appConfig } from '@/config/app.config';
 import { Link } from '@/i18n/routing';
 import { invitationReturn } from '@/lib/auth/invitation-return';
 
@@ -23,6 +24,13 @@ export default async function InvitationPage({
     return (
       <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-4 px-4">
         <h1 className="text-xl font-semibold">{auth('click_btn_invite')}</h1>
+        {appConfig.features.saml && (
+          <Button asChild variant="outline">
+            <Link href={`/sso?next=${continuation}`} prefetch={false}>
+              {auth('saml_sign_in')}
+            </Link>
+          </Button>
+        )}
         <Button asChild>
           <Link href={`/login?next=${continuation}`} prefetch={false}>
             {auth('sign_in')}

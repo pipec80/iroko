@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-const config = vi.hoisted(() => ({ siteKey: undefined as string | undefined, next: '' }));
+const config = vi.hoisted(() => ({ siteKey: undefined as string | undefined, next: '', mfa: '' }));
 const actions = vi.hoisted(() => ({
   signIn: vi.fn(),
   magic: vi.fn(),
+  pendingMfa: vi.fn(),
   smsChallenge: vi.fn(),
   phoneSend: vi.fn(),
   phoneVerify: vi.fn(),
@@ -22,7 +23,7 @@ vi.mock('next-intl', () => ({
   useLocale: () => 'es',
 }));
 vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams({ next: config.next }),
+  useSearchParams: () => new URLSearchParams({ next: config.next, mfa: config.mfa }),
 }));
 vi.mock('next/image', () => ({ default: () => null }));
 vi.mock('@/i18n/routing', () => ({
@@ -34,6 +35,7 @@ vi.mock('@/i18n/routing', () => ({
 vi.mock('@/app/[locale]/(auth)/actions', () => ({
   signInAction: actions.signIn,
   verifyMfaAction: vi.fn(),
+  readPendingMfaAction: actions.pendingMfa,
   requestPhoneMfaChallengeAction: actions.smsChallenge,
   requestPhoneOtpAction: actions.phoneSend,
   verifyPhoneOtpAction: actions.phoneVerify,
@@ -83,6 +85,70 @@ describe('passkey login visibility', () => {
     expect(screen.getByLabelText('password')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'passkey_sign_in' })).toBeTruthy();
   });
+});
+
+it('resumes an authenticated MFA challenge after an email redirect', async () => {
+  config.mfa = 'required';
+  actions.pendingMfa.mockResolvedValue({
+    success: 'mfa_required',
+    mfaFactorId: 'factor-from-session',
+  });
+  try {
+    render(<LoginClient emailOtpEnabled={false} magicLinkEnabled />);
+    const code = await screen.findByLabelText('mfa_login_label');
+    expect(code.closest('form')?.querySelector('input[name="factorId"]')).toHaveProperty(
+      'value',
+      'factor-from-session',
+    );
+    expect(screen.queryByRole('button', { name: 'magic_link' })).toBeNull();
+  } finally {
+    config.mfa = '';
+  }
+});
+
+it('moves from email to code and offers a separate password form with the same email', async () => {
+  config.siteKey = undefined;
+  config.next = '';
+  actions.magic.mockReset().mockResolvedValue({ success: 'magic_link_sent' });
+  render(<LoginClient emailOtpEnabled magicLinkEnabled />);
+
+  expect(screen.queryByLabelText('password')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'magic_link' })).toBeNull();
+  fireEvent.change(screen.getByLabelText('email'), { target: { value: 'user@example.test' } });
+  const form = screen.getByRole('button', { name: 'email_otp_continue' }).closest('form');
+  if (!form) throw new Error('Email form missing');
+  await act(async () => {
+    fireEvent.submit(form);
+  });
+
+  const code = screen.getByLabelText('email_otp_label');
+  fireEvent.change(code, { target: { value: '01234567' } });
+  expect(code).toHaveProperty('value', '01234567');
+  expect(screen.getByRole('button', { name: 'resend_email' })).toBeTruthy();
+  expect(screen.getByText('email_otp_use_magic_link')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'email_otp_use_password' }));
+  expect(screen.queryByLabelText('email_otp_label')).toBeNull();
+  expect(screen.getByLabelText('email')).toHaveProperty('value', 'user@example.test');
+  expect(screen.getByLabelText('password')).toBeTruthy();
+});
+
+it('offers only an email form and then mail instructions in the Magic Link profile', async () => {
+  config.siteKey = undefined;
+  config.next = '';
+  actions.magic.mockReset().mockResolvedValue({ success: 'magic_link_sent' });
+  render(<LoginClient emailOtpEnabled={false} magicLinkEnabled />);
+
+  expect(screen.queryByLabelText('password')).toBeNull();
+  fireEvent.change(screen.getByLabelText('email'), { target: { value: 'user@example.test' } });
+  const form = screen.getByRole('button', { name: 'magic_link' }).closest('form');
+  if (!form) throw new Error('Magic Link form missing');
+  await act(async () => {
+    fireEvent.submit(form);
+  });
+  expect(screen.getByRole('heading', { name: 'magic_link_check_email' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'resend_email' })).toBeTruthy();
+  expect(screen.queryByLabelText('email_otp_label')).toBeNull();
+  expect(screen.queryByLabelText('password')).toBeNull();
 });
 
 describe('CAPTCHA-free form retry', () => {
@@ -220,17 +286,14 @@ describe('CAPTCHA token ownership', () => {
   it('requires a fresh token in the magic-link form when a site key is configured', () => {
     config.siteKey = 'test-site-key';
     config.next = '';
-    render(<LoginPage />);
+    render(<LoginClient emailOtpEnabled={false} magicLinkEnabled />);
     const magicButton = screen.getByRole('button', { name: 'magic_link' });
     const magicForm = magicButton.closest('form');
     if (!magicForm) throw new Error('Magic form missing');
     expect(magicForm.querySelector('input[name="captchaToken"]')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('email'), { target: { value: 'user@example.test' } });
     expect(magicButton).toHaveProperty('disabled', true);
-    const widgets = screen.getAllByTestId('turnstile');
-    fireEvent.click(widgets[0]!);
-    expect(magicButton).toHaveProperty('disabled', true);
-    fireEvent.click(widgets[1]!);
+    fireEvent.click(screen.getByTestId('turnstile'));
     expect(magicButton).toHaveProperty('disabled', false);
     expect(new FormData(magicForm).get('captchaToken')).toBe('fresh-token');
   });

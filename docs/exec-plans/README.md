@@ -1,11 +1,14 @@
 # Execution Plan Lifecycle
 
 [Remediación PostgreSQL y Supabase del 27 de noviembre](active/2026-11-27-remediacion-postgresql-supabase.md).
-Orden, criterios de cierre y prompts por tarea. El primer lote propuesto corrige DB-01 en local.
+Correcciones entregadas en local y Cloud. El plan conserva la cobertura residual
+de T3 y las condiciones de retorno de T6. El
+[estado de entrega y pendientes](../audits/2026-11-30-iroko-delivery-and-followups.md)
+incluye el seguimiento operativo de Resend bajo la familia 008.
 
 [Cierre del QA humano de acceso y cuenta](active/2026-11-26-cierre-qa-acceso-cuenta.md)
-organiza las correcciones propuestas para la próxima sesión y sus comprobaciones
-pendientes.
+conserva los recorridos de acceso, cuenta e invitaciones con resultados por
+entorno y comprobaciones pendientes en su bitácora.
 
 ## Inventario autoritativo de cierre — 2026-11-17
 
