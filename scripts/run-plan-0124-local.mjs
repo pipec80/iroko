@@ -812,24 +812,26 @@ export async function preflightOwnedLogin(siteUrl, scratchBase, request = fetch,
   if (origin.protocol !== 'http:' || !isLoopback(origin.hostname) || origin.port !== '3000')
     throw new Error('Login preflight requires the owned local application origin');
   const started = Date.now();
-  let status = null;
   let outcome = 'failed';
   try {
     const response = await request(new URL('/es/login', origin), {
       redirect: 'manual',
       signal: AbortSignal.any([AbortSignal.timeout(120_000), ...(signal ? [signal] : [])]),
     });
-    status = response.status;
     await response.arrayBuffer();
-    if (status !== 200) throw new Error('Owned login route returned non-200 status');
+    if (response.status !== 200) throw new Error('Owned login route returned non-200 status');
     outcome = 'ready';
   } finally {
     writeFileSync(
       resolve(scratchBase, 'login-preflight.json'),
-      JSON.stringify({ elapsedMs: Date.now() - started, status, outcome }, null, 2),
+      JSON.stringify(
+        { elapsedMs: Date.now() - started, status: outcome === 'ready' ? 200 : null, outcome },
+        null,
+        2,
+      ),
     );
   }
-  console.log(`Owned login preflight: ${status} in ${Date.now() - started}ms`);
+  console.log(`Owned login preflight: 200 in ${Date.now() - started}ms`);
 }
 
 /** Keep only fixed diagnostic labels from the owned Next server, never raw logs or env values. */
