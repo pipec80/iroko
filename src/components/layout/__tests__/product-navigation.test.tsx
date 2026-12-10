@@ -162,9 +162,11 @@ describe('product navigation consumers', () => {
     expect(drawer.getByRole('link', { name: es.Navigation.nav_members })).toBeDefined();
     expect(drawer.queryByRole('link', { name: es.Navigation.nav_activity })).toBeNull();
     expect(drawer.queryByRole('link', { name: es.Navigation.nav_projects })).toBeNull();
+    expect(drawer.queryByRole('link', { name: `${appConfig.brand} Robot` })).toBeNull();
   });
 
   it('blocks the Projects shortcut while disabled and preserves its enabled destination', () => {
+    appConfig.features.projects = false;
     const { rerender } = render(navigation());
     expect(screen.queryByRole('link', { name: es.Navigation.nav_projects })).toBeNull();
     fireEvent.keyDown(document, { key: 'p', ctrlKey: true, shiftKey: true });

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { createServerClient } from '@supabase/ssr';
 import { NextRequest } from 'next/server';
 
 type CookieWriter = (
@@ -45,7 +46,7 @@ vi.mock('@/env', () => ({
 }));
 
 vi.mock('@/config/app.config', () => ({
-  appConfig: { features: { onboarding: true } },
+  appConfig: { features: { onboarding: true, saml: false } },
 }));
 
 import { appConfig } from '@/config/app.config';
@@ -97,6 +98,100 @@ describe('updateSession', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     appConfig.features.onboarding = true;
+    appConfig.features.saml = false;
+  });
+
+  it('keeps the browser user agent when the proxy refreshes a session', async () => {
+    mockSession();
+    const userAgent = 'Mozilla/5.0 (iPhone)';
+    const request = new NextRequest('http://localhost:3000/es/dashboard', {
+      headers: { 'user-agent': userAgent },
+    });
+
+    await updateSession(request);
+
+    expect(vi.mocked(createServerClient).mock.calls[0]?.[2]?.global?.headers).toEqual({
+      'User-Agent': userAgent,
+    });
+  });
+
+  describe('existing SAML sessions', () => {
+    beforeEach(() => {
+      mocks.getClaims.mockResolvedValue({
+        data: {
+          claims: {
+            sub: 'saml-user',
+            app_metadata: { providers: ['sso:organization-provider'] },
+          },
+        },
+      });
+      mocks.signOut.mockResolvedValue({ error: null });
+    });
+
+    it('allows the dashboard only when the organization still admits the session', async () => {
+      appConfig.features.saml = true;
+      mocks.rpc.mockResolvedValue({ data: 'member', error: null });
+
+      const result = await updateSession(makeRequest('/es/dashboard'));
+
+      expect(result.status).toBe(200);
+      expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith('saml_admission_status', {
+        p_invitation_token: '',
+      });
+      expect(mocks.signOut).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['membership removed', { data: 'denied', error: null }],
+      ['admission check failed', { data: null, error: { code: 'PGRST000' } }],
+    ])('closes the browser session when %s', async (_reason, admission) => {
+      appConfig.features.saml = true;
+      mocks.rpc.mockResolvedValue(admission);
+      mocks.signOut.mockImplementationOnce(async () => {
+        mocks.writeCookies?.(
+          [{ name: 'auth-session', value: '', options: { path: '/', httpOnly: true } }],
+          { 'Cache-Control': 'private, no-cache, no-store, must-revalidate, max-age=0' },
+        );
+        return { error: null };
+      });
+
+      const result = await updateSession(makeRequest('/es/dashboard'));
+
+      expect(result.status).toBe(307);
+      expect(result.headers.get('location')).toBe(
+        'http://localhost:3000/es/login?error=saml_admission_required',
+      );
+      expect(result.cookies.get('auth-session')?.value).toBe('');
+      expect(result.headers.get('cache-control')).toContain('no-store');
+      expect(mocks.signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' });
+    });
+
+    it('closes an old SAML session while the feature is turned off', async () => {
+      const result = await updateSession(makeRequest('/es/dashboard'));
+
+      expect(result.status).toBe(307);
+      expect(result.headers.get('location')).toContain('error=saml_admission_required');
+      expect(mocks.rpc).not.toHaveBeenCalled();
+      expect(mocks.signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' });
+    });
+
+    it('blocks the dashboard and keeps the login notice visible during a service outage', async () => {
+      appConfig.features.saml = true;
+      mocks.rpc.mockRejectedValueOnce(new Error('admission service unavailable'));
+      mocks.signOut.mockRejectedValueOnce(new Error('sign-out service unavailable'));
+
+      const denied = await updateSession(makeRequest('/es/dashboard'));
+      expect(denied.headers.get('location')).toBe(
+        'http://localhost:3000/es/login?error=saml_admission_required',
+      );
+      expect(denied.headers.get('cache-control')).toBe('private, no-store');
+      expect(mocks.signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' });
+
+      const login = await updateSession(makeRequest('/es/login?error=saml_admission_required'));
+      expect(login.status).toBe(200);
+      expect(login.headers.get('location')).toBeNull();
+      expect(mocks.rpc).toHaveBeenCalledOnce();
+    });
   });
 
   it('provisions a pending organization before opening the dashboard', async () => {

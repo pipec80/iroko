@@ -4,7 +4,16 @@ import { expect, test } from '@playwright/test';
 import { requireUserUuid, withAuthCleanup } from '../local-auth-cleanup';
 import { generateTotp } from '../totp';
 import { isCloudBrowserTarget } from '../cloud-protection';
-import { createConfirmedUser, execSqlAsPostgres, SUPABASE_URL, uniqueEmail } from './helpers';
+import {
+  createConfirmedUser,
+  execSqlAsPostgres,
+  fetchLatestMessageTo,
+  SUPABASE_URL,
+  uniqueEmail,
+} from './helpers';
+
+const useEmailOtp = process.env.AUTH_EMAIL_OTP_ENABLED === 'true';
+if (useEmailOtp) test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 
 test('MFA recovery resets the lost factor, requires reauthentication and survives reload', async ({
   page,
@@ -50,8 +59,21 @@ test('MFA recovery resets the lost factor, requires reauthentication and survive
       // Separate browser session starts at AAL1 and cannot pass the MFA guard.
       await page.goto('/es/login');
       await page.locator('input[name="email"][type="email"]').fill(email);
-      await page.locator('input[name="password"]').fill(password);
-      await page.getByRole('button', { name: /iniciar sesión/i }).click();
+      if (useEmailOtp) {
+        await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+        const { otp } = await fetchLatestMessageTo(request, email, 15_000, 'code');
+        if (!otp) throw new Error('Mailpit did not deliver the MFA fixture an email code');
+        await page
+          .getByRole('textbox', { name: 'Código de 8 dígitos' })
+          .fill(otp)
+          .catch(() => {
+            throw new Error('Could not fill the MFA fixture email code');
+          });
+        await page.getByRole('button', { name: 'Verificar código' }).click();
+      } else {
+        await page.locator('input[name="password"]').fill(password);
+        await page.getByRole('button', { name: /iniciar sesión/i }).click();
+      }
       await expect(page.locator('#code')).toBeVisible();
       await page.getByRole('button', { name: /código de recuperación/i }).click();
       await page.locator('#recovery-code').fill(code);
@@ -60,12 +82,12 @@ test('MFA recovery resets the lost factor, requires reauthentication and survive
         .filter({ has: page.locator('#recovery-code') })
         .getByRole('button', { name: /verificar|recuperar/i })
         .click();
-      await expect(page).toHaveURL(/\/es\/login\?recovered=1/);
+      await expect(page).toHaveURL(/\/es\/login\?recovered=1/, { timeout: 20_000 });
       await expect(page.getByRole('status')).toContainText('Inicia sesión');
       await page.locator('input[name="email"][type="email"]').fill(email);
       await page.locator('input[name="password"]').fill(password);
       await page.getByRole('button', { name: /iniciar sesión/i }).click();
-      await expect(page).toHaveURL(/\/es\/dashboard\/account/);
+      await expect(page).toHaveURL(/\/es\/dashboard\/account/, { timeout: 20_000 });
       await expect(page.locator('#current_password')).toBeVisible();
       await expect(page.getByText(/códigos disponibles/i)).toHaveCount(0);
       await page.reload();

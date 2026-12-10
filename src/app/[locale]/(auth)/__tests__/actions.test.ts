@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 
 // vi.hoisted() garantiza que las referencias estén disponibles cuando vi.mock() es hoisted
 const mocks = vi.hoisted(() => ({
@@ -8,18 +8,26 @@ const mocks = vi.hoisted(() => ({
   resetPasswordForEmail: vi.fn(),
   updateUser: vi.fn(),
   resend: vi.fn(),
+  verifyOtp: vi.fn(),
   listFactors: vi.fn(),
   mfaChallenge: vi.fn(),
   mfaVerify: vi.fn(),
   getClaims: vi.fn(),
   rpc: vi.fn(),
+  adminRpc: vi.fn(),
+  readEmailOtpContext: vi.fn(),
+  writeEmailOtpContext: vi.fn(),
+  clearEmailOtpContext: vi.fn(),
+  scheduleWelcomeEmail: vi.fn(),
+  emailOtpEnabled: vi.fn(),
   recoverMfa: vi.fn(),
   redirect: vi.fn(),
   captureServer: vi.fn(),
+  commitSession: vi.fn(),
 }));
 
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: vi.fn().mockResolvedValue({
+vi.mock('@/lib/supabase/server', () => {
+  const supabase = {
     auth: {
       signUp: mocks.signUp,
       signInWithPassword: mocks.signInWithPassword,
@@ -27,6 +35,7 @@ vi.mock('@/lib/supabase/server', () => ({
       resetPasswordForEmail: mocks.resetPasswordForEmail,
       updateUser: mocks.updateUser,
       resend: mocks.resend,
+      verifyOtp: mocks.verifyOtp,
       getClaims: mocks.getClaims,
       mfa: {
         listFactors: mocks.listFactors,
@@ -35,7 +44,26 @@ vi.mock('@/lib/supabase/server', () => ({
       },
     },
     rpc: mocks.rpc,
-  }),
+  };
+  return {
+    createClient: vi.fn().mockResolvedValue(supabase),
+    createStagedClient: vi.fn().mockResolvedValue({ supabase, commitSession: mocks.commitSession }),
+  };
+});
+
+vi.mock('@/lib/supabase/admin', () => ({
+  createAdminClient: () => ({ rpc: mocks.adminRpc }),
+}));
+
+vi.mock('@/lib/auth/email-otp-context', () => ({
+  emailOtpEnabled: mocks.emailOtpEnabled,
+  readEmailOtpContext: mocks.readEmailOtpContext,
+  writeEmailOtpContext: mocks.writeEmailOtpContext,
+  clearEmailOtpContext: mocks.clearEmailOtpContext,
+}));
+
+vi.mock('@/lib/auth/welcome-email', () => ({
+  scheduleWelcomeEmail: mocks.scheduleWelcomeEmail,
 }));
 
 vi.mock('@/lib/auth/recover-mfa', () => ({ recoverMfa: mocks.recoverMfa }));
@@ -73,12 +101,17 @@ import { appConfig } from '@/config/app.config';
 import {
   signUpAction,
   signInAction,
+  requestPhoneMfaChallengeAction,
+  requestPhoneOtpAction,
+  verifyPhoneOtpAction,
   verifyMfaAction,
   verifyRecoveryAction,
   magicLinkAction,
   forgotPasswordAction,
   updatePasswordAction,
   resendConfirmationAction,
+  verifySignupEmailOtpAction,
+  verifyLoginEmailOtpAction,
 } from '../actions';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -344,6 +377,10 @@ describe('verifyMfaAction', () => {
     mockRedirectThrows();
     mocks.getClaims.mockResolvedValue({ data: { claims: { sub: 'user-1', app_metadata: {} } } });
     appConfig.features.onboarding = true;
+    mocks.listFactors.mockResolvedValue({
+      data: { all: [{ id: 'factor-1', status: 'verified', factor_type: 'totp' }] },
+      error: null,
+    });
   });
 
   describe('validation', () => {
@@ -445,6 +482,150 @@ describe('verifyMfaAction', () => {
   });
 });
 
+describe('phone MFA', () => {
+  const challengeId = 'a9fed8f0-7122-4c07-8e45-5c0aff210003';
+  const factorId = 'own-phone';
+  const form = makeFormData({ factorId, challengeId, code: '123456' });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    appConfig.features.phoneMfa = true;
+    mocks.listFactors.mockResolvedValue({
+      data: { all: [{ id: factorId, status: 'verified', factor_type: 'phone' }] },
+      error: null,
+    });
+    mocks.mfaChallenge.mockResolvedValue({ data: { id: challengeId }, error: null });
+    mocks.mfaVerify.mockResolvedValue({ error: { code: 'mfa_verification_failed' } });
+  });
+
+  afterEach(() => {
+    appConfig.features.phoneMfa = false;
+  });
+
+  it('requires an enabled, owned phone factor before sending', async () => {
+    await expect(
+      requestPhoneMfaChallengeAction(PREV, makeFormData({ factorId: 'foreign' })),
+    ).resolves.toEqual({ error: 'mfa_challenge_failed' });
+    expect(mocks.mfaChallenge).not.toHaveBeenCalled();
+    await expect(requestPhoneMfaChallengeAction(PREV, form)).resolves.toEqual({
+      mfaChallengeId: challengeId,
+      mfaFactorId: factorId,
+    });
+    expect(mocks.mfaChallenge).toHaveBeenCalledWith({ factorId, channel: 'sms' });
+    appConfig.features.phoneMfa = false;
+    await expect(requestPhoneMfaChallengeAction(PREV, form)).resolves.toEqual({
+      error: 'mfa_challenge_failed',
+    });
+    expect(mocks.mfaChallenge).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the previous challenge and never sends SMS on verify or retry', async () => {
+    await expect(
+      verifyMfaAction(PREV, makeFormData({ factorId, code: '123456' })),
+    ).resolves.toEqual({ error: 'mfa_challenge_failed' });
+    expect(mocks.mfaVerify).not.toHaveBeenCalled();
+    await expect(verifyMfaAction(PREV, form)).resolves.toEqual({ error: 'invalid_mfa_code' });
+    expect(mocks.mfaVerify).toHaveBeenCalledWith({ factorId, challengeId, code: '123456' });
+    expect(mocks.mfaChallenge).not.toHaveBeenCalled();
+  });
+});
+
+describe('phone OTP', () => {
+  const phone = '+15555550131';
+  const user = {
+    id: 'existing-user',
+    email_confirmed_at: 'fixture',
+    phone_confirmed_at: 'fixture',
+  };
+  const form = makeFormData({
+    phone,
+    code: '123456',
+    next: '/es/auth/accept-invitation?token=fixture',
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    appConfig.features.phoneOtp = true;
+    mocks.adminRpc.mockResolvedValue({ data: user.id, error: null });
+    mocks.signInWithOtp.mockResolvedValue({ error: null });
+    mocks.verifyOtp.mockResolvedValue({ data: { user, session: {} }, error: null });
+    mocks.listFactors.mockResolvedValue({ data: { all: [] }, error: null });
+  });
+
+  afterEach(() => {
+    appConfig.features.phoneOtp = false;
+  });
+
+  it('keeps the actions closed when disabled', async () => {
+    appConfig.features.phoneOtp = false;
+    await expect(requestPhoneOtpAction(PREV, form)).resolves.toEqual({
+      error: 'phone_otp_unavailable',
+    });
+    await expect(verifyPhoneOtpAction(PREV, form)).resolves.toEqual({
+      error: 'phone_otp_unavailable',
+    });
+    expect(mocks.adminRpc).not.toHaveBeenCalled();
+  });
+
+  it('acknowledges eligible and ineligible requests alike and always disables native signup', async () => {
+    const eligible = await requestPhoneOtpAction(
+      PREV,
+      makeFormData({ phone: '+1 (555) 555-0131', captchaToken: 'captcha' }),
+    );
+    mocks.adminRpc.mockResolvedValue({ data: null, error: null });
+    await expect(requestPhoneOtpAction(PREV, form)).resolves.toEqual(eligible);
+    expect(eligible).toEqual({ success: 'phone_otp_sent' });
+    expect(mocks.signInWithOtp).toHaveBeenCalledExactlyOnceWith({
+      phone,
+      options: { channel: 'sms', shouldCreateUser: false, captchaToken: 'captcha' },
+    });
+    await expect(
+      requestPhoneOtpAction(PREV, makeFormData({ phone: '955550131' })),
+    ).resolves.toEqual({ error: 'invalid_phone' });
+  });
+
+  it('keeps the same acknowledgement when the SMS transport throws', async () => {
+    mocks.signInWithOtp.mockRejectedValueOnce(new Error('transport unavailable'));
+
+    await expect(requestPhoneOtpAction(PREV, form)).resolves.toEqual({
+      success: 'phone_otp_sent',
+    });
+    expect(mocks.signInWithOtp).toHaveBeenCalledOnce();
+  });
+
+  it('commits the same confirmed account, retains invitation and requires its enrolled TOTP', async () => {
+    mocks.listFactors.mockResolvedValue({
+      data: { all: [{ id: 'factor-1', status: 'verified', factor_type: 'totp' }] },
+      error: null,
+    });
+    await expect(verifyPhoneOtpAction(PREV, form)).resolves.toEqual({
+      success: 'mfa_required',
+      mfaFactorId: 'factor-1',
+      mfaNext: '/es/auth/accept-invitation?token=fixture',
+    });
+    expect(mocks.verifyOtp).toHaveBeenCalledExactlyOnceWith({
+      phone,
+      token: '123456',
+      type: 'sms',
+    });
+    expect(mocks.adminRpc).toHaveBeenCalledTimes(2);
+    expect(mocks.commitSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('discards staged cookies when eligibility changes or native verification returns another account', async () => {
+    mocks.adminRpc
+      .mockResolvedValueOnce({ data: user.id, error: null })
+      .mockResolvedValueOnce({ data: 'other-user', error: null });
+    await expect(verifyPhoneOtpAction(PREV, form)).resolves.toEqual({ error: 'invalid_phone_otp' });
+    mocks.verifyOtp.mockResolvedValue({
+      data: { user: { ...user, id: 'other-user' }, session: {} },
+      error: null,
+    });
+    await expect(verifyPhoneOtpAction(PREV, form)).resolves.toEqual({ error: 'invalid_phone_otp' });
+    expect(mocks.commitSession).not.toHaveBeenCalled();
+  });
+});
+
 // ─── verifyRecoveryAction ────────────────────────────────────────────────────
 
 describe('verifyRecoveryAction', () => {
@@ -514,7 +695,29 @@ describe('magicLinkAction', () => {
       }),
     );
   });
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.adminRpc.mockResolvedValue({ data: 'confirmed', error: null });
+    mocks.emailOtpEnabled.mockReturnValue(false);
+  });
+
+  it('resends signup instead of rotating the password of a pending account', async () => {
+    const invite = `/es/auth/accept-invitation?token=${'a'.repeat(64)}`;
+    mocks.adminRpc.mockResolvedValue({ data: 'pending', error: null });
+    mocks.resend.mockResolvedValue({ error: null });
+
+    await expect(
+      magicLinkAction(PREV, makeFormData({ email: 'ana@example.com', next: invite })),
+    ).resolves.toEqual({ success: 'magic_link_sent' });
+    expect(mocks.signInWithOtp).not.toHaveBeenCalled();
+    expect(mocks.resend).toHaveBeenCalledWith({
+      email: 'ana@example.com',
+      type: 'signup',
+      options: {
+        emailRedirectTo: `http://localhost:3000/es/auth/confirm?next=${encodeURIComponent(invite)}`,
+      },
+    });
+  });
 
   it('returns fieldErrors for invalid email', async () => {
     const fd = makeFormData({ email: 'not-an-email' });
@@ -580,6 +783,73 @@ describe('magicLinkAction', () => {
   });
 });
 
+describe('email OTP verification', () => {
+  const code = '01234567';
+  const invite = `/es/auth/accept-invitation?token=${'b'.repeat(64)}`;
+  const user = { id: 'fixture-user', email: 'ana@example.com' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.emailOtpEnabled.mockReturnValue(true);
+    mocks.readEmailOtpContext.mockResolvedValue({ email: user.email, next: invite, locale: 'es' });
+    mocks.adminRpc.mockResolvedValue({ data: 'pending', error: null });
+    mocks.verifyOtp.mockResolvedValue({ data: { user, session: {} }, error: null });
+    mocks.listFactors.mockResolvedValue({ data: { all: [] } });
+  });
+
+  it('rejects direct calls to both code actions when the feature is disabled', async () => {
+    mocks.emailOtpEnabled.mockReturnValue(false);
+    const fields = makeFormData({ code });
+    await expect(verifySignupEmailOtpAction(PREV, fields)).resolves.toEqual({
+      error: 'email_otp_unavailable',
+    });
+    await expect(verifyLoginEmailOtpAction(PREV, fields)).resolves.toEqual({
+      error: 'email_otp_unavailable',
+    });
+    expect(mocks.verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it('verifies signup for the server-bound email and finishes the original invitation', async () => {
+    await expect(
+      verifySignupEmailOtpAction(
+        PREV,
+        makeFormData({ code, email: 'other@example.com', next: 'https://evil.example' }),
+      ),
+    ).resolves.toEqual({ documentRedirect: invite });
+    expect(mocks.verifyOtp).toHaveBeenCalledWith({
+      email: user.email,
+      token: code,
+      type: 'signup',
+    });
+    expect(mocks.scheduleWelcomeEmail).toHaveBeenCalledExactlyOnceWith(user);
+  });
+
+  it('verifies login for confirmed accounts using the native login type without a welcome email', async () => {
+    mocks.adminRpc.mockResolvedValue({ data: 'confirmed', error: null });
+    await expect(verifyLoginEmailOtpAction(PREV, makeFormData({ code }))).resolves.toEqual({
+      documentRedirect: invite,
+    });
+    expect(mocks.verifyOtp).toHaveBeenCalledWith({
+      email: user.email,
+      token: code,
+      type: 'magiclink',
+    });
+    expect(mocks.scheduleWelcomeEmail).not.toHaveBeenCalled();
+  });
+
+  it('keeps the same public acknowledgement for missing and confirmed recipients', async () => {
+    const email = makeFormData({ email: user.email });
+    mocks.adminRpc
+      .mockResolvedValueOnce({ data: 'missing', error: null })
+      .mockResolvedValueOnce({ data: 'confirmed', error: null });
+    mocks.signInWithOtp.mockResolvedValue({ error: null });
+    await expect(magicLinkAction(PREV, email)).resolves.toEqual({ success: 'magic_link_sent' });
+    expect(mocks.signInWithOtp).not.toHaveBeenCalled();
+    await expect(magicLinkAction(PREV, email)).resolves.toEqual({ success: 'magic_link_sent' });
+    expect(mocks.signInWithOtp).toHaveBeenCalledOnce();
+  });
+});
+
 // ─── forgotPasswordAction ────────────────────────────────────────────────────
 
 describe('forgotPasswordAction', () => {
@@ -592,6 +862,8 @@ describe('forgotPasswordAction', () => {
   });
 
   it('sends the reset link with redirect to /auth/confirm → /reset-password', async () => {
+    mocks.emailOtpEnabled.mockReturnValue(true);
+    mocks.adminRpc.mockResolvedValue({ data: 'confirmed', error: null });
     mocks.resetPasswordForEmail.mockResolvedValue({ error: null });
 
     const fd = makeFormData({ email: 'ana@example.com' });
@@ -601,18 +873,30 @@ describe('forgotPasswordAction', () => {
     expect(mocks.resetPasswordForEmail).toHaveBeenCalledWith(
       'ana@example.com',
       expect.objectContaining({
-        redirectTo: expect.stringContaining('/auth/confirm?next=/es/reset-password'),
+        redirectTo: 'http://localhost:3000/es/auth/confirm?next=/es/reset-password',
       }),
     );
   });
 
-  it('returns the Supabase error code when sending fails', async () => {
+  it('returns the Supabase error code when sending fails with email OTP disabled', async () => {
+    mocks.emailOtpEnabled.mockReturnValue(false);
     mocks.resetPasswordForEmail.mockResolvedValue({ error: { code: 'over_request_rate_limit' } });
 
     const fd = makeFormData({ email: 'ana@example.com' });
     const result = await forgotPasswordAction(PREV, fd);
 
     expect(result.error).toBe('over_request_rate_limit');
+  });
+
+  it('acknowledges recovery requests when email OTP is enabled and the provider rejects delivery', async () => {
+    mocks.emailOtpEnabled.mockReturnValue(true);
+    mocks.adminRpc.mockResolvedValue({ data: 'confirmed', error: null });
+    mocks.resetPasswordForEmail.mockResolvedValue({ error: { code: 'over_request_rate_limit' } });
+
+    await expect(
+      forgotPasswordAction(PREV, makeFormData({ email: 'ana@example.com' })),
+    ).resolves.toEqual({ success: 'reset_link_sent' });
+    expect(mocks.resetPasswordForEmail).toHaveBeenCalledOnce();
   });
 });
 
@@ -675,7 +959,10 @@ describe('updatePasswordAction', () => {
 // ─── resendConfirmationAction ────────────────────────────────────────────────
 
 describe('resendConfirmationAction', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.emailOtpEnabled.mockReturnValue(false);
+  });
 
   it('returns invalid_email for malformed input', async () => {
     const fd = makeFormData({ email: 'nope' });

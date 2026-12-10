@@ -1,4 +1,5 @@
 import { getLocale, getTranslations } from 'next-intl/server';
+import { headers } from 'next/headers';
 
 import { listMySessions } from '@/app/[locale]/dashboard/account/actions';
 import { createClient } from '@/lib/supabase/server';
@@ -10,17 +11,19 @@ export async function SessionsTab() {
   const { data: claimsData } = await supabase.auth.getClaims();
   const sessionId = claimsData?.claims.session_id;
   const currentSessionId = typeof sessionId === 'string' ? sessionId : null;
-  const [sessions, t, tErrors, locale] = await Promise.all([
+  const [sessions, t, tErrors, locale, requestHeaders] = await Promise.all([
     listMySessions(),
     getTranslations('Settings.sessions'),
     getTranslations('Settings.errors'),
     getLocale(),
+    headers(),
   ]);
 
   return (
     <SessionsTabClient
       sessions={sessions}
       currentSessionId={currentSessionId}
+      currentUserAgent={requestHeaders.get('user-agent')}
       locale={locale}
       labels={{
         heading: t('heading'),

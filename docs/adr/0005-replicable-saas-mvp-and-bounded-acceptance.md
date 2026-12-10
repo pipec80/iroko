@@ -87,6 +87,15 @@ URL directa o acciones de aplicación no autorizadas. Mantener RLS/grants y cont
 de recursos existentes. Si siguen accesibles/ofrecidos, sus P0/P1 vuelven a bloquear
 esa configuración. No borrar datos ni esquemas para simular desactivación.
 
+### Disponibilidad acordada el 8 de diciembre de 2026
+
+El propietario acordó ofrecer Proyectos/Markdown y la vertical Robot en la
+configuración común de Iroko, con la misma navegación en QA y en el build
+normal. Esta decisión sustituye la exclusión de ambos módulos indicada arriba.
+El QA funcional de la vertical y del editor conserva sus propios criterios y
+evidencias. Se mantienen los controles de acceso por organización en rutas,
+acciones y datos. La publicación a otros entornos requiere su entrega propia.
+
 ### Herramientas y evidencia
 
 El runner development/webpack del editor sale del camino crítico. Se conserva

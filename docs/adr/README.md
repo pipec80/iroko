@@ -1,5 +1,8 @@
 # Architecture Decision Records
 
+El [estado de entrega del 30 de noviembre](../audits/2026-11-30-iroko-delivery-and-followups.md)
+enlaza la evidencia reciente con los ADR 0003, 0005 y 0006.
+
 ## Enmienda vigente — 2026-11-17
 
 ADR0005 conserva su decisión original y añade la enmienda explícita del propietario:

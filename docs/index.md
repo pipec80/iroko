@@ -1,5 +1,13 @@
 # Iroko Engineering Documentation
 
+[Configuración y QA de acceso de Iroko](history/ContinuidadSupabase/06-configuracion-y-qa-acceso.md)
+reúne los perfiles de contraseña, MFA, OTP y enlace por correo, y el recorrido local de SAML.
+
+[Plan del entorno QA en preview.chelipe.com](exec-plans/active/2026-12-01-entorno-qa-preview.md) (propuesta pendiente de aprobación).
+
+[Estado de entrega y pendientes al 30 de noviembre](audits/2026-11-30-iroko-delivery-and-followups.md)
+reúne remediación de base de datos, release 1.9.0, dependencias y siguientes comprobaciones.
+
 [Plan de cierre del QA humano de acceso y cuenta](exec-plans/active/2026-11-26-cierre-qa-acceso-cuenta.md)
 consolida la pasada local del 26 de noviembre y enlaza su ejecución y evidencia.
 
@@ -199,6 +207,7 @@ plan directory or parallel status inventory is introduced.
 - [Email queue worker runbook](runbooks/email-queue.md)
 - [Webhook safe delivery transition runbook](runbooks/webhook-safe-delivery.md)
 - [Sentry tunnel Cloud smoke check runbook](runbooks/sentry-tunnel-smoke.md)
+- [Custom domain onboarding runbook](runbooks/custom-domain-onboarding.md)
 
 ## Execution support
 

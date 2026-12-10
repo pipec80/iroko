@@ -5,6 +5,7 @@ import { appConfig } from '@/config/app.config';
 import { env } from '@/env';
 import { routing } from '@/i18n/routing';
 import { invitationReturn } from '@/lib/auth/invitation-return';
+import { hasSamlProvider } from '@/lib/auth/saml-entry';
 import type { Database } from '@/types/database';
 
 /** Subset of the Supabase JWT claims the edge guard reads. */
@@ -97,10 +98,13 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     return response;
   }
 
+  // Supabase updates the session's device metadata when it refreshes a token.
+  const userAgent = request.headers.get('user-agent');
   const supabase = createServerClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      ...(userAgent ? { global: { headers: { 'User-Agent': userAgent } } } : {}),
       cookies: {
         getAll() {
           return request.cookies.getAll();
@@ -161,6 +165,26 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     url.search = '';
     url.searchParams.set('next', `${request.nextUrl.pathname}${request.nextUrl.search}`);
     return redirectWithSession(url);
+  }
+
+  const samlSession = hasSamlProvider(claims?.app_metadata);
+  if (protectedRoute && samlSession) {
+    const admission =
+      appConfig.features.saml ?
+        await supabase.rpc('saml_admission_status', { p_invitation_token: '' }).then(
+          (result) => result,
+          () => null,
+        )
+      : null;
+    if (admission?.error || admission?.data !== 'member') {
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => null);
+      const url = request.nextUrl.clone();
+      url.pathname = `/${locale}/login`;
+      url.search = '?error=saml_admission_required';
+      const response = redirectWithSession(url);
+      response.headers.set('Cache-Control', 'private, no-store');
+      return response;
+    }
   }
 
   // MFA (AAL2) enforcement. A user with a verified factor who signed in with a
@@ -287,7 +311,17 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   // starting with /dashboard) never sees it. This is the request that actually
   // runs the middleware for a fresh login, so it must pick the right destination
   // itself instead of relying on a second pass that never happens.
-  if (claims && !mfaPending && (isRoot(pathWithoutLocale) || isAuthOnly(pathWithoutLocale))) {
+  // A failed sign-out can leave cookies behind. Keep the SAML denial visible on Login.
+  const samlDenial =
+    samlSession &&
+    pathWithoutLocale === '/login' &&
+    request.nextUrl.searchParams.get('error') === 'saml_admission_required';
+  if (
+    claims &&
+    !mfaPending &&
+    !samlDenial &&
+    (isRoot(pathWithoutLocale) || isAuthOnly(pathWithoutLocale))
+  ) {
     const invitation =
       pathWithoutLocale === '/login' || pathWithoutLocale === '/signup' ?
         invitationReturn(request.nextUrl.searchParams.get('next'), locale)

@@ -80,6 +80,23 @@
     "quick_robot_desc": "Procesamiento con IA"
   },
   "Auth": {
+    "phone_otp_sign_in": "Entrar con un código SMS",
+    "phone_otp_phone": "Teléfono con código de país",
+    "phone_otp_sent": "Si el número está habilitado para iniciar sesión, recibirás un código.",
+    "phone_otp_label": "Código SMS de 6 dígitos",
+    "mfa_phone_desc": "Envía un código por SMS a tu teléfono verificado e ingrésalo aquí.",
+    "mfa_method": "Método de verificación",
+    "mfa_phone": "Mensaje de texto",
+    "mfa_authenticator": "Aplicación de autenticación",
+    "mfa_send_sms": "Enviar código por SMS",
+    "mfa_resend_sms": "Reenviar código por SMS",
+    "saml_sign_in": "Entrar con SSO de empresa",
+    "saml_organization": "Identificador de la organización",
+    "saml_continue": "Continuar con SSO",
+    "saml_unavailable": "No pudimos iniciar la sesión de empresa. Verifica el identificador o vuelve al login.",
+    "saml_admission_required": "Necesitas una invitación vigente o acceso a la organización de ese proveedor.",
+    "passkey_sign_in": "Entrar con una clave de acceso",
+    "passkey_sign_in_failed": "No pudimos usar la clave de acceso. Puedes entrar con otro método.",
     "login_title": "Vuelve a tu tronco.",
     "login_desc": "Ingresa tus credenciales para acceder a tu workspace.",
     "signup_title": "Crea tu cuenta",
@@ -93,7 +110,7 @@
     "show_password": "Mostrar contraseña",
     "hide_password": "Ocultar contraseña",
     "forgot_password": "¿Olvidaste tu contraseña?",
-    "magic_link": "Enviar enlace mágico",
+    "magic_link": "Enviar enlace de acceso",
     "or_continue_with": "O continúa con",
     "already_have_account": "¿Ya tienes una cuenta? {login}",
     "terms_privacy": "Al continuar, aceptas nuestros <terms>Términos de servicio</terms> y nuestra <privacy>Política de privacidad</privacy>.",
@@ -121,9 +138,21 @@
     "new_password": "Nueva contraseña",
     "confirm_password": "Confirma la contraseña",
     "update_password": "Actualizar contraseña",
-    "magic_link_sent": "Si podemos enviarte un enlace mágico, llegará a tu correo en unos minutos.",
-    "reset_link_sent": "Te enviamos un enlace para restablecer tu contraseña. Revisa tu correo.",
+    "magic_link_sent": "Si tu cuenta puede recibir un enlace de acceso, llegará en breve. Ábrelo para iniciar sesión.",
+    "magic_link_check_email": "Revisa tu correo",
+    "reset_link_sent": "Si podemos enviarte un enlace para restablecer tu contraseña, llegará a tu correo.",
+    "confirmation_code_resend_requested": "Si podemos reenviarte un código, llegará a tu correo. Espera un momento antes de volver a solicitarlo.",
     "confirmation_resent": "Correo de confirmación reenviado.",
+    "email_otp_continue": "Continuar",
+    "email_otp_use_password": "Ingresar con contraseña",
+    "email_otp_send": "Enviar correo de acceso",
+    "email_otp_sent": "Revisa tu correo. Si tu cuenta puede recibir un código, llegará en breve.",
+    "email_otp_use_magic_link": "Usar enlace mágico",
+    "email_otp_magic_link_help": "Abre el correo de acceso y pulsa Iniciar sesión si aparece el enlace.",
+    "confirmation_code_desc": "Ingresa el código de ocho dígitos que enviamos a <email>{emailValue}</email> para confirmar tu cuenta.",
+    "signup_code_required": "Para confirmar tu cuenta, ingresa tu correo y solicita un código.",
+    "email_otp_label": "Código de 8 dígitos",
+    "email_otp_verify": "Verificar código",
     "click_title": "Confirmar acción",
     "click_desc_signup": "Haz clic para verificar tu correo y activar tu cuenta.",
     "click_desc_magiclink": "Haz clic para iniciar sesión de forma segura.",
@@ -148,7 +177,12 @@
       "passwords_do_not_match": "Las contraseñas no coinciden.",
       "confirmation_failed": "El enlace de confirmación es inválido o ha expirado.",
       "mfa_challenge_failed": "Error al iniciar el desafío de seguridad.",
+      "invalid_phone": "Ingresa un teléfono con código de país.",
+      "invalid_phone_otp": "El código es incorrecto o venció.",
+      "phone_otp_unavailable": "El acceso por SMS no está disponible.",
       "invalid_mfa_code": "El código ingresado es incorrecto o ha expirado.",
+      "invalid_email_otp": "El código es incorrecto o ha expirado. Puedes solicitar otro.",
+      "email_otp_unavailable": "La verificación por código está desactivada. Usa el enlace del correo.",
       "recovery_retry": "No pudimos completar la recuperación. Inicia sesión de nuevo y, si todavía se solicita MFA, reintenta el mismo código en los próximos 15 minutos.",
       "recovery_invalid": "Código de recuperación inválido o ya utilizado.",
       "invalid_recovery_code": "Formato inválido. Usa XXXX-XXXX.",
@@ -161,6 +195,48 @@
     }
   },
   "Settings": {
+    "phoneMfa": {
+      "title": "Verificación por SMS",
+      "description": "Agrega un número para verificar tu identidad al iniciar sesión.",
+      "phone": "Teléfono con código de país",
+      "code": "Código de 6 dígitos",
+      "send": "Enviar código",
+      "resend": "Reenviar código",
+      "verify": "Verificar",
+      "verified": "Teléfono verificado para MFA",
+      "remove": "Eliminar factor",
+      "cancel": "Cancelar",
+      "invalidPhone": "Ingresa un teléfono con código de país.",
+      "failed": "No pudimos completar la operación.",
+      "invalidCode": "El código es incorrecto o venció.",
+      "reauthenticate": "Vuelve a iniciar sesión y completa la verificación en dos pasos antes de eliminar este factor."
+    },
+    "passkeys": {
+      "title": "Claves de acceso",
+      "description": "Registra una clave de acceso para iniciar sesión con tu dispositivo.",
+      "unnamed": "Clave de acceso",
+      "add": "Añadir clave de acceso",
+      "remove": "Eliminar",
+      "removeNamed": "Eliminar {name}",
+      "added": "Clave de acceso registrada.",
+      "removed": "Clave de acceso eliminada.",
+      "failed": "No pudimos cambiar tus claves de acceso."
+    },
+    "identityLinking": {
+      "title": "Métodos de acceso",
+      "description": "Administra las identidades que usas para iniciar sesión.",
+      "connected": "Vinculado",
+      "notConnected": "Sin vincular",
+      "connect": "Vincular Google",
+      "disconnect": "Desvincular Google",
+      "reauthenticate": "Cierra sesión y vuelve a entrar para cambiar tus métodos de acceso.",
+      "lastAccess": "Necesitas otro método de acceso verificado antes de desvincular Google.",
+      "linked": "Google quedó vinculado.",
+      "unlinked": "Google quedó desvinculado.",
+      "cancelled": "Cancelaste la vinculación con Google.",
+      "failed": "No pudimos completar el cambio de identidad.",
+      "unavailable": "La vinculación de identidades está desactivada."
+    },
     "title": "Mi cuenta",
     "tabs": {
       "profile": "Perfil",
@@ -597,9 +673,7 @@
       },
       {
         "heading": "7. Contacto",
-        "paragraphs": [
-          "Si tienes preguntas sobre estos términos, contáctanos en pipec800@gmail.com."
-        ]
+        "paragraphs": ["Si tienes preguntas sobre estos términos, contáctanos en {supportEmail}."]
       }
     ]
   },
@@ -648,7 +722,7 @@
       },
       {
         "heading": "7. Contacto",
-        "paragraphs": ["Para consultas sobre privacidad, escríbenos a pipec800@gmail.com."]
+        "paragraphs": ["Para consultas sobre privacidad, escríbenos a {supportEmail}."]
       }
     ]
   },
@@ -940,7 +1014,6 @@
     "readonly_notice": "Solo el propietario puede cambiar el plan o cancelar la suscripción."
   },
   "Projects": {
-    "page_eyebrow": "Bosque",
     "page_title": "Tus proyectos",
     "page_lead": "Cada proyecto es una rama que crece del mismo tronco {brand}.",
     "new_project_btn": "Nuevo proyecto",

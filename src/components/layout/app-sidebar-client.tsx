@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -31,10 +31,20 @@ export type OrgAccount = {
 
 type Props = { orgs: OrgAccount[]; activeAccountId?: string | null };
 
+const subscribeToHydration = () => () => {};
+const getHydratedSnapshot = () => true;
+const getServerHydratedSnapshot = () => false;
+
 export function AppSidebarClient({ orgs, activeAccountId = null }: Props) {
   const t = useTranslations('Navigation');
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
+  // The server-rendered button can be visible before React connects its click handler.
+  const hydrated = useSyncExternalStore(
+    subscribeToHydration,
+    getHydratedSnapshot,
+    getServerHydratedSnapshot,
+  );
 
   const selectedOrg = orgs.find((o) => o.account_id === activeAccountId) ?? orgs[0] ?? null;
   const selectedIndex = orgs.findIndex((o) => o.account_id === selectedOrg?.account_id);
@@ -80,11 +90,12 @@ export function AppSidebarClient({ orgs, activeAccountId = null }: Props) {
       <div className="px-3">
         <button
           type="button"
+          disabled={!hydrated}
           onClick={() => setIsOpen((v) => !v)}
           aria-haspopup="listbox"
           aria-expanded={isOpen}
           aria-label={t('org_switcher_label')}
-          className="org-switcher">
+          className="org-switcher disabled:cursor-default">
           {selectedOrg ?
             <>
               {storageUrl(selectedOrg.logo_url) ?

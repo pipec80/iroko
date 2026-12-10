@@ -1,5 +1,5 @@
 # ============================================================================
-# SaaS Boilerplate — Supabase Local Config
+# Iroko — Supabase Local Config
 # ============================================================================
 # Docs: https://supabase.com/docs/guides/local-development/cli/config
 #
@@ -111,8 +111,8 @@ enabled = true
 port = 54324
 smtp_port = 54325
 pop3_port = 54326
-admin_email = "noreply@saas-boilerplate.local"
-sender_name = "SaaS Boilerplate"
+admin_email = "no-reply@iroko.local"
+sender_name = "Iroko"
 
 # ============================================================================
 # Storage
@@ -166,19 +166,18 @@ allowed_mime_types = [
 [auth]
 enabled = true
 site_url = "env(SITE_URL)"
-# Local: SITE_URL=http://localhost:3000
-# Cloud: SITE_URL=https://project-a89lv.vercel.app (o tu dominio custom)
-# ⚠️ SECURITY: "https://*.vercel.app/**" acepta CUALQUIER app de vercel.app como
-# destino de redirect de auth (magic links, OAuth) — conveniente para previews
-# en local, pero NUNCA lo copies al allowlist de Supabase Cloud. En cloud, lista
-# solo tu dominio de produccion y el patron exacto de tus previews
-# (ej. https://iroko-git-*-pipec80-labs.vercel.app/**).
+# Este perfil es solo local: SITE_URL=http://localhost:3000.
+# Cloud se administra aparte (docs/runbooks/custom-domain-onboarding.md): Site URL
+# = origen canónico y redirects solo con hosts propios (dominio canónico, alias
+# en transición y el patrón de previews del team). Nunca un comodín global como
+# "https://*.vercel.app/**", que acepta cualquier app de vercel.app.
+# ⚠️ No ejecutar `supabase config push` desde este archivo contra Cloud: también
+# empujaría los valores locales (captcha desactivado, SMTP de Mailpit, etc.).
+# Para Cloud, usar un config.toml mínimo con solo las propiedades a cambiar.
 additional_redirect_urls = [
   "http://localhost:3000",
   "http://localhost:3000/**",
   "http://127.0.0.1:3000/**",
-  "https://project-a89lv.vercel.app/**",
-  "https://*.vercel.app/**",
 ]
 # JWT: 1h es el default recomendado. No bajar de 5 min (clock skew).
 jwt_expiry = 3600
@@ -188,9 +187,8 @@ enable_signup = true
 # Anonymous sign-ins: activar si se quiere soportar carts pre-signup.
 # Si se activa, AGREGAR CAPTCHA obligatorio (ver BEST_PRACTICES.md seccion 6).
 enable_anonymous_sign_ins = false
-# Manual linking: permite vincular identidades (Google + email) al mismo user.
-# Util para migracion anonymous -> permanent.
-enable_manual_linking = true
+# Manual identity linking is enabled only in a lab or behind a protected Auth gateway.
+enable_manual_linking = false
 # Password policy: longitud y caracteres requeridos.
 # Valores validos: "letters_digits", "lower_upper_letters_digits",
 # "lower_upper_letters_digits_symbols"
@@ -246,16 +244,18 @@ otp_length = 8
 otp_expiry = 3600
 
 # ----------------------------------------------------------------------------
-# SMTP — Inbucket captura local. En prod usar Resend/Postmark/SES.
-# NO descomentar en local: Inbucket cubre todo el testing.
+# SMTP — Inbucket captura local. En Cloud es obligatorio un SMTP propio: el de
+# Supabase solo entrega a miembros del equipo. Referencia para Cloud (Resend),
+# con una clave API dedicada solo de envío y un remitente de un dominio
+# verificado. NO descomentar en local: Inbucket cubre todo el testing.
 # ----------------------------------------------------------------------------
 # [auth.email.smtp]
 # enabled = true
 # host = "smtp.resend.com"
-# port = 587
+# port = 465
 # user = "resend"
-# pass = "env(RESEND_API_KEY)"
-# admin_email = "no-reply@iroko.vercel.app"
+# pass = "env(RESEND_SMTP_PASS)"
+# admin_email = "no-reply@example.com"
 # sender_name = "Iroko"
 
 # ----------------------------------------------------------------------------
@@ -269,11 +269,11 @@ subject = "Confirma tu cuenta"
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.magic_link]
-subject = "Tu enlace magico para iniciar sesion"
+subject = "Tu acceso a Iroko"
 content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.recovery]
-subject = "Restablece tu contrasena"
+subject = "Restablece tu contraseña"
 content_path = "./supabase/templates/recovery.html"
 
 [auth.email.template.email_change]
@@ -281,7 +281,7 @@ subject = "Confirma el cambio de email"
 content_path = "./supabase/templates/email_change.html"
 
 [auth.email.template.invite]
-subject = "Te invitaron a SaaS Boilerplate"
+subject = "Te invitaron a Iroko"
 content_path = "./supabase/templates/invite.html"
 
 # ----------------------------------------------------------------------------
@@ -289,7 +289,7 @@ content_path = "./supabase/templates/invite.html"
 # ----------------------------------------------------------------------------
 [auth.email.notification.password_changed]
 enabled = true
-subject = "Tu contrasena fue cambiada"
+subject = "Tu contraseña fue cambiada"
 content_path = "./templates/password_changed.html"
 
 [auth.email.notification.email_changed]
@@ -299,7 +299,7 @@ content_path = "./templates/email_changed.html"
 
 [auth.email.notification.phone_changed]
 enabled = true
-subject = "Tu telefono fue cambiado"
+subject = "Tu teléfono fue cambiado"
 content_path = "./templates/phone_changed.html"
 
 [auth.email.notification.mfa_factor_enrolled]
@@ -328,21 +328,16 @@ content_path = "./templates/identity_unlinked.html"
 # IMPORTANTE sobre emulacion local:
 #   - Supabase NO tiene un provider SMS "dummy". Para que /auth/v1/otp
 #     acepte requests hay que tener Twilio (u otro) configurado SI O SI.
-#   - [auth.sms.test_otp] NO sustituye al provider: solo intercepta el
-#     verifyOtp() para que pase con un OTP predefinido SIN enviar SMS real.
-#   - Workflow recomendado para local:
-#       1. Crear cuenta gratis en Twilio trial (USD 15 de credito).
-#       2. Agregar TWILIO_* a .env.local.
-#       3. Descomentar [auth.sms.twilio] mas abajo.
-#       4. test_otp intercepta verificaciones de los numeros listados.
-#   - Si no necesitas testear phone en local, deja SMS apagado (actual).
+#   - En el laboratorio Self-hosted se verificó el hook Send SMS con un
+#     receptor SQL efímero y salida a internet bloqueada. Mantener SMS apagado
+#     en el stack de desarrollo habitual.
 # ----------------------------------------------------------------------------
 [auth.sms]
 # OFF por defecto: no forzar setup de Twilio solo para levantar el proyecto.
 # Activa cuando descomientes un provider abajo.
 enable_signup = false
 enable_confirmations = false
-# template = "Tu codigo SaaS Boilerplate es {{ .Code }}"   # no documentado en CLI spec
+# template = "Tu código de Iroko es {{ .Code }}"   # no documentado en CLI spec
 # max_frequency = "10s"   # no documentado bajo [auth.sms]; si aplica, va en [auth.mfa.phone]
 
 # Numeros de prueba — solo aplican cuando un provider real esta configurado.
@@ -395,9 +390,9 @@ max_enrolled_factors = 10
 enroll_enabled = true
 verify_enabled = true
 
-# Phone MFA — ⚠️ REQUIERE PRO+ ($75/mes base + $10/mes).
-# Tambien requiere Twilio configurado (ver seccion [auth.sms.twilio] arriba).
-# Al upgradear a Pro, descomentar y configurar Twilio:
+# Phone MFA — Self-hosted requiere un proveedor SMS o un hook de laboratorio.
+# La activación alojada tiene condiciones de plan y cobro propias.
+# Con proveedor validado, los valores de referencia del laboratorio son:
 # [auth.mfa.phone]
 # enroll_enabled = true
 # verify_enabled = true
@@ -415,6 +410,15 @@ verify_enabled = false
 [auth.mfa.web_authn]
 enroll_enabled = false
 verify_enabled = false
+
+# QA local de acceso por passkey. El origen debe coincidir con el navegador.
+[auth.passkey]
+enabled = true
+
+[auth.webauthn]
+rp_display_name = "Iroko QA"
+rp_id = "localhost"
+rp_origins = ["http://localhost:3001"]
 
 # ============================================================================
 # OAuth Providers — REQUIEREN Client ID y Secret de cada provider.

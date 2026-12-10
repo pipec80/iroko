@@ -56,7 +56,7 @@ export function InvitationEmail({
               <span style={roleBadge}>{teamRole}</span>.
             </Text>
             <Text style={{ ...S.p, marginBottom: '32px' }}>
-              Hacé clic en el botón para aceptar la invitación. El enlace expira en 7 días.
+              Abre la invitación para unirte al equipo. El enlace vence en 7 días.
             </Text>
             <Section style={S.section}>
               <Button href={inviteUrl} style={S.button}>
@@ -67,7 +67,7 @@ export function InvitationEmail({
           <EmailOrnament />
           <div style={S.footerWrap}>
             <Text style={S.footerText}>
-              Si no esperabas esta invitación, ignorá este email.{' '}
+              Si no esperabas esta invitación, puedes ignorar este correo.{' '}
               <a href={`mailto:${supportEmail}`} style={{ color: BRAND.cobalt }}>
                 ¿Preguntas?
               </a>

@@ -1084,3 +1084,71 @@ REVOKE ALL ON FUNCTION private.is_safe_navigation_link(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION private.is_safe_navigation_link(text) TO authenticated, service_role;
 COMMENT ON FUNCTION private.is_safe_navigation_link(text) IS
   'Pure invoker navigation validator for canonical TS href output: NULL, single-slash internal paths or absolute HTTPS; no credentials, controls, backslashes, malformed percent escapes or path dot segments. Not a transport/SSRF policy or WHATWG normalizer.';
+
+CREATE TABLE private.saml_organization_providers (
+  provider_id uuid PRIMARY KEY,
+  account_id uuid NOT NULL UNIQUE REFERENCES public.accounts(id) ON DELETE CASCADE,
+  enabled boolean NOT NULL DEFAULT false
+);
+
+ALTER TABLE private.saml_organization_providers ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE private.saml_organization_providers FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE FUNCTION private.is_saml_user(p_user_id uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM auth.users
+    WHERE id = p_user_id AND is_sso_user AND deleted_at IS NULL
+  );
+$$;
+
+CREATE FUNCTION private.saml_team_for_user(p_user_id uuid) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT CASE WHEN count(DISTINCT p.account_id) = 1 THEN (array_agg(DISTINCT p.account_id))[1] END
+  FROM auth.users u
+  JOIN auth.identities i ON i.user_id = u.id
+  JOIN private.saml_organization_providers p ON i.provider = 'sso:' || p.provider_id::text
+  JOIN public.accounts a ON a.id = p.account_id AND a.type = 'team' AND a.deleted_at IS NULL
+  WHERE u.id = p_user_id AND u.is_sso_user AND u.deleted_at IS NULL
+    AND u.email_confirmed_at IS NOT NULL AND p.enabled;
+$$;
+
+CREATE FUNCTION private.guard_saml_team_creation() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF NEW.type = 'team' AND private.is_saml_user(NEW.created_by) THEN
+    RAISE EXCEPTION 'saml_team_creation_disabled' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION private.guard_saml_membership() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF NOT private.is_saml_user(NEW.user_id) OR NEW.account_id = NEW.user_id THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.account_id IS DISTINCT FROM private.saml_team_for_user(NEW.user_id) THEN
+    RAISE EXCEPTION 'saml_tenant_mismatch' USING ERRCODE = '42501';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.invitations i
+    JOIN auth.users u ON u.id = NEW.user_id
+    WHERE i.account_id = NEW.account_id AND i.role = NEW.role
+      AND i.status = 'pending' AND i.expires_at > clock_timestamp()
+      AND lower(btrim(i.email)) = lower(btrim(u.email))
+  ) THEN
+    RAISE EXCEPTION 'saml_admission_required' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.is_saml_user(uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.saml_team_for_user(uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.guard_saml_team_creation() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.guard_saml_membership() FROM PUBLIC, anon, authenticated, service_role;

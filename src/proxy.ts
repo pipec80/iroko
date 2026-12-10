@@ -177,6 +177,20 @@ function applySecurityHeaders(
   response.headers.set('Cross-Origin-Resource-Policy', 'same-origin');
 }
 
+/**
+ * Legacy aliases and preview deployments serve the same pages as the canonical
+ * SITE_URL host; only the canonical host may be indexed.
+ */
+export function isCanonicalHost(host: string | null, siteUrl: string): boolean {
+  if (!host) return true;
+  return host.toLowerCase() === new URL(siteUrl).host;
+}
+
+function applyIndexingPolicy(response: { headers: Headers }, host: string | null): void {
+  if (isCanonicalHost(host, env.SITE_URL)) return;
+  response.headers.set('X-Robots-Tag', 'noindex');
+}
+
 /** Infrastructure still receives CSP so error documents render with a nonce, without locale rewrites. */
 function isInfrastructurePath(path: string): boolean {
   return (
@@ -190,7 +204,6 @@ function isInfrastructurePath(path: string): boolean {
       '/wordmark-iroko-dark.svg',
       '/window.svg',
       '/vercel.svg',
-      '/sitemap-0.xml',
       '/ornament-iroko.svg',
       '/next.svg',
       '/mark-iroko.svg',
@@ -272,6 +285,7 @@ export async function proxy(request: NextRequest) {
     }
     forwardNonce(response, nonce, csp);
     applySecurityHeaders(response, csp, report);
+    applyIndexingPolicy(response, request.headers.get('host'));
     return response;
   }
 
@@ -288,6 +302,7 @@ export async function proxy(request: NextRequest) {
   );
   forwardNonce(response, nonce, csp);
   applySecurityHeaders(response, csp, report);
+  applyIndexingPolicy(response, request.headers.get('host'));
   return response;
 }
 

@@ -42,6 +42,14 @@ export type AppConfig = {
     analytics: boolean;
     /** Show the post-signup onboarding wizard. false = onboarding_completed se asume completo. */
     onboarding: boolean;
+    /** Offer native passkey login and management when Auth is configured for the same origin. */
+    passkeys: boolean;
+    /** Offer SAML sign-in for organizations with an enabled private provider mapping. */
+    saml: boolean;
+    /** Offer enrolled phone factors in addition to the existing authenticator flow. */
+    phoneMfa: boolean;
+    /** Offer SMS sign-in for accounts with a verified Auth phone and confirmed email. */
+    phoneOtp: boolean;
     /** Per-vertical toggles. */
     verticals: {
       /** Robot example availability: navigation, route and actions; SQL roles remain independent. */
@@ -76,9 +84,12 @@ export const appConfig: AppConfig = {
     cookieConsent: true,
     analytics: true,
     onboarding: false,
+    passkeys: process.env.NEXT_PUBLIC_AUTH_PASSKEYS_ENABLED === 'true',
+    saml: process.env.NEXT_PUBLIC_AUTH_SAML_ENABLED === 'true',
+    phoneMfa: process.env.NEXT_PUBLIC_AUTH_PHONE_MFA_ENABLED === 'true',
+    phoneOtp: false,
     verticals: {
-      // Disabled in V1. This application flag does not revoke direct SQL access;
-      // live membership roles and tenant policies remain the database boundary.
+      // Disabled in V1. This flag does not revoke direct SQL access.
       robot: false,
     },
   },

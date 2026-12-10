@@ -80,6 +80,23 @@
     "quick_robot_desc": "Traitement par IA"
   },
   "Auth": {
+    "phone_otp_sign_in": "Se connecter avec un code SMS",
+    "phone_otp_phone": "Numéro avec indicatif du pays",
+    "phone_otp_sent": "Vous recevrez un code si ce numéro permet de vous connecter.",
+    "phone_otp_label": "Code SMS à 6 chiffres",
+    "mfa_phone_desc": "Envoyez un code à votre téléphone vérifié et saisissez-le ici.",
+    "mfa_method": "Méthode de vérification",
+    "mfa_phone": "SMS",
+    "mfa_authenticator": "Application d’authentification",
+    "mfa_send_sms": "Envoyer le code par SMS",
+    "mfa_resend_sms": "Renvoyer le code par SMS",
+    "saml_sign_in": "Se connecter via le SSO d’entreprise",
+    "saml_organization": "Identifiant de l’organisation",
+    "saml_continue": "Continuer avec le SSO",
+    "saml_unavailable": "Impossible de démarrer la connexion d’entreprise. Vérifiez l’identifiant ou revenez à la connexion.",
+    "saml_admission_required": "Une invitation valide ou un accès à l’organisation de ce fournisseur est nécessaire.",
+    "passkey_sign_in": "Se connecter avec une clé d’accès",
+    "passkey_sign_in_failed": "Impossible d’utiliser la clé d’accès. Vous pouvez vous connecter autrement.",
     "login_title": "Bon retour sur votre tronc.",
     "login_desc": "Saisissez vos identifiants pour accéder à votre espace de travail.",
     "signup_title": "Créer votre compte",
@@ -93,7 +110,7 @@
     "show_password": "Afficher le mot de passe",
     "hide_password": "Masquer le mot de passe",
     "forgot_password": "Mot de passe oublié ?",
-    "magic_link": "Envoyer un lien magique",
+    "magic_link": "Envoyer un lien de connexion",
     "or_continue_with": "Ou continuer avec",
     "already_have_account": "Vous avez déjà un compte ? {login}",
     "terms_privacy": "En continuant, vous acceptez nos <terms>Conditions d'utilisation</terms> et notre <privacy>Politique de confidentialité</privacy>.",
@@ -121,9 +138,21 @@
     "new_password": "Nouveau mot de passe",
     "confirm_password": "Confirmer le mot de passe",
     "update_password": "Mettre à jour le mot de passe",
-    "magic_link_sent": "Si nous pouvons vous envoyer un lien magique, vous le recevrez par e-mail dans quelques minutes.",
-    "reset_link_sent": "Nous vous avons envoyé un lien de réinitialisation. Vérifiez votre e-mail.",
+    "magic_link_sent": "Si votre compte peut recevoir un lien de connexion, il arrivera bientôt. Ouvrez-le pour vous connecter.",
+    "magic_link_check_email": "Consultez votre boîte de réception",
+    "reset_link_sent": "Si nous pouvons vous envoyer un lien de réinitialisation, vous le recevrez par e-mail.",
+    "confirmation_code_resend_requested": "Si nous pouvons renvoyer un code, vous le recevrez par e-mail. Attendez un peu avant d’en demander un autre.",
     "confirmation_resent": "E-mail de confirmation renvoyé.",
+    "email_otp_continue": "Continuer",
+    "email_otp_use_password": "Se connecter avec un mot de passe",
+    "email_otp_send": "Envoyer un e-mail de connexion",
+    "email_otp_sent": "Consultez votre boîte de réception. Si votre compte peut recevoir un code, il arrivera bientôt.",
+    "email_otp_use_magic_link": "Utiliser un lien magique",
+    "email_otp_magic_link_help": "Ouvrez le message de connexion et sélectionnez Se connecter si le lien est disponible.",
+    "confirmation_code_desc": "Saisissez le code à huit chiffres envoyé à <email>{emailValue}</email> pour confirmer votre compte.",
+    "signup_code_required": "Pour confirmer votre compte, saisissez votre adresse e-mail et demandez un code.",
+    "email_otp_label": "Code à 8 chiffres",
+    "email_otp_verify": "Vérifier le code",
     "click_title": "Confirmer l'action",
     "click_desc_signup": "Cliquez pour vérifier votre e-mail et activer votre compte.",
     "click_desc_magiclink": "Cliquez pour vous connecter de façon sécurisée.",
@@ -148,7 +177,12 @@
       "passwords_do_not_match": "Les mots de passe ne correspondent pas.",
       "confirmation_failed": "Le lien de confirmation est invalide ou a expiré.",
       "mfa_challenge_failed": "Erreur lors du démarrage du défi de sécurité.",
+      "invalid_phone": "Saisissez un numéro avec l’indicatif du pays.",
+      "invalid_phone_otp": "Le code est incorrect ou a expiré.",
+      "phone_otp_unavailable": "La connexion par SMS est indisponible.",
       "invalid_mfa_code": "Le code saisi est incorrect ou a expiré.",
+      "invalid_email_otp": "Le code est incorrect ou a expiré. Vous pouvez en demander un nouveau.",
+      "email_otp_unavailable": "La vérification par code est désactivée. Utilisez le lien reçu par e-mail.",
       "recovery_retry": "La récupération a échoué. Reconnectez-vous et, si le MFA est encore demandé, réessayez le même code dans les 15 minutes.",
       "recovery_invalid": "Code de récupération invalide ou déjà utilisé.",
       "invalid_recovery_code": "Format invalide. Utilisez XXXX-XXXX.",
@@ -161,6 +195,48 @@
     }
   },
   "Settings": {
+    "phoneMfa": {
+      "title": "Vérification par SMS",
+      "description": "Ajoutez un numéro pour vérifier votre identité lors de la connexion.",
+      "phone": "Numéro avec indicatif du pays",
+      "code": "Code à 6 chiffres",
+      "send": "Envoyer le code",
+      "resend": "Renvoyer le code",
+      "verify": "Vérifier",
+      "verified": "Téléphone vérifié pour la MFA",
+      "remove": "Supprimer le facteur",
+      "cancel": "Annuler",
+      "invalidPhone": "Saisissez un numéro avec l’indicatif du pays.",
+      "failed": "L’opération n’a pas pu aboutir.",
+      "invalidCode": "Le code est incorrect ou a expiré.",
+      "reauthenticate": "Reconnectez-vous et terminez la vérification en deux étapes avant de supprimer ce facteur."
+    },
+    "passkeys": {
+      "title": "Clés d’accès",
+      "description": "Enregistrez une clé d’accès pour vous connecter avec votre appareil.",
+      "unnamed": "Clé d’accès",
+      "add": "Ajouter une clé d’accès",
+      "remove": "Supprimer",
+      "removeNamed": "Supprimer {name}",
+      "added": "Clé d’accès enregistrée.",
+      "removed": "Clé d’accès supprimée.",
+      "failed": "Impossible de modifier vos clés d’accès."
+    },
+    "identityLinking": {
+      "title": "Méthodes de connexion",
+      "description": "Gérez les identités utilisées pour vous connecter.",
+      "connected": "Associé",
+      "notConnected": "Non associé",
+      "connect": "Associer Google",
+      "disconnect": "Dissocier Google",
+      "reauthenticate": "Déconnectez-vous puis reconnectez-vous pour modifier vos méthodes de connexion.",
+      "lastAccess": "Vous devez disposer d’une autre méthode vérifiée avant de dissocier Google.",
+      "linked": "Google a été associé.",
+      "unlinked": "Google a été dissocié.",
+      "cancelled": "Vous avez annulé l’association avec Google.",
+      "failed": "La modification de l’identité a échoué.",
+      "unavailable": "L’association des identités est indisponible."
+    },
     "title": "Mon compte",
     "tabs": {
       "profile": "Profil",
@@ -598,7 +674,7 @@
       {
         "heading": "7. Contact",
         "paragraphs": [
-          "Pour toute question concernant ces conditions, contactez-nous à pipec800@gmail.com."
+          "Pour toute question concernant ces conditions, contactez-nous à {supportEmail}."
         ]
       }
     ]
@@ -649,7 +725,7 @@
       {
         "heading": "7. Contact",
         "paragraphs": [
-          "Pour toute question relative à la confidentialité, écrivez-nous à pipec800@gmail.com."
+          "Pour toute question relative à la confidentialité, écrivez-nous à {supportEmail}."
         ]
       }
     ]
@@ -942,7 +1018,6 @@
     "readonly_notice": "Seul le propriétaire peut modifier le forfait ou résilier l’abonnement."
   },
   "Projects": {
-    "page_eyebrow": "Forêt",
     "page_title": "Vos projets",
     "page_lead": "Chaque projet est une branche qui pousse du même tronc {brand}.",
     "new_project_btn": "Nouveau projet",

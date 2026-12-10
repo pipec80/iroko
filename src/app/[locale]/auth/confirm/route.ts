@@ -1,9 +1,11 @@
 import { createServerClient } from '@supabase/ssr';
-import { after, NextResponse, type NextRequest } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 
 import { env } from '@/env';
+import { emailOtpEnabled } from '@/lib/auth/email-otp-context';
+import { invitationReturn } from '@/lib/auth/invitation-return';
 import { safeRedirectPath } from '@/lib/auth/safe-redirect';
-import { sendWelcomeEmail } from '@/lib/email';
+import { scheduleWelcomeEmail } from '@/lib/auth/welcome-email';
 import { logger } from '@/lib/logger';
 import type { Database } from '@/types/database';
 
@@ -27,10 +29,29 @@ export async function GET(
 
   const tokenHash = searchParams.get('token_hash');
   const type = searchParams.get('type') as EmailOtpType | null;
-  const next = safeRedirectPath(searchParams.get('next'), locale);
+  const next =
+    type === 'recovery' ?
+      `/${locale}/reset-password`
+    : safeRedirectPath(searchParams.get('next'), locale);
 
   if (!tokenHash || !type || !VALID_TYPES.includes(type)) {
     return NextResponse.redirect(`${env.SITE_URL}/${locale}/login?error=confirmation_failed`);
+  }
+
+  if (type === 'magiclink' && env.AUTH_MAGIC_LINK_ENABLED === 'false') {
+    return NextResponse.redirect(`${env.SITE_URL}/${locale}/login?error=confirmation_failed`, {
+      headers: { 'Cache-Control': 'private, no-store' },
+    });
+  }
+
+  if ((type === 'signup' || type === 'email') && emailOtpEnabled()) {
+    const destination = new URL(`/${locale}/login`, env.SITE_URL);
+    destination.searchParams.set('error', 'signup_code_required');
+    const invitation = invitationReturn(next, locale);
+    if (invitation) destination.searchParams.set('next', invitation);
+    const response = NextResponse.redirect(destination);
+    response.headers.set('Cache-Control', 'private, no-store');
+    return response;
   }
 
   const response = NextResponse.redirect(`${env.SITE_URL}${next}`);
@@ -70,25 +91,7 @@ export async function GET(
     return response;
   }
 
-  // Enviar email de bienvenida al completar el registro — después de responder.
-  if (type === 'signup') {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user?.email) {
-      const email = user.email;
-      const userId = user.id;
-      const firstName = (user.user_metadata?.given_name as string | undefined) ?? '';
-      after(() =>
-        sendWelcomeEmail(email, firstName).catch((err: unknown) => {
-          logger.error(
-            { userId, action: 'welcome_email' },
-            err instanceof Error ? err.message : 'Unknown error',
-          );
-        }),
-      );
-    }
-  }
+  if (type === 'signup' && data.user) scheduleWelcomeEmail(data.user);
 
   return response;
 }

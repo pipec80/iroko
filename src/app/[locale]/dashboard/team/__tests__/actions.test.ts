@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   adminRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
+  features: { saml: false },
   getClaims: vi.fn(),
   revalidatePath: vi.fn(),
   captureServer: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
+vi.mock('@/config/app.config', () => ({ appConfig: { features: mocks.features } }));
 
 vi.mock('next-intl/server', () => ({ getLocale: vi.fn().mockResolvedValue('en') }));
 
@@ -274,6 +276,26 @@ describe('inviteMembers', () => {
           'http://localhost:3000/en/signup?next=%2Fen%2Fauth%2Faccept-invitation%3Ftoken%3Dtok-b',
       }),
     );
+  });
+
+  it('sends a link to the invitation entry when SAML is enabled', async () => {
+    mockAuthenticatedWithAccount();
+    const token = 'a'.repeat(64);
+    mocks.rpc.mockResolvedValue({ data: [{ email: 'alice@example.com', token }], error: null });
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-1', email: 'owner@example.com' } } });
+    mocks.features.saml = true;
+    try {
+      await inviteMembers(makeFormData({ emails: 'alice@example.com', role: 'member' }));
+      expect(mocks.adminRpc).not.toHaveBeenCalled();
+      expect(mockSendInvitationEmail).toHaveBeenCalledWith(
+        'alice@example.com',
+        expect.objectContaining({
+          inviteUrl: `http://localhost:3000/en/auth/accept-invitation?token=${token}`,
+        }),
+      );
+    } finally {
+      mocks.features.saml = false;
+    }
   });
 
   it('should not send emails when RPC returns 0 invitations created', async () => {

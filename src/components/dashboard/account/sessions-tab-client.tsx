@@ -36,14 +36,14 @@ type Labels = {
   device_browser: string;
 };
 
-function summarizeUserAgent(ua: string | null, labels: Labels): string {
-  if (!ua) return labels.device_unknown;
+function summarizeUserAgent(ua: string | null | undefined, labels: Labels): string | undefined {
+  if (!ua) return;
   if (/iPhone/i.test(ua)) return labels.device_iphone;
   if (/Android/i.test(ua)) return labels.device_android;
   if (/Windows NT/i.test(ua)) return labels.device_windows;
   if (/Macintosh/i.test(ua)) return labels.device_macos;
   if (/Linux/i.test(ua)) return labels.device_linux;
-  return ua.split(' ')[0] || labels.device_browser;
+  if (/^Mozilla\//i.test(ua)) return labels.device_browser;
 }
 
 function formatDate(value: string | null, locale: string): string {
@@ -60,11 +60,18 @@ function formatDate(value: string | null, locale: string): string {
 type Props = {
   sessions: SessionRow[];
   currentSessionId: string | null;
+  currentUserAgent?: string | null;
   locale: string;
   labels: Labels;
 };
 
-export function SessionsTabClient({ sessions, currentSessionId, locale, labels }: Props) {
+export function SessionsTabClient({
+  sessions,
+  currentSessionId,
+  currentUserAgent,
+  locale,
+  labels,
+}: Props) {
   const [flash, setFlash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -158,7 +165,13 @@ export function SessionsTabClient({ sessions, currentSessionId, locale, labels }
                     data-testid="session-item"
                     className="border-outline-variant/5 border-b last:border-b-0">
                     <td className="py-3 pr-4">
-                      <div className="font-medium">{summarizeUserAgent(s.user_agent, labels)}</div>
+                      <div className="font-medium">
+                        {summarizeUserAgent(s.user_agent, labels) ??
+                          (s.id === currentSessionId ?
+                            summarizeUserAgent(currentUserAgent, labels)
+                          : undefined) ??
+                          labels.device_unknown}
+                      </div>
                       {s.id === currentSessionId && (
                         <span className="bg-primary/10 text-primary mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold">
                           {labels.current_badge}

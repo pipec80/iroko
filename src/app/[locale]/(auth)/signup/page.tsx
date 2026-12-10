@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
 
 import { env } from '@/env';
+import { appConfig } from '@/config/app.config';
 import { CaptchaField } from '@/components/auth/captcha-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -70,6 +71,14 @@ function SignupForm() {
         </h1>
         <p className="text-muted-foreground mt-2 text-sm">{t('signup_desc')}</p>
       </div>
+
+      {next && appConfig.features.saml && (
+        <Button asChild variant="outline" className="mb-4 h-11 w-full">
+          <Link href={`/sso?next=${encodeURIComponent(next)}`} prefetch={false}>
+            {t('saml_sign_in')}
+          </Link>
+        </Button>
+      )}
 
       <form
         action={formAction}

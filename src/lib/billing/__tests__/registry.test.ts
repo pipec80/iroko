@@ -3,6 +3,7 @@ import { env } from '@/env';
 
 vi.mock('@/env', () => ({
   env: {
+    SITE_URL: 'http://localhost:3000',
     MOCK_BILLING_SECRET: 'cd'.repeat(32),
     BILLING_DEFAULT_PROVIDER: 'mock',
     STRIPE_SECRET_KEY: 'sk_test_x',

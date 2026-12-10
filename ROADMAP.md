@@ -1,11 +1,13 @@
 # Iroko MVP Freeze Roadmap
 
-## Seguimiento de PostgreSQL y Supabase — 2026-11-27
+## Entrega y próximos seguimientos — 2026-11-30
 
 El [plan de remediación de base de datos](docs/exec-plans/active/2026-11-27-remediacion-postgresql-supabase.md)
-ordena el trabajo derivado de la auditoría. T1 cubre DB-01 en local; la entrega Cloud
-tiene su propio criterio de entrada. El plan de QA de acceso/cuenta y la aceptación
-de Mercado Pago en 011/011f conservan sus alcances.
+registra las correcciones publicadas en local y Cloud. La
+[mini auditoría de entrega](docs/audits/2026-11-30-iroko-delivery-and-followups.md)
+recoge la release 1.9.0, Dependabot y los siguientes pasos para Resend, perfil Cloud,
+T3 y T6. El QA de acceso y cuenta conserva sus pendientes y precede a la
+aceptación de Mercado Pago en 011f.
 
 ## Salida técnica016 y cola vigente — 2026-11-17
 

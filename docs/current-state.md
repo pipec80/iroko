@@ -1,5 +1,26 @@
 # Current State
 
+## Acceso y MFA en QA local — 2026-12-09
+
+El propietario confirmó el recorrido local de SSO con Keycloak. Con SAML
+habilitado, las invitaciones nuevas abren la pantalla que ofrece el acceso
+empresarial. El registro con un enlace anterior conserva esa opción.
+El [instructivo de acceso](history/ContinuidadSupabase/06-configuracion-y-qa-acceso.md)
+indica cómo configurar y repetir las pruebas de SSO y correo. El propietario
+también confirmó el alta, ingreso y retiro de MFA por SMS con Twilio Verify.
+El inicio de sesión solo con SMS sigue apagado y pendiente de QA integrado.
+La [bitácora de Auth](audits/2026-12-01-iroko-auth-execution.md) recoge el estado por módulo.
+El [acta O1.1](audits/2026-12-09-iroko-o11-auth-closure.md) fija la trazabilidad de los perfiles y la transición a Storage.
+
+## Remediación de base de datos y entrega — 2026-11-30
+
+Las nueve migraciones del lote se aplicaron en Supabase local y Cloud. La
+suite local de base de datos pasó 1.349 aserciones. La release 1.9.0 se publicó
+desde `685f6e5` y Vercel sirvió `27fd917` tras el lote de dependencias.
+El [estado de entrega](audits/2026-11-30-iroko-delivery-and-followups.md)
+recoge la evidencia por entorno y el retorno a Resend, perfil Cloud, los
+escenarios parciales de T3 y la medición T6.
+
 ## QA local de acceso y cuenta — 2026-11-26
 
 Sobre `main` base `ac1cd4b`, la recuperación MFA mantiene el restablecimiento

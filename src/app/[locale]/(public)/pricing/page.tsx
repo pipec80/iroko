@@ -7,6 +7,9 @@ import { catalogFields, formatPlanAmount, getPlanItems } from '@/lib/billing/pre
 
 import { Button } from '@/components/ui/button';
 import { Link } from '@/i18n/routing';
+import { publicPageMetadata } from '@/lib/seo/public-routes';
+
+export const generateMetadata = publicPageMetadata('/pricing');
 
 export default async function PricingPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;

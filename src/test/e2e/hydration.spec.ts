@@ -33,38 +33,20 @@ test.describe('Asset & hydration sanity', () => {
     expect(failedRequests, 'Assets que fallaron al cargar').toEqual([]);
   });
 
-  // NOT tagged @smoke (WebKit-only exclusion, Plan 005-E): reproducibly fails
-  // on this environment's WebKit build — the fill+check retry above (added
-  // while investigating) rules out a simple hydration race, since it never
-  // succeeds even after 10s of retries. The failure screenshot shows the
-  // page rendering with zero Tailwind CSS applied, despite the sibling test
-  // above confirming every asset (including the stylesheet) loads with a
-  // 2xx status — a rendering-pipeline issue specific to this WebKit/Windows
-  // headless combination, not a real product hydration bug. The other two
-  // tests in this file (asset loading, no hydration mismatch) both pass
-  // reliably on WebKit and already validate hydration through independent
-  // signals, so this one narrow interaction check stays Chromium-only
-  // rather than papering over an unexplained failure with a longer timeout.
+  // Keep the interaction check in Chromium. The asset and mismatch checks also run in WebKit.
   test('client JavaScript actually hydrates the page', async ({ page }) => {
-    await page.goto('/es/login');
+    await page.goto('/es/signup');
 
-    // El botón de enlace mágico está disabled hasta que el estado React `email`
-    // se llena vía onChange. Sin hidratación, escribir en el input no lo
-    // habilita jamás — la señal más directa de que el JS de cliente corre.
-    const magicButton = page.getByRole('button', { name: /enlace mágico/i });
-    await expect(magicButton).toBeDisabled();
-
-    // Retry the whole fill+check as a unit, not just the final assertion:
-    // typing before hydration finishes lands on the raw DOM, and once React's
-    // controlled input takes over it reconciles back to its own (empty)
-    // state — silently discarding a fill that happened too early. Engines
-    // that hydrate slower (observed on WebKit) need the fill itself retried,
-    // not just a longer wait on the button.
-    const emailInput = page.locator('input[name="email"][type="email"]');
+    // The visibility toggle depends on React and is available in every email profile.
+    const password = page.locator('input[name="password"]');
+    const showPassword = page.getByRole('button', { name: 'Mostrar contraseña' });
+    await expect(password).toHaveAttribute('type', 'password');
     await expect(async () => {
-      await emailInput.fill('hydration-check@example.com');
-      await expect(magicButton).toBeEnabled();
+      if ((await password.getAttribute('type')) === 'password') await showPassword.click();
+      await expect(password).toHaveAttribute('type', 'text', { timeout: 1_000 });
     }).toPass({ timeout: 10_000 });
+    await page.getByRole('button', { name: 'Ocultar contraseña' }).click();
+    await expect(password).toHaveAttribute('type', 'password');
   });
 
   test('no hydration mismatch on first render @smoke', async ({ page }) => {

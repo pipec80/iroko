@@ -3,7 +3,12 @@ import { z } from 'zod';
 import { appConfig } from '@/config/app.config';
 import { isMockBillingOptedIn } from '@/lib/billing/mock-policy';
 import { missingIntegrationRequirements } from '@/lib/config/integration-requirements';
+import { LOCAL_SITE_ORIGIN, isSiteOrigin, parseSiteOrigin } from '@/lib/config/site-origin';
 export { isMockBillingAllowed } from '@/lib/billing/mock-policy';
+
+// Vercel sets VERCEL=1 on every build and runtime: a deployment without SITE_URL
+// must fail instead of publishing localhost in metadata, robots and emails.
+const siteUrlInput = process.env.VERCEL ? z.string() : z.string().default(LOCAL_SITE_ORIGIN);
 
 export const env = createEnv({
   // GitHub Actions passes unset secrets as empty strings.
@@ -16,12 +21,31 @@ export const env = createEnv({
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
-    SITE_URL: z.string().url().default('http://localhost:3000'),
+    SITE_URL: siteUrlInput
+      .refine(isSiteOrigin, {
+        message: 'SITE_URL must be an absolute HTTP(S) origin without path, query or credentials.',
+      })
+      .transform(parseSiteOrigin),
     SUPABASE_SECRET_KEY: z.string().min(1),
     IMPERSONATION_COOKIE_SECRET: z.string().regex(/^[0-9a-f]{64}$/i),
     SENTRY_AUTH_TOKEN: z.string().min(1).optional(),
     SENTRY_UPLOAD_SOURCE_MAPS: z.enum(['true', 'false']).optional(),
     LOCAL_VALIDATION: z.enum(['true']).optional(),
+    AUTH_EMAIL_OTP_ENABLED: z.enum(['true', 'false']).default('false'),
+    AUTH_MAGIC_LINK_ENABLED: z.enum(['true', 'false']).default('false'),
+    AUTH_EMAIL_OTP_COOKIE_SECRET: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/i)
+      .optional()
+      .refine((secret) => process.env.AUTH_EMAIL_OTP_ENABLED !== 'true' || Boolean(secret), {
+        message: 'AUTH_EMAIL_OTP_COOKIE_SECRET is required when Email OTP is enabled.',
+      }),
+    AUTH_IDENTITY_LINKING_ENABLED: z.enum(['true', 'false']).default('false'),
+    AUTH_IDENTITY_LINKING_INTERNAL_URL: z.string().url().optional(),
+    AUTH_IDENTITY_LINKING_STATE_SECRET: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/i)
+      .optional(),
     RESEND_API_KEY: z
       .string()
       .min(1)
@@ -87,6 +111,9 @@ export const env = createEnv({
   },
   client: {
     NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
+    NEXT_PUBLIC_AUTH_SAML_ENABLED: z.enum(['true', 'false']).default('false'),
+    NEXT_PUBLIC_AUTH_PASSKEYS_ENABLED: z.enum(['true', 'false']).default('false'),
+    NEXT_PUBLIC_AUTH_PHONE_MFA_ENABLED: z.enum(['true', 'false']).default('false'),
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
     NEXT_PUBLIC_SENTRY_DSN: z.string().url().optional(),
     NEXT_PUBLIC_LOCAL_VALIDATION: z.enum(['true', 'false']).optional(),
@@ -110,6 +137,12 @@ export const env = createEnv({
     SENTRY_AUTH_TOKEN: process.env.SENTRY_AUTH_TOKEN,
     SENTRY_UPLOAD_SOURCE_MAPS: process.env.SENTRY_UPLOAD_SOURCE_MAPS,
     LOCAL_VALIDATION: process.env.LOCAL_VALIDATION,
+    AUTH_EMAIL_OTP_ENABLED: process.env.AUTH_EMAIL_OTP_ENABLED,
+    AUTH_MAGIC_LINK_ENABLED: process.env.AUTH_MAGIC_LINK_ENABLED,
+    AUTH_EMAIL_OTP_COOKIE_SECRET: process.env.AUTH_EMAIL_OTP_COOKIE_SECRET,
+    AUTH_IDENTITY_LINKING_ENABLED: process.env.AUTH_IDENTITY_LINKING_ENABLED,
+    AUTH_IDENTITY_LINKING_INTERNAL_URL: process.env.AUTH_IDENTITY_LINKING_INTERNAL_URL,
+    AUTH_IDENTITY_LINKING_STATE_SECRET: process.env.AUTH_IDENTITY_LINKING_STATE_SECRET,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     FROM_EMAIL: process.env.FROM_EMAIL,
     MAILPIT_URL: process.env.MAILPIT_URL,
@@ -127,6 +160,9 @@ export const env = createEnv({
     VERCEL_ENV: process.env.VERCEL_ENV,
     POSTHOG_HOST: process.env.POSTHOG_HOST ?? 'https://us.i.posthog.com',
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_AUTH_SAML_ENABLED: process.env.NEXT_PUBLIC_AUTH_SAML_ENABLED,
+    NEXT_PUBLIC_AUTH_PASSKEYS_ENABLED: process.env.NEXT_PUBLIC_AUTH_PASSKEYS_ENABLED,
+    NEXT_PUBLIC_AUTH_PHONE_MFA_ENABLED: process.env.NEXT_PUBLIC_AUTH_PHONE_MFA_ENABLED,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
     NEXT_PUBLIC_LOCAL_VALIDATION: process.env.NEXT_PUBLIC_LOCAL_VALIDATION,

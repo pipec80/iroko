@@ -2180,6 +2180,7 @@ export type Database = {
         Args: { p_endpoint_id: string }
         Returns: undefined
       }
+      email_auth_recipient_state: { Args: { p_email: string }; Returns: string }
       end_impersonation_session: {
         Args: { p_reason?: string; p_session_id: string }
         Returns: undefined
@@ -2507,6 +2508,7 @@ export type Database = {
         Returns: string
       }
       mark_notifications_read: { Args: { p_ids: string[] }; Returns: undefined }
+      phone_auth_recipient: { Args: { p_phone: string }; Returns: string }
       publish_announcement: {
         Args: {
           p_body?: string
@@ -2601,6 +2603,14 @@ export type Database = {
         Returns: undefined
       }
       revoke_my_session: { Args: { p_session_id: string }; Returns: undefined }
+      saml_admission_status: {
+        Args: { p_invitation_token: string }
+        Returns: string
+      }
+      saml_provider_for_organization: {
+        Args: { p_slug: string }
+        Returns: string
+      }
       save_document_revision: {
         Args: {
           p_content: string

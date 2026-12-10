@@ -66,12 +66,15 @@ test('shows pending and complete status after the two email change links', async
     async () => {
       await loginViaUi(page, oldEmail, password);
       await page.goto('/es/dashboard/account?tab=security');
-      await page.locator('#new_email').fill(newEmail);
-      await page
-        .locator('form')
-        .filter({ has: page.locator('#new_email') })
-        .getByRole('button')
-        .click();
+      const input = page.locator('#new_email');
+      const submit = page.locator('form').filter({ has: input }).getByRole('button');
+      // The server-rendered control is visible before React can mark it dirty.
+      await expect(async () => {
+        await input.fill('');
+        await input.fill(newEmail);
+        await expect(submit).toBeEnabled({ timeout: 1_000 });
+      }).toPass({ timeout: 15_000 });
+      await submit.click();
       await expect(
         page.getByText('Te enviamos un correo de confirmación al viejo y al nuevo email.'),
       ).toBeVisible();
@@ -80,7 +83,7 @@ test('shows pending and complete status after the two email change links', async
         [oldEmail, 'pending'],
         [newEmail, 'complete'],
       ] as const) {
-        const { confirmUrl } = await fetchLatestMessageTo(request, email, 15_000, true);
+        const { confirmUrl } = await fetchLatestMessageTo(request, email, 15_000, 'link');
         if (!confirmUrl) throw new Error('No email-change confirmation URL in Mailpit');
         expect(new URL(confirmUrl).origin).toBe(new URL(page.url()).origin);
         await page.goto(confirmUrl);

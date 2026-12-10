@@ -84,11 +84,26 @@
                     color: #0e1117;
                     line-height: 1.3;
                   ">
-                  Tu enlace de acceso
+                  Accede a Iroko
                 </h1>
+                {{/* Perfil OTP: activar este bloque y desactivar el siguiente para enviar solo el
+                código. */}} {{ if false }}
+                <p style="margin: 0 0 24px; font-size: 15px; color: #52525b; line-height: 1.65">
+                  ¡Hola!<br />
+                  Escribe este código para terminar de iniciar sesión en Iroko sin contraseña.
+                  <strong
+                    data-iroko-email-otp
+                    style="display: block; color: #0e1117; font-family: monospace; font-size: 24px">
+                    {{ .Token }}
+                  </strong>
+                </p>
+                <p style="margin: 0 0 24px; font-size: 15px; color: #52525b; line-height: 1.65">
+                  El código es válido durante 60 minutos y solo puede usarse una vez.
+                </p>
+                {{ end }} {{ if true }}
                 <p style="margin: 0 0 32px; font-size: 15px; color: #52525b; line-height: 1.65">
-                  Haz clic en el botón para iniciar sesión de forma segura, sin necesidad de
-                  contraseña. El enlace expira en 1 hora.
+                  Abre el enlace para iniciar sesión en Iroko. Puedes usarlo una sola vez en los
+                  próximos 60 minutos.
                 </p>
 
                 <!-- CTA -->
@@ -115,6 +130,7 @@
                     </td>
                   </tr>
                 </table>
+                {{ end }}
               </td>
             </tr>
 
@@ -139,7 +155,11 @@
             <tr>
               <td align="center" style="padding: 16px 40px 36px">
                 <p style="margin: 0; font-size: 12px; color: #a8a9ad; line-height: 1.6">
-                  Si no solicitaste este enlace, puedes ignorar este correo con seguridad.
+                  Si no estás intentando iniciar sesión, puedes ignorar este correo.
+                </p>
+                <p style="margin: 12px 0 0; font-size: 12px; color: #a8a9ad; line-height: 1.6">
+                  Saludos,<br />
+                  Iroko
                 </p>
               </td>
             </tr>

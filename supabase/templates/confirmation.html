@@ -86,6 +86,16 @@
                   ">
                   Confirma tu cuenta
                 </h1>
+                {{ if false }}
+                <p style="margin: 0 0 24px; font-size: 15px; color: #52525b; line-height: 1.65">
+                  Ingresa este código de un solo uso en Iroko para confirmar tu cuenta:
+                  <strong
+                    data-iroko-email-otp
+                    style="display: block; color: #0e1117; font-family: monospace; font-size: 24px">
+                    {{ .Token }}
+                  </strong>
+                </p>
+                {{ else }}
                 <p style="margin: 0 0 32px; font-size: 15px; color: #52525b; line-height: 1.65">
                   Gracias por registrarte. Haz clic en el botón para verificar tu dirección de
                   correo y activar tu cuenta.
@@ -115,6 +125,7 @@
                     </td>
                   </tr>
                 </table>
+                {{ end }}
               </td>
             </tr>
 
