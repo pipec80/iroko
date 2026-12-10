@@ -2,17 +2,17 @@
 
 El trabajo parte de `main` en `27fd917` y avanza en ramas locales apiladas en el checkout principal. La rama final `feat/auth-05-phone-otp` incluye los seis commits de los módulos y la corrección del baseline de onboarding.
 
-| ID | Rama y commit local | Evidencia | Aceptación pendiente |
-| --- | --- | --- | --- |
-| AUTH-00 | Baseline de `main` en `27fd917` | Preflight, GoTrue CLI 2.195 y baseline corregido de Chrome, 8 de 8 | Aceptación Cloud de los cambios de esta rama |
-| AUTH-01 | `feat/auth-01-email-otp` · `f4f5472` | [Email OTP](2026-12-01-iroko-auth-01-email-otp.md). El reenvío nativo de alta permitió confirmar y conservar la contraseña. | Cloud |
-| AUTH-02 | `feat/auth-02-identity-linking` · `186fd5f` | [Google](2026-12-01-iroko-auth-02-identity-linking.md). Inicio OAuth, AMR y pruebas de la aplicación aprobados. | Consentimiento, colisión y política efectiva del gateway |
-| AUTH-03 | `feat/auth-03-passkeys` · `22754dc` | [Passkeys](2026-12-01-iroko-auth-03-passkeys.md). Chromium virtual y sesión SSR aprobados. | RP ID estable, recorrido completo en Iroko y Windows Hello |
-| AUTH-06 | `feat/auth-06-saml-admission` · `8b67af0` | [SAML](2026-12-01-iroko-auth-06-saml.md). Dos realms de Keycloak y reglas SQL de admisión aprobados. | Recorrido completo en Iroko, certificado y revocación del IdP |
-| AUTH-04 | `feat/auth-04-phone-mfa` · `9628520` | [MFA por SMS](2026-12-01-iroko-auth-04-phone-mfa.md). Desafío nativo y elevación a `aal2` en laboratorio, 80 pruebas focalizadas. | Proveedor SMS autorizado, entrega real, expiración y límites |
-| AUTH-05 | `feat/auth-05-phone-otp` · `e0e2277` | [Inicio por SMS](2026-12-01-iroko-auth-05-phone-otp.md). Mismo UUID y correo confirmado, sesión `aal1`, número desconocido rechazado. 227 pruebas acumuladas y 38 aserciones pgTAP. | Proveedor SMS autorizado, recorrido integrado, gateway y entrega |
-| AUTH-07 | Condicional | Admisión SAML disponible como base | Una organización y su IdP OIDC concreto |
-| AUTH-08 | Condicional | Caso delegado pendiente de definición | Un cliente externo y un recurso de Iroko que deba acceder |
+| ID      | Rama y commit local                         | Evidencia                                                                                                                                                                           | Aceptación pendiente                                             |
+| ------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| AUTH-00 | Baseline de `main` en `27fd917`             | Preflight, GoTrue CLI 2.195 y baseline corregido de Chrome, 8 de 8                                                                                                                  | Aceptación Cloud de los cambios de esta rama                     |
+| AUTH-01 | `feat/auth-01-email-otp` · `f4f5472`        | [Email OTP](2026-12-01-iroko-auth-01-email-otp.md). El reenvío nativo de alta permitió confirmar y conservar la contraseña.                                                         | Cloud                                                            |
+| AUTH-02 | `feat/auth-02-identity-linking` · `186fd5f` | [Google](2026-12-01-iroko-auth-02-identity-linking.md). Inicio OAuth, AMR y pruebas de la aplicación aprobados.                                                                     | Consentimiento, colisión y política efectiva del gateway         |
+| AUTH-03 | `feat/auth-03-passkeys` · `22754dc`         | [Passkeys](2026-12-01-iroko-auth-03-passkeys.md). Chromium virtual y sesión SSR aprobados.                                                                                          | RP ID estable, recorrido completo en Iroko y Windows Hello       |
+| AUTH-06 | `feat/auth-06-saml-admission` · `8b67af0`   | [SAML](2026-12-01-iroko-auth-06-saml.md). Dos realms de Keycloak y reglas SQL de admisión aprobados.                                                                                | Recorrido completo en Iroko, certificado y revocación del IdP    |
+| AUTH-04 | `feat/auth-04-phone-mfa` · `9628520`        | [MFA por SMS](2026-12-01-iroko-auth-04-phone-mfa.md). Desafío nativo y elevación a `aal2` en laboratorio, 80 pruebas focalizadas.                                                   | Proveedor SMS autorizado, entrega real, expiración y límites     |
+| AUTH-05 | `feat/auth-05-phone-otp` · `e0e2277`        | [Inicio por SMS](2026-12-01-iroko-auth-05-phone-otp.md). Mismo UUID y correo confirmado, sesión `aal1`, número desconocido rechazado. 227 pruebas acumuladas y 38 aserciones pgTAP. | Proveedor SMS autorizado, recorrido integrado, gateway y entrega |
+| AUTH-07 | Condicional                                 | Admisión SAML disponible como base                                                                                                                                                  | Una organización y su IdP OIDC concreto                          |
+| AUTH-08 | Condicional                                 | Caso delegado pendiente de definición                                                                                                                                               | Un cliente externo y un recurso de Iroko que deba acceder        |
 
 Cloud y los pendientes de aceptación de la tabla quedan **[NO VERIFICADO]**. Las capacidades opcionales quedan apagadas en el código y no se publicaron los commits. Las migraciones se aplicaron en el proyecto local `saas-boilerplate`. Las horas no se cronometraron formalmente.
 
@@ -20,17 +20,17 @@ Cloud y los pendientes de aceptación de la tabla quedan **[NO VERIFICADO]**. La
 
 AUTH-00 es el preflight. AUTH-01 a AUTH-08 son los ocho módulos del plan.
 
-| ID | Módulo | Estado | Evidencia y seguimiento |
-| --- | --- | --- | --- |
-| AUTH-00 | Preflight y baseline | Cerrado en local | Baseline de acceso y onboarding aprobado. La publicación se verifica por separado. |
-| AUTH-01 | OTP por correo | Recorrido local aprobado | El propietario validó inicio por código y código seguido de MFA. Alta y reenvío con contraseña conservada tienen evidencia técnica. Queda verificar en Mailpit los textos finales y, si se publica, repetir en Cloud. |
-| AUTH-02 | Vinculación de Google | Login aprobado, vinculación pendiente de QA | Google y Google con MFA aprobados por el propietario. Falta evidencia humana de vincular y desvincular desde Seguridad conservando la cuenta y de manejar colisiones. |
-| AUTH-03 | Claves de acceso | Cerrado en QA local | Windows Hello, entrada con MFA, eliminación y retorno al acceso habitual confirmados. RP ID y origen del despliegue quedan para la aceptación del destino. |
-| AUTH-04 | MFA por SMS | Cerrado en QA local | Entrega real con Twilio Verify Trial, alta, reingreso y retiro del factor confirmados por el propietario. El nombre de marca del SMS queda como observación. |
-| AUTH-05 | Inicio de sesión solo con SMS | Pendiente de QA integrado | Implementado y probado con simulación. Falta validar entrega real y acceso a la misma cuenta, y comprobar la política del gateway. Sigue apagado. |
-| AUTH-06 | SSO SAML | Cerrado en QA local | Acceso por invitación a través de Keycloak confirmado. Para habilitación compartida quedan los controles de aislamiento, baja y rotación de certificado. |
-| AUTH-07 | OIDC personalizado | Diferido | Se retoma cuando una organización identifique un proveedor concreto. |
-| AUTH-08 | OAuth 2.1 delegado | Diferido | Se retoma cuando exista un cliente externo y un recurso de Iroko que deba consumir. |
+| ID      | Módulo                        | Estado                                      | Evidencia y seguimiento                                                                                                                                                                                               |
+| ------- | ----------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AUTH-00 | Preflight y baseline          | Cerrado en local                            | Baseline de acceso y onboarding aprobado. La publicación se verifica por separado.                                                                                                                                    |
+| AUTH-01 | OTP por correo                | Recorrido local aprobado                    | El propietario validó inicio por código y código seguido de MFA. Alta y reenvío con contraseña conservada tienen evidencia técnica. Queda verificar en Mailpit los textos finales y, si se publica, repetir en Cloud. |
+| AUTH-02 | Vinculación de Google         | Login aprobado, vinculación pendiente de QA | Google y Google con MFA aprobados por el propietario. Falta evidencia humana de vincular y desvincular desde Seguridad conservando la cuenta y de manejar colisiones.                                                 |
+| AUTH-03 | Claves de acceso              | Cerrado en QA local                         | Windows Hello, entrada con MFA, eliminación y retorno al acceso habitual confirmados. RP ID y origen del despliegue quedan para la aceptación del destino.                                                            |
+| AUTH-04 | MFA por SMS                   | Cerrado en QA local                         | Entrega real con Twilio Verify Trial, alta, reingreso y retiro del factor confirmados por el propietario. El nombre de marca del SMS queda como observación.                                                          |
+| AUTH-05 | Inicio de sesión solo con SMS | Pendiente de QA integrado                   | Implementado y probado con simulación. Falta validar entrega real y acceso a la misma cuenta, y comprobar la política del gateway. Sigue apagado.                                                                     |
+| AUTH-06 | SSO SAML                      | Cerrado en QA local                         | Acceso por invitación a través de Keycloak confirmado. Para habilitación compartida quedan los controles de aislamiento, baja y rotación de certificado.                                                              |
+| AUTH-07 | OIDC personalizado            | Diferido                                    | Se retoma cuando una organización identifique un proveedor concreto.                                                                                                                                                  |
+| AUTH-08 | OAuth 2.1 delegado            | Diferido                                    | Se retoma cuando exista un cliente externo y un recurso de Iroko que deba consumir.                                                                                                                                   |
 
 Fuera de la numeración, el propietario también validó contraseña, MFA con autenticador, recuperación con código de respaldo, Magic Link con y sin MFA y la vuelta al acceso básico tras retirar el factor. La recuperación pública de contraseña quedó aprobada en Master QA. El botón de mostrar contraseña y el nombre del SMS quedan como observaciones de interfaz y marca.
 

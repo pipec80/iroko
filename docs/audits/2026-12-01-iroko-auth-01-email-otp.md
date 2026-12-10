@@ -5,10 +5,10 @@ Rama local `feat/auth-01-email-otp` sobre
 
 ## Resultado nativo
 
-| Destino | Prueba con fixtures propios y Mailpit | Resultado |
-| --- | --- | --- |
-| Supabase CLI 3.2.0, proyecto `saas-boilerplate`, GoTrue `v2.195.0` | `POST /signup`, espera de 61 s, `POST /otp` con `create_user: false`, verificación de ambos enlaces con `POST /verify`, login por contraseña. | La cuenta pendiente recibió otro correo `signup`. El envío invalidó el primer enlace. El enlace nuevo confirmó y creó sesión una vez. La contraseña original funcionó. La plantilla anterior al cambio mostraba el enlace. |
-| Self-hosted `v0.8.5`, Compose 5.7.1, GoTrue `v2.198.0`, PostgreSQL `17.6.1.136` | `docker compose … up -d --pull never --wait auth`, con Auth, DB, Mailpit y un servidor interno de plantillas. Mismas operaciones nativas y variantes con `POST /resend`. | La solicitud OTP para una cuenta pendiente envió `signup`. El código confirmó, pero la contraseña original devolvió `invalid_credentials`. El reenvío nativo de alta sí preservó la contraseña. |
+| Destino                                                                         | Prueba con fixtures propios y Mailpit                                                                                                                                    | Resultado                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Supabase CLI 3.2.0, proyecto `saas-boilerplate`, GoTrue `v2.195.0`              | `POST /signup`, espera de 61 s, `POST /otp` con `create_user: false`, verificación de ambos enlaces con `POST /verify`, login por contraseña.                            | La cuenta pendiente recibió otro correo `signup`. El envío invalidó el primer enlace. El enlace nuevo confirmó y creó sesión una vez. La contraseña original funcionó. La plantilla anterior al cambio mostraba el enlace. |
+| Self-hosted `v0.8.5`, Compose 5.7.1, GoTrue `v2.198.0`, PostgreSQL `17.6.1.136` | `docker compose … up -d --pull never --wait auth`, con Auth, DB, Mailpit y un servidor interno de plantillas. Mismas operaciones nativas y variantes con `POST /resend`. | La solicitud OTP para una cuenta pendiente envió `signup`. El código confirmó, pero la contraseña original devolvió `invalid_credentials`. El reenvío nativo de alta sí preservó la contraseña.                            |
 
 El Compose oficial se resolvió al commit
 `0ee83da5e5c5c406747ffc35d293c81c144ba61f`. Auth usó el digest
@@ -101,16 +101,16 @@ pantalla devuelve el mismo aviso para una cuenta pendiente o inexistente.
 En esas cuentas, el recorrido de alta y reenvío sigue siendo el de
 confirmación. Las comprobaciones de esta pasada quedan pendientes.
 
-| Paso | Resultado esperado |
-| --- | --- |
-| Crear una cuenta con OTP encendido | La pantalla pide ocho dígitos y el correo de alta contiene el código. |
-| Reenviar mientras el alta está pendiente | El nuevo correo usa el mismo modo de confirmación. |
-| Ingresar un código incorrecto y luego uno válido | El primero muestra un error. El segundo confirma la cuenta y crea sesión. |
-| Recargar y volver a entrar con la contraseña de alta | La sesión persiste tras la recarga. Se puede volver a entrar con la contraseña original. |
-| Solicitar recuperación para una cuenta pendiente o inexistente | Aparece el aviso genérico. Iroko no solicita un correo de recuperación. |
-| Recuperar una cuenta confirmada desde otro idioma | El enlace abre el formulario de nueva contraseña en el idioma de la solicitud. |
-| Registrarse desde una invitación | Tras confirmar, se conserva el destino de la invitación y se comprueban sus permisos. |
-| Repetir un alta con el flag apagado y la plantilla por enlace | El correo ofrece el enlace y ese enlace permite confirmar la cuenta. |
+| Paso                                                           | Resultado esperado                                                                       |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Crear una cuenta con OTP encendido                             | La pantalla pide ocho dígitos y el correo de alta contiene el código.                    |
+| Reenviar mientras el alta está pendiente                       | El nuevo correo usa el mismo modo de confirmación.                                       |
+| Ingresar un código incorrecto y luego uno válido               | El primero muestra un error. El segundo confirma la cuenta y crea sesión.                |
+| Recargar y volver a entrar con la contraseña de alta           | La sesión persiste tras la recarga. Se puede volver a entrar con la contraseña original. |
+| Solicitar recuperación para una cuenta pendiente o inexistente | Aparece el aviso genérico. Iroko no solicita un correo de recuperación.                  |
+| Recuperar una cuenta confirmada desde otro idioma              | El enlace abre el formulario de nueva contraseña en el idioma de la solicitud.           |
+| Registrarse desde una invitación                               | Tras confirmar, se conserva el destino de la invitación y se comprueban sus permisos.    |
+| Repetir un alta con el flag apagado y la plantilla por enlace  | El correo ofrece el enlace y ese enlace permite confirmar la cuenta.                     |
 
 ## Verificación inicial de la aplicación
 

@@ -10,6 +10,7 @@ indica cómo configurar y repetir las pruebas de SSO y correo. El propietario
 también confirmó el alta, ingreso y retiro de MFA por SMS con Twilio Verify.
 El inicio de sesión solo con SMS sigue apagado y pendiente de QA integrado.
 La [bitácora de Auth](audits/2026-12-01-iroko-auth-execution.md) recoge el estado por módulo.
+El [acta O1.1](audits/2026-12-09-iroko-o11-auth-closure.md) fija la trazabilidad de los perfiles y la transición a Storage.
 
 ## Remediación de base de datos y entrega — 2026-11-30
 

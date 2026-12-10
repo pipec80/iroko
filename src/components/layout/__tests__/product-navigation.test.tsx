@@ -161,8 +161,8 @@ describe('product navigation consumers', () => {
     const drawer = within(screen.getByRole('dialog', { name: 'Menú de navegación' }));
     expect(drawer.getByRole('link', { name: es.Navigation.nav_members })).toBeDefined();
     expect(drawer.queryByRole('link', { name: es.Navigation.nav_activity })).toBeNull();
-    expect(drawer.getByRole('link', { name: es.Navigation.nav_projects })).toBeDefined();
-    expect(drawer.getByRole('link', { name: `${appConfig.brand} Robot` })).toBeDefined();
+    expect(drawer.queryByRole('link', { name: es.Navigation.nav_projects })).toBeNull();
+    expect(drawer.queryByRole('link', { name: `${appConfig.brand} Robot` })).toBeNull();
   });
 
   it('blocks the Projects shortcut while disabled and preserves its enabled destination', () => {
