@@ -56,7 +56,18 @@ export async function prepareBrandImage(file: File, maxBytes: number): Promise<I
 }
 
 type Bucket = 'avatars' | 'org-assets';
-type ReferenceError = { code: string; message: string };
+type ReferenceError = { code: string };
+type PublishError = 'upload_failed' | 'file_too_large' | 'reference_failed';
+type StorageFailure = { status?: number; statusCode?: string; code?: string };
+
+function isTooLarge(error: StorageFailure): boolean {
+  return (
+    error.status === 413 ||
+    error.statusCode === '413' ||
+    error.statusCode === 'EntityTooLarge' ||
+    error.code === 'EntityTooLarge'
+  );
+}
 
 /** Publish the reference only after uploading to a fresh path. */
 export async function publishBrandImage(
@@ -65,29 +76,63 @@ export async function publishBrandImage(
   ownerId: string,
   image: PreparedImage,
   setReference: (path: string) => PromiseLike<{ error: ReferenceError | null }>,
-): Promise<{ ok: true } | { uploadFailed: true } | { referenceError: ReferenceError }> {
+): Promise<{ ok: true } | { error: PublishError }> {
   const prefix = bucket === 'avatars' ? 'avatar' : 'logo';
   const path = `${ownerId}/${prefix}-${randomUUID()}.${image.extension}`;
   const storage = supabase.storage.from(bucket);
-  const { error: uploadError } = await storage.upload(path, image.body, {
-    cacheControl: '3600',
-    upsert: false,
-    contentType: image.contentType,
-  });
-  if (uploadError) return { uploadFailed: true };
+  const startedAt = performance.now();
+  const operationId = randomUUID();
 
-  const { error: referenceError } = await setReference(`${bucket}/${path}`);
+  function logFailure(stage: 'upload' | 'reference' | 'cleanup', reason: string) {
+    logger.warn(
+      {
+        action: 'storage.publishBrandImage',
+        operationId,
+        bucket,
+        ...(bucket === 'org-assets' ? { tenantId: ownerId } : {}),
+        stage,
+        reason,
+        durationMs: Math.round(performance.now() - startedAt),
+      },
+      'Brand image operation failed',
+    );
+  }
+
+  try {
+    const { error } = await storage.upload(path, image.body, {
+      cacheControl: '3600',
+      upsert: false,
+      contentType: image.contentType,
+    });
+    if (error) {
+      const reason = isTooLarge(error) ? 'file_too_large' : 'upload_failed';
+      logFailure('upload', reason);
+      return { error: reason };
+    }
+  } catch {
+    logFailure('upload', 'transport_error');
+    return { error: 'upload_failed' };
+  }
+
+  let referenceError: ReferenceError | null;
+  try {
+    ({ error: referenceError } = await setReference(`${bucket}/${path}`));
+  } catch {
+    logFailure('reference', 'outcome_unknown');
+    return { error: 'reference_failed' };
+  }
   if (!referenceError) return { ok: true };
 
-  // These SQLSTATE classes report an explicit rejection. A transport, transaction or
-  // gateway error may hide a successful commit, so preserve the object then.
-  if (/^(?:22|23|42|P0)[0-9A-Z]{3}$/.test(referenceError.code)) {
+  // A transport, transaction or gateway error may hide a successful commit.
+  const rejected = /^(?:22|23|42|P0)[0-9A-Z]{3}$/.test(referenceError.code);
+  logFailure('reference', rejected ? 'write_rejected' : 'outcome_unknown');
+  if (rejected) {
     try {
       const { error } = await storage.remove([path]);
-      if (error) logger.warn({ action: 'storage.brandImageCleanup', bucket }, 'Cleanup failed');
+      if (error) logFailure('cleanup', 'remove_failed');
     } catch {
-      logger.warn({ action: 'storage.brandImageCleanup', bucket }, 'Cleanup failed');
+      logFailure('cleanup', 'remove_failed');
     }
   }
-  return { referenceError };
+  return { error: 'reference_failed' };
 }

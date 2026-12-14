@@ -62,9 +62,8 @@ export const updateOrgLogo = withServerAction(async function updateOrgLogo(
     prepared.image,
     (path) => supabase.rpc('set_account_logo', { p_account_id: accountId, p_path: path }),
   );
-  if ('uploadFailed' in result) return { error: 'upload_failed' };
-  if ('referenceError' in result) {
-    return { error: result.referenceError.code || 'update_logo_failed' };
+  if ('error' in result) {
+    return { error: result.error === 'reference_failed' ? 'update_failed' : result.error };
   }
 
   revalidatePath('/[locale]/dashboard/org/settings', 'page');
@@ -80,7 +79,7 @@ export const removeOrgLogo = withServerAction(
     const { error: rpcError } = await supabase.rpc('set_account_logo', {
       p_account_id: accountId,
     });
-    if (rpcError) return { error: rpcError.code ?? 'update_logo_failed' };
+    if (rpcError) return { error: 'update_failed' };
 
     revalidatePath('/[locale]/dashboard/org/settings', 'page');
     return { success: 'logo_removed' };

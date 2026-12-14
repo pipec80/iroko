@@ -204,16 +204,8 @@ export const uploadAvatarAction = withServerAction(async function uploadAvatarAc
   const result = await publishBrandImage(supabase, 'avatars', userId, prepared.image, (path) =>
     supabase.rpc('update_my_profile', { p_avatar_url: path }),
   );
-  if ('uploadFailed' in result) {
-    logger.warn({ userId, action: 'settings.uploadAvatar' }, 'Upload failed');
-    return { error: 'upload_failed' };
-  }
-  if ('referenceError' in result) {
-    logger.warn(
-      { userId, action: 'settings.updateAvatarUrl', code: result.referenceError.code },
-      'Set avatar URL failed',
-    );
-    return { error: result.referenceError.message || 'update_avatar_failed' };
+  if ('error' in result) {
+    return { error: result.error === 'reference_failed' ? 'update_avatar_failed' : result.error };
   }
 
   revalidatePath('/[locale]/dashboard/account', 'page');

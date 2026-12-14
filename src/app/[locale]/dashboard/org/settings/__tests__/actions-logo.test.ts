@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   storageUpload: vi.fn(),
   storageRemove: vi.fn(),
+  warn: vi.fn(),
 }));
 
 vi.mock('@/lib/active-account', () => ({
@@ -21,7 +22,7 @@ vi.mock('@/lib/supabase/server', () => ({
   }),
 }));
 vi.mock('@sentry/nextjs', () => ({ withScope: vi.fn(), captureException: vi.fn() }));
-vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn() } }));
+vi.mock('@/lib/logger', () => ({ logger: { warn: mocks.warn } }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 import { getOrgLogo, updateOrgLogo, removeOrgLogo } from '../actions-logo';
@@ -114,6 +115,59 @@ describe('updateOrgLogo', () => {
     mocks.requireAccountRole.mockRejectedValueOnce(new Error('not_authorized'));
     expect((await updateOrgLogo({}, makeLogoForm())).error).toBe('upload_failed');
     expect(mocks.storageUpload).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { error: { status: 413, message: 'upload service message' }, expected: 'file_too_large' },
+    { error: { statusCode: '413', message: 'legacy SDK error' }, expected: 'file_too_large' },
+    { error: { code: 'EntityTooLarge', message: 'legacy API error' }, expected: 'file_too_large' },
+    { error: { status: 403, message: 'storage denied this path' }, expected: 'upload_failed' },
+  ])(
+    'returns a public error before attempting to publish ($expected)',
+    async ({ error, expected }) => {
+      mocks.getActiveAccountId.mockResolvedValue('acc-1');
+      mocks.storageUpload.mockResolvedValue({ error });
+      const result = await updateOrgLogo({}, makeLogoForm());
+      expect(result.error).toBe(expected);
+      expect(mocks.rpc).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps the candidate when the reference request throws an uncertain error', async () => {
+    mocks.getActiveAccountId.mockResolvedValue('acc-1');
+    mocks.storageUpload.mockResolvedValue({ error: null });
+    mocks.rpc.mockRejectedValueOnce(new Error('transport diagnostic with a private object path'));
+    await expect(updateOrgLogo({}, makeLogoForm())).resolves.toEqual({
+      error: 'update_failed',
+    });
+    expect(mocks.storageRemove).not.toHaveBeenCalled();
+  });
+
+  it('correlates cleanup failure without including raw provider diagnostics', async () => {
+    mocks.getActiveAccountId.mockResolvedValue('acc-1');
+    mocks.storageUpload.mockResolvedValue({ error: null });
+    mocks.rpc.mockResolvedValue({ error: { code: '42501', message: 'private database detail' } });
+    mocks.storageRemove.mockRejectedValueOnce(new Error('private cleanup diagnostic'));
+    expect((await updateOrgLogo({}, makeLogoForm())).error).toBe('update_failed');
+    expect(mocks.warn.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          operationId: expect.any(String),
+          stage: 'reference',
+          reason: 'write_rejected',
+        }),
+        'Brand image operation failed',
+      ],
+      [
+        expect.objectContaining({
+          operationId: mocks.warn.mock.calls[0]?.[0].operationId,
+          stage: 'cleanup',
+          reason: 'remove_failed',
+        }),
+        'Brand image operation failed',
+      ],
+    ]);
+    expect(JSON.stringify(mocks.warn.mock.calls)).not.toContain('private');
   });
 
   it('keeps the winning reference when a competing replacement fails later', async () => {

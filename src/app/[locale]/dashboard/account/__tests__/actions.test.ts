@@ -492,8 +492,10 @@ describe('uploadAvatarAction', () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
-  it('should return the RPC error message (not the SQLSTATE code) when profile avatar_url update fails', async () => {
-    mocks.rpc.mockResolvedValue({ error: { code: 'P0001', message: 'update_avatar_failed' } });
+  it('returns a stable public error when the avatar reference is rejected', async () => {
+    mocks.rpc.mockResolvedValue({
+      error: { code: 'P0001', message: 'provider diagnostic containing a private object path' },
+    });
     const result = await uploadAvatarAction(PREV, makeAvatarForm(makeFile(100, 'image/png')));
     expect(result.error).toBe('update_avatar_failed');
   });
