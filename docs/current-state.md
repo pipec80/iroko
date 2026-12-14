@@ -1,5 +1,18 @@
 # Current State
 
+## Storage en QA local — 2026-12-14
+
+O1.2 comprobó ACL y ownership, validación y reemplazo de avatar y logo, y
+manejo de errores del Storage ofrecido. La aplicación conserva desactivados
+Projects/Markdown y Robot en este candidato. Se reutilizó la evidencia
+local de expiración y revocación de URLs firmadas de 015/016.
+
+Se restauraron por separado los bytes y la referencia de un avatar
+sintético en el stack local. La recuperación integral, la paridad Cloud y
+el límite de logo en Vercel quedan pendientes de aceptación por entorno.
+El [Registro operativo 02](https://docs.google.com/document/d/15nZUzq73BvCsMylpj2uGmYcg7MWQ1quVtyRv19sZXzY/edit)
+conserva la disposición de los 58 IDs y los retornos por lote.
+
 ## Acceso y MFA en QA local — 2026-12-09
 
 El propietario confirmó el recorrido local de SSO con Keycloak. Con SAML

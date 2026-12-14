@@ -2,7 +2,7 @@
 -- Run with: pnpm supa:test
 
 BEGIN;
-SELECT plan(5);
+SELECT plan(14);
 
 -- Seed: dos usuarios de la cuenta objetivo y un owner de otra cuenta.
 INSERT INTO auth.users (id, email, raw_user_meta_data, created_at, updated_at,
@@ -106,6 +106,68 @@ SELECT lives_ok(
   $$DELETE FROM storage.objects
     WHERE bucket_id = 'org-assets' AND name = '00000000-0000-0000-0000-000000002100/logo.png'$$,
   'owner puede borrar el logo de su propia cuenta');
+RESET role;
+
+
+-- Reuse the synthetic tenant and preserve the member JWT across role changes.
+SELECT set_config('request.jwt.claims',
+  json_build_object('sub', '00000000-0000-0000-0000-000000002002', 'role', 'authenticated',
+    'app_metadata', json_build_object('role', 'member'))::text, true);
+SET LOCAL role authenticated;
+SELECT lives_ok(
+  $$INSERT INTO storage.objects (bucket_id, name, owner_id)
+    VALUES ('documents',
+            '00000000-0000-0000-0000-000000002100/00000000-0000-0000-0000-000000002002/probe.txt',
+            '00000000-0000-0000-0000-000000002002')
+    RETURNING id$$,
+  'member can upload to their own document path');
+SELECT results_eq(
+  $$UPDATE storage.objects SET metadata = '{"stage":"editor"}'
+    WHERE bucket_id = 'documents' RETURNING 1$$, ARRAY[1],
+  'member can update their own document before demotion');
+SELECT throws_like(
+  $$INSERT INTO storage.objects (bucket_id, name)
+    VALUES ('documents', 'invalid-account/00000000-0000-0000-0000-000000002002/probe.txt')$$,
+  '%row-level security%', 'invalid document tenant is denied by RLS');
+RESET role;
+
+UPDATE public.accounts_memberships SET role = 'viewer'
+WHERE account_id = '00000000-0000-0000-0000-000000002100'
+  AND user_id = '00000000-0000-0000-0000-000000002002';
+SET LOCAL role authenticated;
+SELECT results_eq(
+  $$SELECT metadata->>'stage' FROM storage.objects WHERE bucket_id = 'documents'$$,
+  ARRAY['editor'], 'demoted author can still read with the original claims');
+SELECT is_empty(
+  $$UPDATE storage.objects SET metadata = '{"stage":"viewer"}'
+    WHERE bucket_id = 'documents' RETURNING id$$,
+  'demoted author cannot update its own document with the original claims');
+SELECT is_empty(
+  $$DELETE FROM storage.objects WHERE bucket_id = 'documents' RETURNING id$$,
+  'demoted author cannot delete its own document with the original claims');
+RESET role;
+
+DELETE FROM public.accounts_memberships
+WHERE account_id = '00000000-0000-0000-0000-000000002100'
+  AND user_id = '00000000-0000-0000-0000-000000002002';
+SET LOCAL role authenticated;
+SELECT is_empty(
+  $$SELECT id FROM storage.objects WHERE bucket_id = 'documents'$$,
+  'removed member cannot read documents with the original claims');
+RESET role;
+
+SELECT set_config('request.jwt.claims',
+  json_build_object('sub', '00000000-0000-0000-0000-000000002001', 'role', 'authenticated')::text,
+  true);
+SET LOCAL role authenticated;
+SELECT throws_like(
+  $$INSERT INTO storage.objects (bucket_id, name)
+    VALUES ('org-assets', 'invalid-account/logo.png')$$,
+  '%row-level security%', 'invalid logo tenant is denied by RLS');
+SELECT throws_like(
+  $$INSERT INTO storage.objects (bucket_id, name)
+    VALUES ('robot_configs', 'invalid-account/probe.xlsx')$$,
+  '%row-level security%', 'invalid Robot tenant is denied by RLS');
 RESET role;
 
 SELECT * FROM finish();

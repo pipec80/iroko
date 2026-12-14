@@ -35,10 +35,21 @@ and retire temporary rehearsal environments after their purpose is complete.
 
 Before changing the repository:
 
-1. Read `docs/index.md` and `docs/current-state.md`.
-2. Read the relevant architecture document or accepted ADR.
-3. For approved work, read the active execution plan and its acceptance criteria.
-4. Before writing or changing tests, read `TESTING-PLAN.md`.
+1. Inspect the current branch, working tree and task scope.
+2. Consult `docs/index.md` and the relevant sections of `docs/current-state.md` to establish current status.
+3. Read the applicable architecture document or accepted ADR.
+4. For approved work, locate the active execution plan and its acceptance criteria.
+5. Before changing tests, consult the relevant sections of `TESTING-PLAN.md` and the testing strategy.
+
+Use targeted searches and relevant sections instead of reading
+entire documents, historical audits or unrelated modules.
+Reuse verified evidence when it remains applicable.
+
+Before editing a directory, discover and respect its applicable
+nested AGENTS.md instructions.
+
+Do not repeat repository-wide reconnaissance unless the task,
+environment, branch or available evidence materially changes.
 
 When sources conflict, use this order:
 
@@ -54,6 +65,25 @@ When sources conflict, use this order:
 
 Mark unavailable runtime or Cloud evidence as `[NO VERIFICADO]`; documented
 intent is not proof of implementation or operational health.
+
+## Engineering workflow
+
+- Infer the task type: research, planning, implementation,
+  debugging, audit, review or continuation.
+- Follow the applicable execution mode in
+  `docs/prompts/codex-task-template.md`.
+  Load only the relevant section.
+- Execute simple, bounded work directly.
+- Select relevant installed skills by their documented triggers. Do not load unrelated skills or repeat their instructions in the task prompt.
+- Use available specialist agents when independent exploration, domain expertise or risk-based review materially improves the result.
+- Delegate only a bounded objective with scope, evidence, constraints and expected output. Do not delegate entire conversations or repeat repository-wide exploration.
+- Prefer one specialist at a time. Do not run memory-intensive builds, tests or services concurrently on the local machine.
+- The primary agent owns integration, validation and completion. Specialists must not recursively delegate.
+- Reuse an approved plan rather than restarting its planning process. Request additional approval only when scope, authorization or a material risk changes.
+- Fix confirmed bugs within the active branch and authorized scope. Escalate scope or security-sensitive changes first.
+- Stop at the requested outcome; do not start another plan.
+
+Treat skills, memories, plugins and local agent configurations as supporting capabilities, not sources of project authority.
 
 ## Commands
 
@@ -186,6 +216,18 @@ files and historical previews are not authoritative.
 
 ## Code quality rules
 
+- Apply SOLID, DRY, KISS and YAGNI pragmatically.
+- Prefer early returns and small, cohesive functions.
+- Do not use console.log; use the structured logger.
+- When RLS policies reference the current user, use
+  `(select auth.uid())`, not bare `auth.uid()`.
+- SECURITY DEFINER functions require `search_path = ''`,
+  schema-qualified references, explicit authorization,
+  REVOKE EXECUTE FROM PUBLIC and least-privilege grants.
+- Preserve tenant isolation, MFA, CSP, auditability and existing security guards.
+- Before any commit, run `pnpm typecheck && pnpm lint`.
+- Use a main-based branch workflow with squash merging.
+- When merge is explicitly authorized, use `gh pr merge --squash --delete-branch`.
 - **No `any`** — enforced at error level by `@typescript-eslint`
 - **Type-only imports** — use `import type` for types
 - **Conventional commits** — enforced by commitlint (`feat:`, `fix:`, `chore:`, etc.)

@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   resetPasswordForEmail: vi.fn(),
   signOut: vi.fn(),
   storageUpload: vi.fn(),
+  storageRemove: vi.fn().mockResolvedValue({ error: null }),
   revalidatePath: vi.fn(),
   redirect: vi.fn(),
 }));
@@ -23,7 +24,7 @@ vi.mock('@/lib/supabase/server', () => ({
     },
     rpc: mocks.rpc,
     storage: {
-      from: () => ({ upload: mocks.storageUpload }),
+      from: () => ({ upload: mocks.storageUpload, remove: mocks.storageRemove }),
     },
   }),
 }));
@@ -446,7 +447,18 @@ describe('uploadAvatarAction', () => {
   }
 
   function makeFile(size: number, type: string, name = 'avatar.png'): File {
-    return new File([new Uint8Array(size)], name, { type });
+    const bytes =
+      type === 'image/png' ?
+        Uint8Array.from(
+          Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+            'base64',
+          ),
+        )
+      : new Uint8Array(size);
+    const file = new File([bytes], name, { type });
+    Object.defineProperty(file, 'arrayBuffer', { value: async () => bytes.buffer });
+    return file;
   }
 
   beforeEach(() => {
@@ -480,8 +492,10 @@ describe('uploadAvatarAction', () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
-  it('should return the RPC error message (not the SQLSTATE code) when profile avatar_url update fails', async () => {
-    mocks.rpc.mockResolvedValue({ error: { code: 'P0001', message: 'update_avatar_failed' } });
+  it('returns a stable public error when the avatar reference is rejected', async () => {
+    mocks.rpc.mockResolvedValue({
+      error: { code: 'P0001', message: 'provider diagnostic containing a private object path' },
+    });
     const result = await uploadAvatarAction(PREV, makeAvatarForm(makeFile(100, 'image/png')));
     expect(result.error).toBe('update_avatar_failed');
   });
@@ -495,12 +509,12 @@ describe('uploadAvatarAction', () => {
     expect(result.success).toBe('avatar_updated');
     // Path namespaced por usuario: evita sobrescribir avatares ajenos.
     expect(mocks.storageUpload).toHaveBeenCalledWith(
-      'user-uuid-123/avatar.png',
+      expect.stringMatching(/^user-uuid-123\/avatar-[a-f0-9-]+\.png$/),
       expect.any(File),
-      expect.objectContaining({ upsert: true }),
+      expect.objectContaining({ upsert: false }),
     );
     expect(mocks.rpc).toHaveBeenCalledWith('update_my_profile', {
-      p_avatar_url: 'avatars/user-uuid-123/avatar.png',
+      p_avatar_url: expect.stringMatching(/^avatars\/user-uuid-123\/avatar-[a-f0-9-]+\.png$/),
     });
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/[locale]/dashboard/account', 'page');
   });

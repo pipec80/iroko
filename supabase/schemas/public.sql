@@ -4650,13 +4650,6 @@ ALTER POLICY "Users can update memories of their accounts" ON public.robot_memor
 ALTER POLICY "Users can delete memories of their accounts" ON public.robot_memories
   TO authenticated USING (private.get_user_role(account_id, (SELECT auth.uid())) = 'owner');
 
-ALTER POLICY "Accounts can insert their own robot configs" ON storage.objects
-  TO authenticated WITH CHECK (bucket_id = 'robot_configs' AND private.get_user_role(split_part(name, '/', 1)::uuid, (SELECT auth.uid())) IN ('owner', 'admin', 'member'));
-ALTER POLICY "Accounts can delete their own robot configs" ON storage.objects
-  TO authenticated USING (bucket_id = 'robot_configs' AND private.get_user_role(split_part(name, '/', 1)::uuid, (SELECT auth.uid())) IN ('owner', 'admin', 'member'));
-CREATE POLICY "Accounts can update their own robot configs" ON storage.objects
-  FOR UPDATE TO authenticated USING (bucket_id = 'robot_configs' AND private.get_user_role(split_part(name, '/', 1)::uuid, (SELECT auth.uid())) IN ('owner', 'admin', 'member')) WITH CHECK (bucket_id = 'robot_configs' AND private.get_user_role(split_part(name, '/', 1)::uuid, (SELECT auth.uid())) IN ('owner', 'admin', 'member'));
-
 -- Plan 012.1: API roles keep their existing CRUD grants and RLS contracts.
 REVOKE REFERENCES, TRIGGER, TRUNCATE, MAINTAIN ON TABLE
   public.accounts,
