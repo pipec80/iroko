@@ -528,6 +528,70 @@ test.describe('RBAC matrix', () => {
     }
   });
 
+  test('Storage public ACL: public URL reads do not grant listing or writes', async ({
+    request,
+  }) => {
+    const api = `${SUPABASE_URL}/storage/v1/object`;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '';
+    expect(anonKey, 'local anonymous API key').not.toBe('');
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jDioAAAAASUVORK5CYII=',
+      'base64',
+    );
+
+    for (const { bucket, prefix, writer, deniedWriter } of [
+      { bucket: 'avatars', prefix: users.member.id, writer: users.member, deniedWriter: ownerB },
+      { bucket: 'org-assets', prefix: accountAId, writer: users.owner, deniedWriter: users.member },
+    ]) {
+      const filename = `stga-${crypto.randomUUID()}.png`;
+      const path = `${prefix}/${filename}`;
+      const objectUrl = `${api}/${bucket}/${path}`;
+      const uploadHeaders = (token: string) => ({
+        apikey: serviceKey,
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'image/png',
+      });
+      const created = await request.post(objectUrl, {
+        headers: uploadHeaders(writer.token),
+        data: png,
+      });
+      expect(created.ok(), `${bucket}: authorized writer can create an object`).toBe(true);
+
+      try {
+        const publicRead = await request.get(`${api}/public/${bucket}/${path}`);
+        expect(publicRead.ok(), `${bucket}: anonymous public URL`).toBe(true);
+        expect(await publicRead.body()).toEqual(png);
+
+        const list = async (headers: Record<string, string>) => {
+          const response = await request.post(`${api}/list/${bucket}`, {
+            headers,
+            data: { prefix, search: filename, limit: 10 },
+          });
+          expect(response.ok(), `${bucket}: listing request succeeded`).toBe(true);
+          return response.json() as Promise<Array<{ name: string }>>;
+        };
+        expect(await list({ apikey: anonKey })).toEqual([]);
+        expect(await list({ apikey: serviceKey, Authorization: `Bearer ${writer.token}` })).toEqual(
+          expect.arrayContaining([expect.objectContaining({ name: filename })]),
+        );
+        expect(await list({ apikey: serviceKey, Authorization: `Bearer ${ownerB.token}` })).toEqual(
+          [],
+        );
+
+        const denied = await request.put(objectUrl, {
+          headers: uploadHeaders(deniedWriter.token),
+          data: png,
+        });
+        expect(denied.ok(), `${bucket}: unauthorized actor cannot overwrite`).toBe(false);
+      } finally {
+        const removed = await request.delete(objectUrl, {
+          headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+        });
+        expect(removed.ok(), `${bucket}: synthetic object cleanup`).toBe(true);
+      }
+    }
+  });
+
   test('billing: ver plan/entitlements — los 4 roles pueden', async ({ request }) => {
     for (const [label, user] of Object.entries(users)) {
       const res = await callRpc(

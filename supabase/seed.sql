@@ -26,7 +26,18 @@ VALUES
     'documents',
     false,
     52428800,  -- 50 MiB
-    NULL       -- allowed_mime_types enforced in server action
+    ARRAY[
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/msword',
+      'text/plain',
+      'text/csv',
+      'image/png',
+      'image/jpeg',
+      'image/webp'
+    ]
   )
 ON CONFLICT (id) DO UPDATE SET
   public             = EXCLUDED.public,
