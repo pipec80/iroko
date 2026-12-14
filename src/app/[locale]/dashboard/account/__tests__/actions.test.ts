@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   resetPasswordForEmail: vi.fn(),
   signOut: vi.fn(),
   storageUpload: vi.fn(),
+  storageRemove: vi.fn().mockResolvedValue({ error: null }),
   revalidatePath: vi.fn(),
   redirect: vi.fn(),
 }));
@@ -23,7 +24,7 @@ vi.mock('@/lib/supabase/server', () => ({
     },
     rpc: mocks.rpc,
     storage: {
-      from: () => ({ upload: mocks.storageUpload }),
+      from: () => ({ upload: mocks.storageUpload, remove: mocks.storageRemove }),
     },
   }),
 }));
@@ -446,7 +447,18 @@ describe('uploadAvatarAction', () => {
   }
 
   function makeFile(size: number, type: string, name = 'avatar.png'): File {
-    return new File([new Uint8Array(size)], name, { type });
+    const bytes =
+      type === 'image/png' ?
+        Uint8Array.from(
+          Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+            'base64',
+          ),
+        )
+      : new Uint8Array(size);
+    const file = new File([bytes], name, { type });
+    Object.defineProperty(file, 'arrayBuffer', { value: async () => bytes.buffer });
+    return file;
   }
 
   beforeEach(() => {
@@ -495,12 +507,12 @@ describe('uploadAvatarAction', () => {
     expect(result.success).toBe('avatar_updated');
     // Path namespaced por usuario: evita sobrescribir avatares ajenos.
     expect(mocks.storageUpload).toHaveBeenCalledWith(
-      'user-uuid-123/avatar.png',
+      expect.stringMatching(/^user-uuid-123\/avatar-[a-f0-9-]+\.png$/),
       expect.any(File),
-      expect.objectContaining({ upsert: true }),
+      expect.objectContaining({ upsert: false }),
     );
     expect(mocks.rpc).toHaveBeenCalledWith('update_my_profile', {
-      p_avatar_url: 'avatars/user-uuid-123/avatar.png',
+      p_avatar_url: expect.stringMatching(/^avatars\/user-uuid-123\/avatar-[a-f0-9-]+\.png$/),
     });
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/[locale]/dashboard/account', 'page');
   });

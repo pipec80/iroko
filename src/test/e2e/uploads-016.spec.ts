@@ -1,3 +1,4 @@
+import { localE2eBudget } from '../local-e2e-target';
 import { test, expect } from './fixtures/auth';
 import { selectValidFile } from './file-selection';
 import { createTeamViaUi, querySqlAsPostgres, SUPABASE_URL } from './helpers';
@@ -9,7 +10,7 @@ const png = Buffer.from(
 
 test.setTimeout(120_000);
 
-test('logo accepts its5MiB transport boundary and persists a second upload without remounting', async ({
+test('logo accepts its 5 MiB transport boundary and persists a second upload without remounting', async ({
   authenticatedPage: page,
   request,
 }) => {
@@ -52,6 +53,7 @@ test('logo accepts its5MiB transport boundary and persists a second upload witho
     await expect(form.getByRole('alert')).toContainText('Máximo 5MB.');
     await expect(submit).toBeDisabled();
     const boundary = Buffer.concat([png, Buffer.alloc(5 * 1024 * 1024 - png.length)]);
+    let previousPath = '';
     for (const bytes of [boundary, Buffer.concat([png, Buffer.from('second-logo')])]) {
       await selectValidFile(input, submit, {
         name: 'logo.png',
@@ -67,31 +69,44 @@ test('logo accepts its5MiB transport boundary and persists a second upload witho
       );
       await submit.click();
       expect((await completed).ok()).toBe(true);
-      await expect(form.getByRole('status')).toHaveText('Logo actualizado.', { timeout: 15_000 });
+      await expect(form.getByRole('status')).toHaveText('Logo actualizado.', {
+        timeout: localE2eBudget(15_000, 'navigation'),
+      });
       await expect(submit).toBeDisabled();
       await expect(input).toHaveValue('');
-      const result = await request.get(
-        `${SUPABASE_URL}/storage/v1/object/public/org-assets/${teamId}/logo.png?plan016=${Date.now()}`,
-      );
+      const path = querySqlAsPostgres(`SELECT logo_url FROM public.accounts WHERE id='${teamId}'`);
+      expect(path).toMatch(new RegExp(`^org-assets/${teamId}/logo-[a-f0-9-]+\\.png$`));
+      expect(path).not.toBe(previousPath);
+      previousPath = path;
+      const result = await request.get(`${SUPABASE_URL}/storage/v1/object/public/${path}`);
       expect(result.ok()).toBe(true);
       expect(await result.body()).toEqual(bytes);
     }
     await page.reload();
     const saved = form.locator('img[alt="logo"]');
-    await expect(saved).toHaveAttribute('src', new RegExp(`/org-assets/${teamId}/logo\\.png`));
+    await expect(saved).toHaveAttribute(
+      'src',
+      new RegExp(`/org-assets/${teamId}/logo-[a-f0-9-]+\\.png`),
+    );
   } catch (error) {
     failures.push(error);
   }
   try {
     const key = process.env.SUPABASE_SECRET_KEY ?? '';
+    const names = querySqlAsPostgres(
+      `SELECT name FROM storage.objects WHERE bucket_id='org-assets' AND name LIKE '${teamId}/logo-%'`,
+    )
+      .split(/\r?\n/)
+      .filter(Boolean);
+
     const cleanup = await request.delete(`${SUPABASE_URL}/storage/v1/object/org-assets`, {
       headers: { apikey: key, Authorization: `Bearer ${key}` },
-      data: { prefixes: [`${teamId}/logo.png`] },
+      data: { prefixes: names },
     });
     expect(cleanup.ok()).toBe(true);
     expect(
       querySqlAsPostgres(
-        `SELECT count(*) FROM storage.objects WHERE bucket_id='org-assets' AND name='${teamId}/logo.png'`,
+        `SELECT count(*) FROM storage.objects WHERE bucket_id='org-assets' AND name LIKE '${teamId}/logo-%'`,
       ),
     ).toBe('0');
   } catch (error) {

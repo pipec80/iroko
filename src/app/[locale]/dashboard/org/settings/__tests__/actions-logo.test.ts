@@ -2,12 +2,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   getActiveAccountId: vi.fn(),
+  requireAccountRole: vi.fn().mockResolvedValue(undefined),
   rpc: vi.fn(),
   storageUpload: vi.fn(),
   storageRemove: vi.fn(),
 }));
 
-vi.mock('@/lib/active-account', () => ({ getActiveAccountId: mocks.getActiveAccountId }));
+vi.mock('@/lib/active-account', () => ({
+  getActiveAccountId: mocks.getActiveAccountId,
+  requireAccountRole: mocks.requireAccountRole,
+}));
 vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn().mockResolvedValue({
     rpc: mocks.rpc,
@@ -17,6 +21,7 @@ vi.mock('@/lib/supabase/server', () => ({
   }),
 }));
 vi.mock('@sentry/nextjs', () => ({ withScope: vi.fn(), captureException: vi.fn() }));
+vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn() } }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 import { getOrgLogo, updateOrgLogo, removeOrgLogo } from '../actions-logo';
@@ -63,19 +68,127 @@ describe('updateOrgLogo', () => {
     expect(mocks.storageUpload).not.toHaveBeenCalled();
   });
 
-  it('should upload and persist the logo path', async () => {
+  function makeLogoForm(
+    contents = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    ),
+    type = 'image/png',
+  ) {
+    const fd = new FormData();
+    const file = new File([new Uint8Array(contents)], 'logo.png', { type });
+    Object.defineProperty(file, 'arrayBuffer', {
+      value: async () => Uint8Array.from(contents).buffer,
+    });
+    fd.set('logo', file);
+    return fd;
+  }
+
+  it('rejects declared PNG bytes that are not an image', async () => {
     mocks.getActiveAccountId.mockResolvedValue('acc-1');
     mocks.storageUpload.mockResolvedValue({ error: null });
     mocks.rpc.mockResolvedValue({ error: null });
-    const file = new File(['x'], 'logo.png', { type: 'image/png' });
-    const fd = new FormData();
-    fd.set('logo', file);
-    const res = await updateOrgLogo({}, fd);
-    expect(mocks.rpc).toHaveBeenCalledWith('set_account_logo', {
+    const result = await updateOrgLogo({}, makeLogoForm(Buffer.from('not a PNG')));
+    expect(result.error).toBe('invalid_mime');
+    expect(mocks.storageUpload).not.toHaveBeenCalled();
+  });
+
+  it('uploads each replacement under a distinct non-overwriting path', async () => {
+    mocks.getActiveAccountId.mockResolvedValue('acc-1');
+    mocks.storageUpload.mockResolvedValue({ error: null });
+    mocks.rpc.mockResolvedValue({ error: null });
+    await updateOrgLogo({}, makeLogoForm());
+    await updateOrgLogo({}, makeLogoForm());
+    const [first, second] = mocks.storageUpload.mock.calls;
+    expect(first?.[0]).toMatch(/^acc-1\/logo-[a-f0-9-]+\.png$/);
+    expect(second?.[0]).not.toBe(first?.[0]);
+    expect(second?.[2]).toMatchObject({ upsert: false, contentType: 'image/png' });
+    expect(mocks.rpc).toHaveBeenLastCalledWith('set_account_logo', {
       p_account_id: 'acc-1',
-      p_path: 'org-assets/acc-1/logo.png',
+      p_path: `org-assets/${second?.[0]}`,
     });
-    expect(res.success).toBe('logo_updated');
+  });
+
+  it('rejects a non-admin before decoding or uploading a logo', async () => {
+    mocks.getActiveAccountId.mockResolvedValue('acc-1');
+    mocks.requireAccountRole.mockRejectedValueOnce(new Error('not_authorized'));
+    expect((await updateOrgLogo({}, makeLogoForm())).error).toBe('upload_failed');
+    expect(mocks.storageUpload).not.toHaveBeenCalled();
+  });
+
+  it('keeps the winning reference when a competing replacement fails later', async () => {
+    mocks.getActiveAccountId.mockResolvedValue('acc-1');
+    mocks.storageUpload.mockResolvedValue({ error: null });
+    mocks.storageRemove.mockResolvedValue({ error: null });
+    const entered = Promise.withResolvers<void>();
+    const rejectFirst = Promise.withResolvers<{ error: { code: string; message: string } }>();
+    const current: { path?: string } = {};
+    mocks.rpc.mockImplementationOnce(() => {
+      entered.resolve();
+      return rejectFirst.promise;
+    });
+    mocks.rpc.mockImplementationOnce(async (_name, { p_path }: { p_path: string }) => {
+      current.path = p_path;
+      return { error: null };
+    });
+
+    const first = updateOrgLogo({}, makeLogoForm());
+    await entered.promise;
+    const winner = await updateOrgLogo({}, makeLogoForm());
+    rejectFirst.resolve({ error: { code: '42501', message: 'write rejected' } });
+    expect((await first).success).toBeUndefined();
+
+    const [failedUpload, winningUpload] = mocks.storageUpload.mock.calls;
+    expect(winningUpload?.[0]).not.toBe(failedUpload?.[0]);
+    expect(winner.success).toBe('logo_updated');
+    expect(current.path).toBe(`org-assets/${winningUpload?.[0]}`);
+    expect(mocks.storageRemove).toHaveBeenCalledExactlyOnceWith([failedUpload?.[0]]);
+  });
+
+  it.each([
+    { width: 1, outcome: 'logo_updated' },
+    { width: 5000, outcome: 'invalid_mime' },
+  ])(
+    'validates SVG dimensions and publishes accepted SVG as PNG ($width)',
+    async ({ width, outcome }) => {
+      mocks.getActiveAccountId.mockResolvedValue('acc-1');
+      mocks.storageUpload.mockResolvedValue({ error: null });
+      mocks.rpc.mockResolvedValue({ error: null });
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${width}"><rect width="1" height="1" fill="red"/></svg>`;
+      const result = await updateOrgLogo({}, makeLogoForm(Buffer.from(svg), 'image/svg+xml'));
+      if (outcome === 'invalid_mime') {
+        expect(result.error).toBe(outcome);
+        expect(mocks.storageUpload).not.toHaveBeenCalled();
+      } else {
+        expect(result.success).toBe(outcome);
+        expect(mocks.storageUpload).toHaveBeenCalledWith(
+          expect.stringMatching(/\.png$/),
+          expect.objectContaining({ type: 'image/png' }),
+          expect.objectContaining({ contentType: 'image/png' }),
+        );
+      }
+    },
+  );
+
+  it.each([
+    { code: '42501', remove: true },
+    { code: '', remove: false },
+    { code: '08007', remove: false },
+    { code: '40003', remove: false },
+  ])('compensates only a definitive database rejection ($code)', async ({ code, remove }) => {
+    mocks.getActiveAccountId.mockResolvedValue('acc-1');
+    mocks.storageUpload.mockResolvedValue({ error: null });
+    mocks.storageRemove.mockResolvedValue({ error: null });
+    mocks.rpc.mockResolvedValue({ error: { code, message: 'request failed' } });
+    const result = await updateOrgLogo({}, makeLogoForm());
+    expect(result.success).toBeUndefined();
+    if (remove) {
+      expect(mocks.storageRemove).toHaveBeenCalledExactlyOnceWith([
+        mocks.storageUpload.mock.calls[0]?.[0],
+      ]);
+    } else {
+      expect(mocks.storageRemove).not.toHaveBeenCalled();
+    }
   });
 });
 

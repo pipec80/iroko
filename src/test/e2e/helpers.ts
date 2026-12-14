@@ -122,7 +122,9 @@ export async function createTeamViaUi(
   await dialog.getByRole('button', { name: /^crear$/i }).click();
 
   await page.waitForURL(/\/es\/dashboard$/);
-  await expect(switcher).toContainText(teamName);
+  await expect(switcher).toContainText(teamName, {
+    timeout: localE2eBudget(5_000, 'navigation'),
+  });
 }
 
 /**

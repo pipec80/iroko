@@ -93,8 +93,12 @@ test.describe('QA — avatar', () => {
       await expect(avatarImg).toBeVisible();
       // The mounted form may keep its blob preview after a successful save.
       // Read the owned persisted object directly; reload is checked after both saves.
+      const firstPath = querySqlAsPostgres(
+        `SELECT avatar_url FROM public.profiles WHERE id='${userId}'`,
+      );
+      expect(firstPath).toMatch(new RegExp(`^avatars/${userId}/avatar-[a-f0-9-]+\\.png$`));
       const boundaryStored = await request.get(
-        `${SUPABASE_URL}/storage/v1/object/public/avatars/${userId}/avatar.png?plan016=${Date.now()}`,
+        `${SUPABASE_URL}/storage/v1/object/public/${firstPath}`,
       );
       expect(boundaryStored.ok()).toBe(true);
       expect(await boundaryStored.body()).toEqual(boundaryImage);
@@ -115,15 +119,21 @@ test.describe('QA — avatar', () => {
       if (!source) throw new Error('Persisted avatar URL missing');
       const avatarUrl = new URL(source, page.url());
       expect(['localhost', '127.0.0.1']).toContain(avatarUrl.hostname);
-      avatarUrl.searchParams.set('plan016', String(Date.now()));
+      expect(avatarUrl.pathname).not.toContain(firstPath);
+      expect(avatarUrl.pathname).toMatch(new RegExp(`/avatars/${userId}/avatar-[a-f0-9-]+\\.png$`));
       const stored = await request.get(avatarUrl.href);
       expect(stored.ok()).toBe(true);
       expect(await stored.body()).toEqual(secondBytes);
     } finally {
       const serviceKey = process.env.SUPABASE_SECRET_KEY ?? '';
+      const names = querySqlAsPostgres(
+        `SELECT name FROM storage.objects WHERE bucket_id='avatars' AND name LIKE '${userId}/avatar-%'`,
+      )
+        .split(/\r?\n/)
+        .filter(Boolean);
       const cleanup = await request.delete(`${SUPABASE_URL}/storage/v1/object/avatars`, {
         headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
-        data: { prefixes: [`${userId}/avatar.png`] },
+        data: { prefixes: names },
       });
       expect(cleanup.ok(), 'owned avatar bytes cleanup').toBe(true);
     }

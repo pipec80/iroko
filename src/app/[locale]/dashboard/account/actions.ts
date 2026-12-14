@@ -8,6 +8,7 @@ import { routing } from '@/i18n/routing-config';
 
 import { env } from '@/env';
 import { redirect } from '@/i18n/routing';
+import { prepareBrandImage, publishBrandImage } from '@/lib/brand-image-upload';
 import { logger } from '@/lib/logger';
 import { withServerAction } from '@/lib/server-action';
 import { createClient } from '@/lib/supabase/server';
@@ -16,6 +17,7 @@ import {
   updateEmailSchema,
   updatePasswordFromSettingsSchema,
   updateProfileSchema,
+  AVATAR_MAX_BYTES,
   validateAvatarFile,
 } from '@/lib/validation/profile';
 import { hasOversizedUploadFields } from '@/lib/validation/upload-limits';
@@ -196,31 +198,22 @@ export const uploadAvatarAction = withServerAction(async function uploadAvatarAc
   const { supabase, userId } = await requireUserId();
   if (!userId) return { error: 'not_authenticated' };
 
-  const ext = file.name.split('.').pop()?.toLowerCase() ?? 'png';
-  const storagePath = `${userId}/avatar.${ext}`;
-  const dbPath = `avatars/${storagePath}`;
+  const prepared = await prepareBrandImage(file, AVATAR_MAX_BYTES);
+  if ('error' in prepared) return { error: prepared.error };
 
-  const { error: uploadError } = await supabase.storage
-    .from('avatars')
-    .upload(storagePath, file, { cacheControl: '3600', upsert: true, contentType: file.type });
-
-  if (uploadError) {
-    logger.warn(
-      { userId, action: 'settings.uploadAvatar', code: uploadError.message },
-      'Upload failed',
-    );
+  const result = await publishBrandImage(supabase, 'avatars', userId, prepared.image, (path) =>
+    supabase.rpc('update_my_profile', { p_avatar_url: path }),
+  );
+  if ('uploadFailed' in result) {
+    logger.warn({ userId, action: 'settings.uploadAvatar' }, 'Upload failed');
     return { error: 'upload_failed' };
   }
-
-  const { error: rpcError } = await supabase.rpc('update_my_profile', {
-    p_avatar_url: dbPath,
-  });
-  if (rpcError) {
+  if ('referenceError' in result) {
     logger.warn(
-      { userId, action: 'settings.updateAvatarUrl', code: rpcError.code },
+      { userId, action: 'settings.updateAvatarUrl', code: result.referenceError.code },
       'Set avatar URL failed',
     );
-    return { error: rpcError.message ?? 'update_avatar_failed' };
+    return { error: result.referenceError.message || 'update_avatar_failed' };
   }
 
   revalidatePath('/[locale]/dashboard/account', 'page');
