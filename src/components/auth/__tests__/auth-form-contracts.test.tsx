@@ -47,8 +47,20 @@ vi.mock('@/app/[locale]/(auth)/actions', () => ({
   oauthAction: vi.fn(),
 }));
 vi.mock('@marsidev/react-turnstile', () => ({
-  Turnstile: ({ onSuccess }: { onSuccess: (token: string) => void }) => (
-    <button type="button" data-testid="turnstile" onClick={() => onSuccess('fresh-token')} />
+  Turnstile: ({
+    onSuccess,
+    onExpire,
+    onError,
+  }: {
+    onSuccess: (token: string) => void;
+    onExpire: () => void;
+    onError: () => void;
+  }) => (
+    <>
+      <button type="button" data-testid="turnstile" onClick={() => onSuccess('fresh-token')} />
+      <button type="button" data-testid="turnstile-expire" onClick={onExpire} />
+      <button type="button" data-testid="turnstile-error" onClick={onError} />
+    </>
   ),
 }));
 
@@ -296,6 +308,23 @@ describe('CAPTCHA token ownership', () => {
     fireEvent.click(screen.getByTestId('turnstile'));
     expect(magicButton).toHaveProperty('disabled', false);
     expect(new FormData(magicForm).get('captchaToken')).toBe('fresh-token');
+  });
+
+  it.each(['expire', 'error'])('clears the token and disables submission on %s', (event) => {
+    config.siteKey = 'test-site-key';
+    config.next = '';
+    render(<LoginClient emailOtpEnabled={false} magicLinkEnabled />);
+    const submit = screen.getByRole('button', { name: 'magic_link' });
+    const form = submit.closest('form');
+    if (!form) throw new Error('Magic form missing');
+    fireEvent.change(screen.getByLabelText('email'), { target: { value: 'user@example.test' } });
+    fireEvent.click(screen.getByTestId('turnstile'));
+    expect(submit).toHaveProperty('disabled', false);
+
+    fireEvent.click(screen.getByTestId(`turnstile-${event}`));
+
+    expect(new FormData(form).get('captchaToken')).toBe('');
+    expect(submit).toHaveProperty('disabled', true);
   });
 
   it('passes a safe invitation next to password login and replaces an external target', () => {
