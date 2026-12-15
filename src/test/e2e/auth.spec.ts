@@ -51,6 +51,21 @@ test.describe('Auth flow', () => {
     }
   });
 
+  test('login controls meet automated accessibility checks in dark mode', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/en/login', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+    await expect(page.locator('input[name="email"][type="email"]')).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
+    await runAxeCheck(page);
+
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('main')).toBeFocused();
+    await page.getByRole('main').locator('button[type="submit"]').first().hover();
+    await runAxeCheck(page);
+  });
+
   test('login with wrong password shows the generic credentials error', async ({ page }) => {
     test.skip(
       process.env.AUTH_MAGIC_LINK_ENABLED === 'true' &&
