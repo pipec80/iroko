@@ -4,7 +4,7 @@
 -- Run with: pnpm supa:test
 
 BEGIN;
-SELECT plan(2);
+SELECT plan(3);
 
 SELECT is(
   (
@@ -36,6 +36,18 @@ SELECT is(
   ),
   0,
   'All SECURITY DEFINER functions in our schemas have search_path set'
+);
+
+SELECT is(
+  (
+    SELECT count(*)::int
+    FROM pg_proc p
+    CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) AS acl
+    WHERE p.oid = 'public.get_active_plans()'::regprocedure
+      AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+  ),
+  0,
+  'get_active_plans limita EXECUTE a roles con grants explícitos'
 );
 
 SELECT * FROM finish();
