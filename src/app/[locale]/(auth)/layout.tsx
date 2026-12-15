@@ -35,7 +35,12 @@ export default async function AuthLayout({
             <span className="wordmark text-foreground text-[22px]">{appConfig.brand}</span>
           </Link>
 
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">{children}</div>
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+            {children}
+          </main>
         </div>
       </div>
 

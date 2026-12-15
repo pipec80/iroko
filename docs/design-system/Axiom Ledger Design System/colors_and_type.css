@@ -212,6 +212,7 @@
   --border-strong:     rgba(230,232,235,0.20);
 
   --primary:           var(--color-poppy-soft);   /* emissive red on dark */
+  --primary-foreground: var(--color-ink);
 }
 
 /* ============================================================

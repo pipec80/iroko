@@ -216,8 +216,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@d239d1052f6f024a8d746d7e5aeddead63b9cb53 # v3.1.0
@@ -388,7 +386,7 @@ jobs:
       # (signup/recovery), que ya llegan a Mailpit vía SMTP de GoTrue.
       MAILPIT_URL: http://127.0.0.1:54324
     if: |
-      !startsWith(github.head_ref, 'dependabot/') &&
+      !(github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]') &&
       (github.event_name == 'pull_request' ||
       github.ref == 'refs/heads/main' ||
       github.event_name == 'workflow_dispatch')
@@ -584,7 +582,7 @@ jobs:
     env:
       SITE_URL: http://localhost:3000
     if: |
-      !startsWith(github.head_ref, 'dependabot/') &&
+      !(github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]') &&
       (github.event_name == 'pull_request' ||
       github.ref == 'refs/heads/main' ||
       github.event_name == 'workflow_dispatch')
@@ -701,7 +699,7 @@ jobs:
         env:
           E2E_RESULT: ${{ needs.e2e.result }}
           WEBKIT_RESULT: ${{ needs.e2e-webkit.result }}
-          ALLOW_SKIPPED: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'dependabot/') }}
+          ALLOW_SKIPPED: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' }}
         run: node scripts/check-e2e-status.mjs
 
   # ─────────────────────────────────────────────
@@ -715,7 +713,7 @@ jobs:
     timeout-minutes: 30
     needs: [quality, security, gitleaks, test, db-types, db-tests, edge-functions, e2e, e2e-webkit]
     if: |
-      !startsWith(github.head_ref, 'dependabot/') &&
+      !(github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]') &&
       (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
     environment: ${{ github.ref == 'refs/heads/main' && 'production' || '' }}
     env:
@@ -733,8 +731,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6

@@ -37,6 +37,19 @@ test('Build depends on security and E2E status calls the checker', () => {
   assert.match(e2eStatus, /scripts\/check-e2e-status\.mjs/);
 });
 
+test('CI checkouts use the event commit across all jobs', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(workflow, /^\s+ref:.*github\.(head_ref|ref_name)/m);
+});
+
+test('only pull requests authored by Dependabot receive the E2E exemption', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const exemption =
+    "github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'";
+  assert.equal(workflow.split(exemption).length - 1, 4);
+  assert.doesNotMatch(workflow, /startsWith\(github\.head_ref, 'dependabot\/'\)/);
+});
+
 test('CI routes confined 017 scenarios through the existing isolated runner and owned Auth policy', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
   const e2e = workflow.slice(workflow.indexOf('\n  e2e:'), workflow.indexOf('\n  e2e-webkit:'));
