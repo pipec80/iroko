@@ -2366,6 +2366,7 @@ GRANT ALL ON FUNCTION "public"."get_account_subscription"("p_account_id" "uuid")
 
 
 
+REVOKE EXECUTE ON FUNCTION "public"."get_active_plans"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."get_active_plans"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_active_plans"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."get_active_plans"() TO "anon";
