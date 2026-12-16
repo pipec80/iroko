@@ -1,11 +1,17 @@
 'use client';
 
+import type { EditorView } from '@codemirror/view';
 import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { ChevronLeft, Save, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 
 import { Link, useRouter } from '@/i18n/routing';
+import { cn } from '@/lib/utils';
+import { useEditorViewMode } from '@/hooks/use-editor-view-mode';
+import { CodeMirrorMarkdownEditor } from './codemirror-markdown-editor';
+import { MarkdownToolbar } from './markdown-toolbar';
+import { useScrollSync } from './use-scroll-sync';
 import { useTranslations } from 'next-intl';
 import { useDocumentDraft } from '@/hooks/use-document-draft';
 import { useDocumentDraftRegistry } from '@/components/providers/document-draft-provider';
@@ -46,7 +52,12 @@ export function MarkdownEditor({
   const blocked = useRef(false);
   const [conflict, setConflict] = useState(false);
   const [restorable, setRestorable] = useState(() => registry.get(docId));
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [editorView, setEditorView] = useState<EditorView | null>(null);
+  const [previewEl, setPreviewEl] = useState<HTMLElement | null>(null);
+  const [viewMode, setViewMode] = useEditorViewMode(userId);
+  const showEditor = viewMode !== 'preview';
+  const showPreview = viewMode !== 'editor';
+  useScrollSync(editorView?.scrollDOM ?? null, previewEl, viewMode === 'split');
   const draft = useDocumentDraft({
     docId,
     userId,
@@ -150,51 +161,61 @@ export function MarkdownEditor({
         </div>
       )}
       <p className="text-muted-foreground px-4 text-xs">{t('memoryOnly')}</p>
-      {/* Split view */}
+      <MarkdownToolbar
+        view={editorView}
+        disabled={Boolean(restorable) || !draft.canEdit}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+      />
       <div className="flex min-h-0 flex-1">
-        {/* Editor */}
-        <div className="border-border flex w-1/2 flex-col border-r">
+        {showEditor && (
           <div
-            className="border-border shrink-0 border-b px-4 py-1.5"
-            style={{ background: 'var(--surface-1)' }}>
-            <span className="text-muted-foreground font-mono text-[10px] font-semibold tracking-widest uppercase">
-              Markdown
-            </span>
+            className={cn(
+              'flex min-w-0 flex-col',
+              showPreview ? 'border-border w-1/2 border-r' : 'w-full',
+            )}>
+            <PaneLabel>{t('markdownLabel')}</PaneLabel>
+            <CodeMirrorMarkdownEditor
+              value={content}
+              onChange={setContent}
+              readOnly={Boolean(restorable) || !draft.canEdit}
+              ariaLabel={t('content')}
+              onViewChange={setEditorView}
+              className="flex-1"
+            />
           </div>
-          <textarea
-            ref={textareaRef}
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            disabled={Boolean(restorable) || !draft.canEdit}
-            aria-label={t('content')}
-            spellCheck={false}
-            className="min-h-0 flex-1 resize-none p-5 font-mono text-[13px] leading-relaxed focus:outline-none"
-            style={{
-              background: 'var(--surface-base)',
-              color: 'var(--text-primary)',
-              lineHeight: '1.7',
-            }}
-          />
-        </div>
-
-        {/* Preview */}
-        <div className="flex w-1/2 flex-col overflow-hidden">
+        )}
+        {showPreview && (
           <div
-            className="border-border shrink-0 border-b px-4 py-1.5"
-            style={{ background: 'var(--surface-1)' }}>
-            <span className="text-muted-foreground font-mono text-[10px] font-semibold tracking-widest uppercase">
-              Preview
-            </span>
+            className={cn(
+              'flex min-w-0 flex-col overflow-hidden',
+              showEditor ? 'w-1/2' : 'w-full',
+            )}>
+            <PaneLabel>{t('previewLabel')}</PaneLabel>
+            <div
+              ref={setPreviewEl}
+              data-testid="markdown-preview"
+              className="markdown-preview min-h-0 flex-1 overflow-y-auto p-5"
+              style={{ background: 'var(--surface-base)' }}>
+              {content.trim() ?
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+              : <p className="text-muted-foreground text-[13px] italic">{t('emptyPreview')}</p>}
+            </div>
           </div>
-          <div
-            className="markdown-preview min-h-0 flex-1 overflow-y-auto p-5"
-            style={{ background: 'var(--surface-base)' }}>
-            {content.trim() ?
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
-            : <p className="text-muted-foreground text-[13px] italic">Sin contenido aún.</p>}
-          </div>
-        </div>
+        )}
       </div>
+    </div>
+  );
+}
+
+function PaneLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      className="border-border shrink-0 border-b px-4 py-1.5"
+      style={{ background: 'var(--surface-1)' }}>
+      <span className="text-muted-foreground font-mono text-[10px] font-semibold tracking-widest uppercase">
+        {children}
+      </span>
     </div>
   );
 }
