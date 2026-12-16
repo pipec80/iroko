@@ -1,4 +1,6 @@
 import { z } from 'zod';
+
+import { websiteSchema } from './website-schema';
 import { MAX_UPLOAD_BYTES } from './upload-limits';
 
 import { routing } from '@/i18n/routing-config';
@@ -17,14 +19,8 @@ const phoneSchema = z
   .optional()
   .or(z.literal(''));
 
-// URL optional — empty string treated as "clear".
-const urlSchema = z
-  .string()
-  .url({ message: 'invalid_url' })
-  .max(255)
-  .nullable()
-  .optional()
-  .or(z.literal(''));
+// URL optional — empty string treated as "clear"; a bare domain is stored as https.
+const urlSchema = websiteSchema('invalid_url', 255).nullable().optional();
 
 export const updateProfileSchema = z.object({
   given_name: z.string().min(1, { message: 'required' }).max(80),

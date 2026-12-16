@@ -3,11 +3,12 @@ import React, { Suspense, useActionState, useState, useTransition } from 'react'
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
-import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
+import { Mail } from 'lucide-react';
 
 import { env } from '@/env';
 import { appConfig } from '@/config/app.config';
 import { CaptchaField } from '@/components/auth/captcha-field';
+import { PasswordInput } from '@/components/auth/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -34,7 +35,6 @@ function SignupForm() {
   const next = invitationReturn(useSearchParams().get('next'), locale);
   const [state, formAction, pending] = useActionState(signUpAction, initialState);
   const [oauthPending, startOAuth] = useTransition();
-  const [showPassword, setShowPassword] = useState(false);
   const [prevState, setPrevState] = useState(state);
   const [dirtyFields, setDirtyFields] = useState<Set<string>>(new Set());
   const [captchaResetKey, setCaptchaResetKey] = useState(0);
@@ -155,31 +155,14 @@ function SignupForm() {
           <Label className="text-foreground block text-sm font-semibold" htmlFor="password">
             {t('password')}
           </Label>
-          <div className="relative">
-            <Lock
-              className="text-muted-foreground absolute top-1/2 left-3 size-3.75 -translate-y-1/2"
-              strokeWidth={1.5}
-            />
-            <Input
-              className="h-11 px-10"
-              id="password"
-              name="password"
-              placeholder="••••••••"
-              required
-              type={showPassword ? 'text' : 'password'}
-              minLength={8}
-              onChange={() => markDirty('password')}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((v) => !v)}
-              aria-label={showPassword ? t('hide_password') : t('show_password')}
-              className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors">
-              {showPassword ?
-                <EyeOff className="size-3.75" strokeWidth={1.5} />
-              : <Eye className="size-3.75" strokeWidth={1.5} />}
-            </button>
-          </div>
+          <PasswordInput
+            id="password"
+            name="password"
+            placeholder="••••••••"
+            required
+            minLength={8}
+            onChange={() => markDirty('password')}
+          />
           {fieldError('password') && (
             <p className="bg-destructive/10 text-destructive mt-1.5 rounded-md px-3 py-2 text-xs font-medium">
               {fieldError('password')}

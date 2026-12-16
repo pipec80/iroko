@@ -20,17 +20,16 @@ test('plan completo de producción sin faltantes', () => {
   assert.deepEqual(plan.missing, []);
 });
 
-test('QA exige solo sus dos secretos de Vault, no los de workers de producción', () => {
-  const plan = planBootstrap('qa', ['db'], {});
-  assert.deepEqual(plan.missing, ['IROKO_QA_EMAIL_WORKER_SECRET']);
+test('solo existe el destino iroko desde que se retiró iroko-qa', () => {
+  assert.throws(() => planBootstrap('qa', ['db'], {}), /Destino desconocido/);
 });
 
 test('reporta cada variable faltante una sola vez y respeta el orden canónico', () => {
-  const plan = planBootstrap('qa', ['config', 'secrets'], {});
+  const plan = planBootstrap('iroko', ['config', 'secrets'], {});
   assert.deepEqual(plan.steps, ['secrets', 'config']);
   assert.deepEqual(plan.missing, [
-    'IROKO_QA_EMAIL_WORKER_SECRET',
-    'IROKO_QA_RESEND_API_KEY',
+    'IROKO_PROD_EMAIL_WORKER_SECRET',
+    'IROKO_PROD_RESEND_SMTP_PASS',
     'GOOGLE_CLIENT_ID',
     'SUPABASE_AUTH_CAPTCHA_SECRET',
     'SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET',
@@ -39,7 +38,7 @@ test('reporta cada variable faltante una sola vez y respeta el orden canónico',
 
 test('rechaza destinos y pasos desconocidos', () => {
   assert.throws(() => planBootstrap('prod', STEPS, {}), /Destino desconocido/);
-  assert.throws(() => planBootstrap('qa', ['reset'], {}), /Pasos desconocidos/);
+  assert.throws(() => planBootstrap('iroko', ['reset'], {}), /Pasos desconocidos/);
 });
 
 test('todos los comandos apuntan al proyecto explícito y los secretos van por archivo', () => {

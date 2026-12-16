@@ -237,7 +237,7 @@ SELECT lives_ok(
 -- 20. admin_list_accounts ahora expone owner_id.
 -- ============================================================================
 SELECT ok(
-  (SELECT owner_id FROM public.admin_list_accounts('c2-test-team')
+  (SELECT owner_id FROM public.admin_list_accounts('00000000-0000-0000-0000-000000000970')
      WHERE account_id = '00000000-0000-0000-0000-000000000970') = '00000000-0000-0000-0000-000000000873',
   'admin_list_accounts expone owner_id = el uuid real del owner');
 

@@ -102,6 +102,31 @@ describe('GeneralTab logo section', () => {
     expect(remove.closest('button')?.disabled).toBe(false);
   });
 
+  it('accepts a logo dropped onto the upload area', async () => {
+    mocks.getOrgLogo.mockResolvedValue({ data: { logoUrl: null } });
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: () => 'blob:dropped-logo',
+    });
+    renderWithIntl(<GeneralTab />);
+    await screen.findByText('Subir logo');
+    const input = document.querySelector('input[name="logo"]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { configurable: true, writable: true, value: null });
+    const dropZone = screen.getByTestId('logo-drop-zone');
+    const file = new File(['x'], 'dropped.png', { type: 'image/png' });
+
+    fireEvent.dragOver(dropZone, { dataTransfer: { files: [file] } });
+    expect(dropZone.dataset.dragging).toBe('true');
+    fireEvent.drop(dropZone, { dataTransfer: { files: [file] } });
+
+    expect(dropZone.dataset.dragging).toBe('false');
+    expect(input.files?.[0]).toBe(file);
+    expect(screen.getByAltText('logo').getAttribute('src')).toBe('blob:dropped-logo');
+    expect(screen.getByRole('button', { name: 'Guardar cambios' }).hasAttribute('disabled')).toBe(
+      false,
+    );
+  });
+
   it('keeps the saved logo and reports an inline error when the upload request is rejected', async () => {
     // O2.8-08: the platform can reject the request before the Server Action runs.
     mocks.getOrgLogo.mockResolvedValue({ data: { logoUrl: 'org-assets/account/logo.png' } });
@@ -244,7 +269,84 @@ describe('GeneralTab info section', () => {
     renderWithIntl(<GeneralTab />);
     const nameInput = await screen.findByLabelText('Nombre');
     expect((nameInput as HTMLInputElement).value).toBe('Acme');
-    expect((screen.getByLabelText('Slug') as HTMLInputElement).value).toBe('acme');
+    expect((screen.getByLabelText('Sitio web') as HTMLInputElement).value).toBe('acme.com');
+    expect(screen.getByText('https://')).toBeTruthy();
+  });
+
+  it('shows the organization identifier read-only and copies it', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    mocks.getOrgInfo.mockResolvedValue({
+      data: { accountId: 'acc-1', name: 'Acme', slug: 'acc-1', website: '', country: '' },
+    });
+    renderWithIntl(<GeneralTab />);
+    const identifier = (await screen.findByLabelText('Identificador')) as HTMLInputElement;
+    expect(identifier.value).toBe('acc-1');
+    expect(identifier.readOnly).toBe(true);
+    expect(identifier.name).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar identificador' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('acc-1'));
+    expect(await screen.findByText('Copiado')).toBeTruthy();
+  });
+
+  it('lets the owner search a country and stores its ISO code', async () => {
+    mocks.getOrgInfo.mockResolvedValue({
+      data: { accountId: 'acc-1', name: 'Acme', slug: 'acc-1', website: '', country: 'CL' },
+    });
+    renderWithIntl(<GeneralTab />);
+    const trigger = await screen.findByRole('combobox', { name: 'País' });
+    expect(trigger.textContent).toContain('Chile');
+
+    fireEvent.click(trigger);
+    fireEvent.change(await screen.findByPlaceholderText('Buscar país…'), {
+      target: { value: 'peru' },
+    });
+    fireEvent.click(await screen.findByRole('option', { name: /Perú/ }));
+
+    const form = formOf(trigger);
+    expect((form.elements.namedItem('country') as HTMLInputElement).value).toBe('PE');
+    expect(trigger.textContent).toContain('Perú');
+  });
+
+  it('recognizes a legacy country name and submits its ISO code', async () => {
+    mocks.getOrgInfo.mockResolvedValue({
+      data: { accountId: 'acc-1', name: 'Acme', slug: 'acc-1', website: '', country: 'Chile' },
+    });
+    renderWithIntl(<GeneralTab />);
+    const trigger = await screen.findByRole('combobox', { name: 'País' });
+    expect(trigger.textContent).toContain('Chile');
+    expect((formOf(trigger).elements.namedItem('country') as HTMLInputElement).value).toBe('CL');
+  });
+
+  it('lets the owner remove the country', async () => {
+    mocks.getOrgInfo.mockResolvedValue({
+      data: { accountId: 'acc-1', name: 'Acme', slug: 'acc-1', website: '', country: 'CL' },
+    });
+    renderWithIntl(<GeneralTab />);
+    const trigger = await screen.findByRole('combobox', { name: 'País' });
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByRole('option', { name: 'Sin país' }));
+    expect((formOf(trigger).elements.namedItem('country') as HTMLInputElement).value).toBe('');
+    expect(trigger.textContent).toContain('Selecciona un país');
+  });
+
+  it('selects the highlighted country with the keyboard', async () => {
+    mocks.getOrgInfo.mockResolvedValue({
+      data: { accountId: 'acc-1', name: 'Acme', slug: 'acc-1', website: '', country: '' },
+    });
+    renderWithIntl(<GeneralTab />);
+    const trigger = await screen.findByRole('combobox', { name: 'País' });
+    fireEvent.click(trigger);
+    const search = await screen.findByPlaceholderText('Buscar país…');
+    fireEvent.change(search, { target: { value: 'per' } });
+    const listbox = screen.getByRole('listbox');
+    expect(search.getAttribute('aria-controls')).toBe(listbox.id);
+    expect(screen.getAllByRole('option').every((option) => option.tabIndex === -1)).toBe(true);
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    const country = formOf(trigger).elements.namedItem('country') as HTMLInputElement;
+    expect(country.value).not.toBe('');
+    expect(screen.queryByRole('listbox')).toBeNull();
   });
 
   it('shows the confirmed organization fields immediately after saving', async () => {
@@ -257,7 +359,7 @@ describe('GeneralTab info section', () => {
         country: 'Chile',
       },
     });
-    const saved = { name: 'Nuevo nombre', slug: 'nuevo', website: '', country: 'Perú' };
+    const saved = { name: 'Nuevo nombre', website: '', country: 'PE' };
     mocks.updateOrgInfo.mockResolvedValue({ success: 'info_updated', data: saved });
     renderWithIntl(<GeneralTab />);
     const name = (await screen.findByLabelText('Nombre')) as HTMLInputElement;
@@ -267,7 +369,7 @@ describe('GeneralTab info section', () => {
     fireEvent.submit(form);
 
     await waitFor(() => expect(name.value).toBe(saved.name));
-    for (const field of ['slug', 'website', 'country'] as const) {
+    for (const field of ['website', 'country'] as const) {
       expect((form.elements.namedItem(field) as HTMLInputElement).value).toBe(saved[field]);
     }
   });

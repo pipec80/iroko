@@ -3,11 +3,12 @@ import React, { useActionState, useEffect, useState, useTransition } from 'react
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
-import { KeyRound, Lock, Mail, WandSparkles } from 'lucide-react';
+import { KeyRound, Mail, WandSparkles } from 'lucide-react';
 
 import { env } from '@/env';
 import { CaptchaField } from '@/components/auth/captcha-field';
 import { EmailOtpFields } from '@/components/auth/email-otp-fields';
+import { PasswordInput } from '@/components/auth/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -428,22 +429,14 @@ export function LoginClient({
                 {t('forgot_password')}
               </Link>
             </div>
-            <div className="relative">
-              <Lock
-                className="text-muted-foreground absolute top-1/2 left-3 size-3.75 -translate-y-1/2"
-                strokeWidth={1.5}
-              />
-              <Input
-                className="h-11 pl-10"
-                id="password"
-                name="password"
-                placeholder="••••••••"
-                required
-                type="password"
-                aria-describedby={signInState.fieldErrors?.password ? 'password-error' : undefined}
-                aria-invalid={!!signInState.fieldErrors?.password}
-              />
-            </div>
+            <PasswordInput
+              id="password"
+              name="password"
+              placeholder="••••••••"
+              required
+              aria-describedby={signInState.fieldErrors?.password ? 'password-error' : undefined}
+              aria-invalid={!!signInState.fieldErrors?.password}
+            />
             {signInState.fieldErrors?.password && (
               <p
                 id="password-error"

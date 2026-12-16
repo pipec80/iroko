@@ -85,6 +85,21 @@ describe('signup confirmation method', () => {
   });
 });
 
+describe('login password visibility', () => {
+  it('starts hidden and toggles visibility without losing the value', () => {
+    render(<LoginClient emailOtpEnabled={false} />);
+    const input = screen.getByLabelText('password') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'secret-pass' } });
+
+    expect(input.type).toBe('password');
+    fireEvent.click(screen.getByRole('button', { name: 'show_password' }));
+    expect(input.type).toBe('text');
+    fireEvent.click(screen.getByRole('button', { name: 'hide_password' }));
+    expect(input.type).toBe('password');
+    expect(input.value).toBe('secret-pass');
+  });
+});
+
 describe('passkey login visibility', () => {
   it('leaves password available and hides passkeys by default', () => {
     render(<LoginPage />);
@@ -285,13 +300,14 @@ describe('CAPTCHA token ownership', () => {
         </form>
       </div>,
     );
-    const widgets = screen.getAllByTestId('turnstile');
-    fireEvent.click(widgets[0]!);
+    const [first, second] = screen.getAllByTestId('turnstile');
+    if (!first || !second) throw new Error('Expected two Turnstile widgets');
+    fireEvent.click(first);
     const password = screen.getByTestId('password') as HTMLFormElement;
     const magic = screen.getByTestId('magic') as HTMLFormElement;
     expect(new FormData(password).get('captchaToken')).toBe('fresh-token');
     expect(new FormData(magic).get('captchaToken')).toBe('');
-    fireEvent.click(widgets[1]!);
+    fireEvent.click(second);
     expect(new FormData(magic).get('captchaToken')).toBe('fresh-token');
   });
 
