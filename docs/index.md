@@ -208,6 +208,7 @@ plan directory or parallel status inventory is introduced.
 - [Webhook safe delivery transition runbook](runbooks/webhook-safe-delivery.md)
 - [Sentry tunnel Cloud smoke check runbook](runbooks/sentry-tunnel-smoke.md)
 - [Custom domain onboarding runbook](runbooks/custom-domain-onboarding.md)
+- [Supabase Cloud restore runbook](runbooks/supabase-cloud-restore.md) — `[remotes.*]` profiles keep production and QA Auth configuration as code; lists the manual remainder.
 
 ## Execution support
 
