@@ -569,10 +569,9 @@ enabled = false
 # Proyectos Cloud — perfiles [remotes.*]
 # ============================================================================
 # Cada bloque se combina con la base de arriba cuando el comando apunta a su
-# project_id (`config push`, `db push`, `config diff`). Producción e iroko-qa
-# deben quedar iguales: los dos bloques tienen las mismas claves en el mismo
-# orden y solo cambian el project_id, las URLs, el remitente, la contraseña
-# SMTP y los secretos de Vault (QA lleva dos, por D-QA-3).
+# project_id (`config push`, `db push`, `config diff`). Hay un solo proyecto
+# Cloud (iroko): el MVP no separa datos de Preview (decisión O2.0, 2026-12-16;
+# el Free pausa proyectos inactivos). preview.chelipe.com usa este mismo backend.
 #
 # Nunca se escriben secretos aquí. Los valores env(...) se cargan en la shell
 # del propietario antes de `supabase config diff` / `config push`.
@@ -667,70 +666,4 @@ enabled = false
 enable_confirmations = true
 
 [remotes.iroko.auth.external.google]
-secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
-
-# ---------------------------------------------------------------------------
-# QA — iroko-qa (knkrbghxyrlgmnvylqrv) → https://preview.chelipe.com
-# ---------------------------------------------------------------------------
-[remotes.qa]
-project_id = "knkrbghxyrlgmnvylqrv"
-
-[remotes.qa.api]
-schemas = ["public"]
-
-[remotes.qa.db.pooler]
-default_pool_size = 15
-max_client_conn = 200
-
-[remotes.qa.db.ssl_enforcement]
-enabled = true
-
-# Solo dos secretos: los workers de webhooks y billing responden 401 detrás de
-# Deployment Protection en preview (decisión D-QA-3 del plan QA).
-[remotes.qa.db.vault]
-project_url = "https://knkrbghxyrlgmnvylqrv.supabase.co"
-email_worker_secret = "env(IROKO_QA_EMAIL_WORKER_SECRET)"
-
-[remotes.qa.auth]
-site_url = "https://preview.chelipe.com"
-additional_redirect_urls = [
-  "https://preview.chelipe.com/**",
-  "http://localhost:3000",
-  "http://localhost:3000/**",
-  "http://127.0.0.1:3000/**",
-]
-enable_manual_linking = false
-
-[remotes.qa.auth.captcha]
-enabled = true
-provider = "turnstile"
-secret = "env(SUPABASE_AUTH_CAPTCHA_SECRET)"
-
-[remotes.qa.auth.rate_limit]
-email_sent = 30
-
-[remotes.qa.auth.email.smtp]
-enabled = true
-host = "smtp.resend.com"
-port = 465
-user = "resend"
-pass = "env(IROKO_QA_RESEND_API_KEY)"
-admin_email = "no-reply@chelipe.com"
-sender_name = "Iroko QA"
-
-[remotes.qa.auth.email.template.confirmation]
-content_path = "./supabase/templates/otp/confirmation.html"
-
-[remotes.qa.auth.email.template.magic_link]
-content_path = "./supabase/templates/otp/magic_link.html"
-
-# Passkeys: la base las activa para QA local (rp_id localhost). En Cloud
-# quedan apagadas hasta definir RP ID y origen del destino (AUTH-03).
-[remotes.qa.auth.passkey]
-enabled = false
-
-[remotes.qa.auth.sms]
-enable_confirmations = true
-
-[remotes.qa.auth.external.google]
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"

@@ -1,6 +1,10 @@
 # Entorno QA en `https://preview.chelipe.com`
 
-Fecha: 01-12-2026, America/Santiago. Estado: **propuesta, pendiente de
+Fecha: 01-12-2026, America/Santiago. Estado: **descartado el 16-12-2026**
+(decisión O2.0 del propietario): no se crea `iroko-qa`, porque el plan Free
+pausa proyectos inactivos y el flujo es local → nube. `preview.chelipe.com`
+quedó asignado a la rama `staging` del mismo proyecto Vercel, con el backend
+`iroko`. Se conserva como historial. Era: **propuesta, pendiente de
 aprobación**. Este documento no autoriza ninguna escritura externa. Cada paso
 marcado como **Externo** necesita un «sí» explícito del propietario para ese
 paso, en el chat, antes de ejecutarlo.
