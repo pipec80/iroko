@@ -102,6 +102,31 @@ describe('GeneralTab logo section', () => {
     expect(remove.closest('button')?.disabled).toBe(false);
   });
 
+  it('accepts a logo dropped onto the upload area', async () => {
+    mocks.getOrgLogo.mockResolvedValue({ data: { logoUrl: null } });
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: () => 'blob:dropped-logo',
+    });
+    renderWithIntl(<GeneralTab />);
+    await screen.findByText('Subir logo');
+    const input = document.querySelector('input[name="logo"]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { configurable: true, writable: true, value: null });
+    const dropZone = screen.getByTestId('logo-drop-zone');
+    const file = new File(['x'], 'dropped.png', { type: 'image/png' });
+
+    fireEvent.dragOver(dropZone, { dataTransfer: { files: [file] } });
+    expect(dropZone.dataset.dragging).toBe('true');
+    fireEvent.drop(dropZone, { dataTransfer: { files: [file] } });
+
+    expect(dropZone.dataset.dragging).toBe('false');
+    expect(input.files?.[0]).toBe(file);
+    expect(screen.getByAltText('logo').getAttribute('src')).toBe('blob:dropped-logo');
+    expect(screen.getByRole('button', { name: 'Guardar cambios' }).hasAttribute('disabled')).toBe(
+      false,
+    );
+  });
+
   it('keeps the saved logo and reports an inline error when the upload request is rejected', async () => {
     // O2.8-08: the platform can reject the request before the Server Action runs.
     mocks.getOrgLogo.mockResolvedValue({ data: { logoUrl: 'org-assets/account/logo.png' } });

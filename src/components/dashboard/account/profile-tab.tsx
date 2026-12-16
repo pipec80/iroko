@@ -25,7 +25,9 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { routing } from '@/i18n/routing-config';
+import { useFileDrop } from '@/hooks/use-file-drop';
 import { storageUrl } from '@/lib/storage';
+import { cn } from '@/lib/utils';
 import { validateAvatarFile } from '@/lib/validation/profile';
 import { stripWebsiteScheme } from '@/lib/validation/website';
 import { PhoneCountryInput } from './phone-country-input';
@@ -76,6 +78,7 @@ export function ProfileTab({ profile }: Props) {
   const [hasFile, setHasFile] = useState(false);
   const [localAvatarError, setLocalAvatarError] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const { isDragging: isAvatarDragging, dropProps: avatarDropProps } = useFileDrop(avatarInputRef);
   const avatarRevision = useRef(0);
   const submittedAvatarRevision = useRef<number | null>(null);
   const submittedAvatarPreview = useRef<string | null>(null);
@@ -116,7 +119,12 @@ export function ProfileTab({ profile }: Props) {
               submittedAvatarRevision.current = avatarRevision.current;
               submittedAvatarPreview.current = avatarPreview;
             }}
-            className="flex flex-col items-center gap-6 text-center sm:flex-row sm:text-left">
+            data-dragging={isAvatarDragging}
+            {...avatarDropProps}
+            className={cn(
+              '-m-3 flex flex-col items-center gap-6 rounded-2xl border-2 border-dashed border-transparent p-3 text-center transition-colors sm:flex-row sm:text-left',
+              isAvatarDragging && 'border-primary bg-primary/5',
+            )}>
             <div className="bg-muted relative size-20 overflow-hidden rounded-full ring-2 ring-white">
               {avatarPreview ?
                 <Image
@@ -166,6 +174,7 @@ export function ProfileTab({ profile }: Props) {
                   {avatarPending ? t('profile.saving') : t('profile.save_changes')}
                 </Button>
               </div>
+              <p className="text-muted-foreground mt-2 text-xs">{t('profile.avatar_drop_hint')}</p>
               {avatarState.success === 'avatar_updated' && !hasFile && !localAvatarError && (
                 <div
                   role="status"

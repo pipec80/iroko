@@ -268,6 +268,7 @@
       "avatar_heading": "Foto de perfil",
       "avatar_hint": "PNG, JPG, WEBP ou SVG. Máximo 2 MB.",
       "upload_avatar": "Enviar imagem",
+      "avatar_drop_hint": "Ou arraste uma imagem até aqui.",
       "save_changes": "Salvar alterações",
       "saving": "Salvando...",
       "success": {
@@ -1153,6 +1154,7 @@
     "general_logo_heading": "Logo da organização",
     "general_logo_hint": "PNG, JPG, WEBP ou SVG. Máximo 4 MB.",
     "general_logo_upload_btn": "Enviar logo",
+    "general_logo_drop_hint": "Ou arraste uma imagem até aqui.",
     "general_logo_remove_btn": "Remover logo",
     "general_logo_saving": "Salvando…",
     "general_logo_success": "Logo atualizado.",

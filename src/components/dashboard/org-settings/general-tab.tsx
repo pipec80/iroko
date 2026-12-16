@@ -18,7 +18,9 @@ import {
   updateOrgLogo,
   type OrgLogoActionState,
 } from '@/app/[locale]/dashboard/org/settings/actions-logo';
+import { useFileDrop } from '@/hooks/use-file-drop';
 import { storageUrl } from '@/lib/storage';
+import { cn } from '@/lib/utils';
 import { stripWebsiteScheme } from '@/lib/validation/website';
 import { validateOrgLogoFile } from '@/lib/validation/profile';
 
@@ -85,6 +87,7 @@ export function GeneralTab() {
   const [submissionInFlight, setSubmissionInFlight] = useState(false);
   const [localLogoError, setLocalLogoError] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const { isDragging: isLogoDragging, dropProps: logoDropProps } = useFileDrop(logoInputRef);
   const [removePending, setRemovePending] = useState(false);
   const hasUnsavedFile =
     hasFile &&
@@ -174,7 +177,13 @@ export function GeneralTab() {
             setSubmittedLogoRevision(logoRevision);
             setSubmittedLogoPreview(logoPreview);
           }}
-          className="flex flex-col items-center gap-6 sm:flex-row">
+          data-testid="logo-drop-zone"
+          data-dragging={isLogoDragging}
+          {...logoDropProps}
+          className={cn(
+            '-m-3 flex flex-col items-center gap-6 rounded-xl border-2 border-dashed border-transparent p-3 transition-colors sm:flex-row',
+            isLogoDragging && 'border-primary bg-primary/5',
+          )}>
           <div className="bg-muted relative size-16 overflow-hidden rounded-lg ring-2 ring-white">
             {displayedLogoPreview ?
               <Image
@@ -240,6 +249,7 @@ export function GeneralTab() {
                 </button>
               )}
             </div>
+            <p className="text-muted-foreground mt-2 text-[12px]">{t('general_logo_drop_hint')}</p>
             {showConfirmedLogo && (
               <div
                 role="status"
