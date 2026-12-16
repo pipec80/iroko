@@ -308,13 +308,45 @@ describe('GeneralTab info section', () => {
     expect(trigger.textContent).toContain('Perú');
   });
 
-  it('keeps showing a legacy free-text country until it is changed', async () => {
+  it('recognizes a legacy country name and submits its ISO code', async () => {
     mocks.getOrgInfo.mockResolvedValue({
       data: { accountId: 'acc-1', name: 'Acme', slug: 'acc-1', website: '', country: 'Chile' },
     });
     renderWithIntl(<GeneralTab />);
     const trigger = await screen.findByRole('combobox', { name: 'País' });
     expect(trigger.textContent).toContain('Chile');
+    expect((formOf(trigger).elements.namedItem('country') as HTMLInputElement).value).toBe('CL');
+  });
+
+  it('lets the owner remove the country', async () => {
+    mocks.getOrgInfo.mockResolvedValue({
+      data: { accountId: 'acc-1', name: 'Acme', slug: 'acc-1', website: '', country: 'CL' },
+    });
+    renderWithIntl(<GeneralTab />);
+    const trigger = await screen.findByRole('combobox', { name: 'País' });
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByRole('option', { name: 'Sin país' }));
+    expect((formOf(trigger).elements.namedItem('country') as HTMLInputElement).value).toBe('');
+    expect(trigger.textContent).toContain('Selecciona un país');
+  });
+
+  it('selects the highlighted country with the keyboard', async () => {
+    mocks.getOrgInfo.mockResolvedValue({
+      data: { accountId: 'acc-1', name: 'Acme', slug: 'acc-1', website: '', country: '' },
+    });
+    renderWithIntl(<GeneralTab />);
+    const trigger = await screen.findByRole('combobox', { name: 'País' });
+    fireEvent.click(trigger);
+    const search = await screen.findByPlaceholderText('Buscar país…');
+    fireEvent.change(search, { target: { value: 'per' } });
+    const listbox = screen.getByRole('listbox');
+    expect(search.getAttribute('aria-controls')).toBe(listbox.id);
+    expect(screen.getAllByRole('option').every((option) => option.tabIndex === -1)).toBe(true);
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    const country = formOf(trigger).elements.namedItem('country') as HTMLInputElement;
+    expect(country.value).not.toBe('');
+    expect(screen.queryByRole('listbox')).toBeNull();
   });
 
   it('shows the confirmed organization fields immediately after saving', async () => {

@@ -10,13 +10,16 @@ export const COUNTRY_CODES = (
   'TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'
 ).split(' ');
 
-const COUNTRY_CODE_PATTERN = /^[A-Z]{2}$/;
+const KNOWN_CODES = new Set(COUNTRY_CODES);
+
+// Legacy free-text values were typed in Spanish or English before the picker existed.
+const LEGACY_NAME_LOCALES = ['es', 'en'];
 
 export type CountryOption = { code: string; name: string };
 
-/** Whether a stored country value is an ISO code rather than legacy free text. */
+/** Whether a stored country value is a known ISO code rather than legacy free text. */
 export function isCountryCode(value: string): boolean {
-  return COUNTRY_CODE_PATTERN.test(value);
+  return KNOWN_CODES.has(value);
 }
 
 /** Countries with names in the given locale, sorted alphabetically for that locale. */
@@ -41,4 +44,20 @@ export function filterCountries(options: CountryOption[], query: string): Countr
   return options.filter(
     (option) => fold(option.name).includes(needle) || option.code.toLowerCase() === needle,
   );
+}
+
+/**
+ * Resolves a stored country to its ISO code, matching legacy free text by name.
+ *
+ * @returns the ISO code, or `null` when the value names no known country
+ */
+export function resolveCountryCode(value: string, locale: string): string | null {
+  if (isCountryCode(value)) return value;
+  const needle = fold(value.trim());
+  if (!needle) return null;
+  for (const nameLocale of new Set([locale, ...LEGACY_NAME_LOCALES])) {
+    const match = countryOptions(nameLocale).find((option) => fold(option.name) === needle);
+    if (match) return match.code;
+  }
+  return null;
 }

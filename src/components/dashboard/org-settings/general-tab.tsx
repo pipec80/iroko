@@ -32,7 +32,7 @@ const INFO_ERROR_KEYS: Record<string, string> = {
   invalid_name: 'general_error_name_required',
   website_too_long: 'general_error_website_too_long',
   website_invalid: 'general_error_website_invalid',
-  country_too_long: 'general_error_country_too_long',
+  country_invalid: 'general_error_country_invalid',
 };
 
 /**

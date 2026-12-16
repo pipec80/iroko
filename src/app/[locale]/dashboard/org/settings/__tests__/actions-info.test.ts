@@ -111,14 +111,14 @@ describe('updateOrgInfo', () => {
     const fd = formData({
       name: 'Acme',
       website: 'acme.com',
-      country: 'Chile',
+      country: 'CL',
     });
     const res = await updateOrgInfo({}, fd);
     expect(mocks.rpc).toHaveBeenCalledWith('update_account_info', {
       p_account_id: 'acc-1',
       p_name: 'Acme',
       p_website: 'https://acme.com',
-      p_country: 'Chile',
+      p_country: 'CL',
     });
     expect(res.success).toBe('info_updated');
   });
