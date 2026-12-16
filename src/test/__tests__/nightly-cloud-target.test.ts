@@ -31,6 +31,13 @@ describe('Nightly Cloud target boundary', () => {
     expect(smoke).toContain('pnpm test:e2e --grep "@smoke"');
   });
 
+  it('tells the smoke tests which access variant production offers', () => {
+    const smoke = workflowStep('Run smoke tests against production');
+    const otpFlag = smoke.match(/^\s+AUTH_EMAIL_OTP_ENABLED:\s+(.+)$/m)?.[1]?.trim();
+
+    expect(otpFlag).toBe("'true'");
+  });
+
   it('keeps bypass headers on the direct preflight request without following redirects', () => {
     const preflight = workflowStep('Preflight — production URL serves the app');
     const request = preflight.match(/^\s+status=\$\(curl\s+(.+)$/m)?.[1];

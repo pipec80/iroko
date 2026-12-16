@@ -126,6 +126,10 @@ jobs:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           # AUD-024: construye el envelope real del smoke check de /sentry-tunnel.
           NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
+          # Variante de acceso ofrecida en producción (iroko): OTP por correo
+          # activo (PR #291, habilitado 2026-12-15). Debe coincidir con la
+          # variable de Vercel; auth.spec.ts valida la pantalla de esa variante.
+          AUTH_EMAIL_OTP_ENABLED: 'true'
 
       # Cloud captures/report uploads are disabled to contain protected cookies.
 
