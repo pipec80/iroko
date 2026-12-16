@@ -585,8 +585,31 @@ export const requiredE2eSpecs = [
   'sentry-tunnel.spec.ts',
 ];
 
-/** Read the build-time Projects switch without executing application code or private environment. */
-export function readOfferedProjects(configSource) {
+const PROJECTS_FLAG = 'NEXT_PUBLIC_PROJECTS_ENABLED';
+
+/** Match exactly `process.env.NEXT_PUBLIC_PROJECTS_ENABLED === 'true'`, the only accepted flag form. */
+function isProjectsFlagExpression(ts, node) {
+  if (!ts.isBinaryExpression(node)) return false;
+  if (node.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken) return false;
+  const { left, right } = node;
+  return (
+    ts.isStringLiteral(right) &&
+    right.text === 'true' &&
+    ts.isPropertyAccessExpression(left) &&
+    left.name.text === PROJECTS_FLAG &&
+    ts.isPropertyAccessExpression(left.expression) &&
+    left.expression.name.text === 'env' &&
+    ts.isIdentifier(left.expression.expression) &&
+    left.expression.expression.text === 'process'
+  );
+}
+
+/**
+ * Read the build-time Projects switch without executing application code.
+ * A boolean literal is used as is; the deployment flag is resolved against the
+ * environment the isolated build actually receives (never the caller's shell).
+ */
+export function readOfferedProjects(configSource, buildEnv = {}) {
   const ts = createRequire(import.meta.url)('typescript');
   const source = ts.createSourceFile('app.config.ts', configSource, ts.ScriptTarget.Latest, true);
   const declarations = source.statements
@@ -605,7 +628,10 @@ export function readOfferedProjects(configSource) {
   const projects = features && property(features, 'projects');
   if (projects?.kind === ts.SyntaxKind.TrueKeyword) return true;
   if (projects?.kind === ts.SyntaxKind.FalseKeyword) return false;
-  throw new Error('Offered Projects configuration must be an explicit boolean literal');
+  if (projects && isProjectsFlagExpression(ts, projects)) return buildEnv[PROJECTS_FLAG] === 'true';
+  throw new Error(
+    `Offered Projects configuration must be a boolean literal or process.env.${PROJECTS_FLAG} === 'true'`,
+  );
 }
 
 /** Fail closed when an isolated run silently narrows the preselected offered scenario set. */
@@ -926,6 +952,7 @@ async function runE2e(
   signal?.throwIfAborted();
   const offeredProjects = readOfferedProjects(
     readFileSync(resolve(scratch, 'src/config/app.config.ts'), 'utf8'),
+    env,
   );
   const require = createRequire(resolve(source, 'package.json'));
   const playwright = require('@playwright/test');
@@ -1221,7 +1248,10 @@ export async function runLocalValidation({
         specs,
         runtime,
         Boolean(acceptance),
-        readOfferedProjects(readFileSync(resolve(scratch, 'src/config/app.config.ts'), 'utf8')),
+        readOfferedProjects(
+          readFileSync(resolve(scratch, 'src/config/app.config.ts'), 'utf8'),
+          env,
+        ),
       );
     }
     if (runtime === 'development') {
