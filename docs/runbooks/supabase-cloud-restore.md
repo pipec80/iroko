@@ -103,11 +103,16 @@ solo algunos: `--steps=config,postgres`.
 
 Notas por paso:
 
-- **db:** `supabase db push --remote=<ref>` aplica migraciones y Vault. En
-  `iroko` un reset remoto falla con `must be owner of extension pg_partman`
-  (dueño `supabase_admin`, solo soporte puede borrarla); hasta entonces el
-  reset se hace con el bloque de borrado de la CLI excluyendo `pg_partman`,
-  seguido de este paso. Las migraciones ya no crean esa extensión.
+- **db:** `supabase db push --remote=<ref>` aplica migraciones y Vault. Para
+  una instalación limpia, usar un proyecto Free nuevo y revisar primero
+  `supabase db push --remote=<ref> --skip-vault --dry-run`. Las migraciones
+  crean `pg_net` en `extensions` y conservan la extensión si ya está ahí.
+  Las instalaciones nuevas omiten `pg_partman`. En el proyecto existente
+  `iroko`, el reset remoto de la CLI intenta borrar extensiones administradas
+  y ha fallado con `must be owner of extension pg_partman`. Para reconstruir
+  ese proyecto se requiere una limpieza revisada específica que conserve
+  todas las extensiones administradas, seguida del replay y la verificación
+  por proyecto.
 - **secrets:** escribe un `edge.env` temporal fuera del repo y lo borra al
   terminar, haya error o no.
 - **config:** muestra `config diff` y después `config push`. Sin la
@@ -156,10 +161,11 @@ locales; la CLI 3.6 no los gestiona en Cloud. Si una versión nueva empieza a
 mostrarlos en el diff, agregar `enabled = false` en los dos bloques remotos
 antes del push.
 
-El CI fija la CLI 2.109.1, que rechaza claves que no conoce
-(`require_current_password`, `[local.services]`, `[db.migrations.checks]`,
-`auth.email.enabled`). Esas claves se agregan junto con la actualización de la
-CLI del CI.
+El CI fija la CLI 3.6.0. `auth.email.enabled = true` habilita el proveedor de
+correo y `auth.sms.enabled = false` mantiene deshabilitado el proveedor
+telefónico. La clave global `auth.enable_signup` controla el registro. El OTP
+de correo requiere, además, las plantillas del perfil remoto y el flag de la
+aplicación descrito en el paso 1.
 
 ## Reversión de OTP por correo
 

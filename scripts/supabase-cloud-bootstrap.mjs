@@ -90,6 +90,7 @@ export function commandsFor(step, ref, envFile) {
           'postgres-config',
           'update',
           remote,
+          '--experimental',
           ...POSTGRES_OVERRIDES.flatMap((pair) => ['--config', pair]),
         ],
       ];

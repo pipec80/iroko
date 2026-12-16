@@ -231,9 +231,7 @@ token_verifications = 30
 # Email Auth
 # ----------------------------------------------------------------------------
 [auth.email]
-# `enable_signup` está deprecado en la CLI 3.x, pero el CI usa 2.109.1, que solo
-# conoce esta clave y rechaza `enabled`. Cambiarla junto con la versión del CI.
-enable_signup = true
+enabled = true
 # Double confirm: al cambiar email, pide confirmar en el viejo Y el nuevo.
 double_confirm_changes = true
 # LOCAL = true para probar el flujo real con Mailpit (emails en :54324).
@@ -241,8 +239,7 @@ enable_confirmations = true
 # Requires recent-session/nonce reauthentication; current-password enforcement is a separate Auth setting.
 secure_password_change = true
 # Pendiente: `require_current_password = true` (la app ya envía current_password
-# en dashboard/account/actions.ts). La CLI 2.109.1 del CI no conoce la clave y
-# rechazaría el archivo; se agrega junto con la actualización de la CLI del CI.
+# en dashboard/account/actions.ts). Validar su efecto antes de activar la clave.
 # Anti-spam: minimo entre requests de email al mismo user.
 max_frequency = "1m"
 # OTP de 8 digitos (rango valido: 6-10). 8 = mejor seguridad, alineado con cloud default.
@@ -332,8 +329,7 @@ content_path = "./templates/identity_unlinked.html"
 [auth.sms]
 # OFF por defecto: no forzar setup de Twilio solo para levantar el proyecto.
 # Activa cuando descomientes un provider abajo.
-# `enable_signup` por compatibilidad con la CLI 2.109.1 del CI (ver [auth.email]).
-enable_signup = false
+enabled = false
 enable_confirmations = false
 # Texto del SMS de login. Solo aplica con [auth.sms.twilio] (Messaging Service):
 # Twilio Verify envía el texto de su propio servicio.

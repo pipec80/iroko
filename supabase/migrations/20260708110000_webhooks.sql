@@ -12,7 +12,7 @@
 -- supabase/schemas/webhooks.sql se actualiza como espejo en el mismo commit.
 -- ============================================================================
 
-CREATE EXTENSION IF NOT EXISTS pg_net;
+CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
 
 CREATE TYPE public.webhook_delivery_status AS ENUM ('pending', 'success', 'failed', 'exhausted');
 

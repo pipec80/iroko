@@ -57,3 +57,8 @@ test('todos los comandos apuntan al proyecto explícito y los secretos van por a
     'edge.env',
   ]);
 });
+
+test('el ajuste de Postgres incluye el flag requerido por Supabase CLI 3.6', () => {
+  const [command] = commandsFor('postgres', 'abcdefghijklmnopqrst', '');
+  assert.ok(command.includes('--experimental'));
+});
