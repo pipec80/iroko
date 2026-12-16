@@ -8,14 +8,18 @@ import { withServerAction } from '@/lib/server-action';
 import { createClient } from '@/lib/supabase/server';
 import { updateOrgInfoSchema } from '@/lib/validation/org';
 
-export type OrgInfoActionState = { error?: string; success?: string; data?: OrgInfo };
+export type OrgInfoActionState = { error?: string; success?: string; data?: EditableOrgInfo };
 type ActionResult<T> = { data: T | null; error?: string };
 
-export interface OrgInfo {
+export interface EditableOrgInfo {
   name: string;
-  slug: string;
   website: string;
   country: string;
+}
+
+/** `slug` is the account UUID: assigned at creation, shown read-only. */
+export interface OrgInfo extends EditableOrgInfo {
+  slug: string;
 }
 
 /** Info actual de la cuenta activa, para precargar el form en org/settings. */
@@ -45,8 +49,6 @@ export const getOrgInfo = withServerAction(async function getOrgInfo(): Promise<
 
 const ERROR_MAP: Record<string, string> = {
   invalid_name: 'invalid_name',
-  invalid_slug: 'slug_invalid_format',
-  slug_taken: 'slug_taken',
 };
 
 export const updateOrgInfo = withServerAction(async function updateOrgInfo(
@@ -55,7 +57,6 @@ export const updateOrgInfo = withServerAction(async function updateOrgInfo(
 ): Promise<OrgInfoActionState> {
   const raw = {
     name: formData.get('name') as string,
-    slug: formData.get('slug') as string,
     website: formData.get('website') as string,
     country: formData.get('country') as string,
   };
@@ -72,7 +73,6 @@ export const updateOrgInfo = withServerAction(async function updateOrgInfo(
   const { error } = await supabase.rpc('update_account_info', {
     p_account_id: accountId,
     p_name: parsed.data.name,
-    p_slug: parsed.data.slug,
     p_website: parsed.data.website,
     p_country: parsed.data.country,
   });

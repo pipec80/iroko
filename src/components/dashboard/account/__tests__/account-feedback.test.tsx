@@ -156,6 +156,20 @@ describe('account submission feedback', () => {
     expect(screen.queryByText('profile.success.email_change_requested')).toBeNull();
   });
 
+  it('accepts an avatar dropped onto the upload area', () => {
+    render(<ProfileTab profile={profile} />);
+    const form = screen.getByTestId('avatar-form');
+    const input = form.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { configurable: true, writable: true, value: null });
+    const file = new File(['image'], 'dropped.png', { type: 'image/png' });
+
+    fireEvent.drop(form, { dataTransfer: { files: [file] } });
+
+    expect(input.files?.[0]).toBe(file);
+    expect(screen.getByTestId('avatar-preview').dataset.src).toBe('blob:dropped.png');
+    expect((form.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('clears each confirmed avatar selection even when success codes repeat', async () => {
     actions.uploadAvatar.mockImplementation(async () => ({ success: 'avatar_updated' }));
     render(<ProfileTab profile={profile} />);
@@ -252,5 +266,15 @@ describe('account submission feedback', () => {
     await act(async () => finish?.({ success: 'avatar_updated' }));
     expect(screen.getByTestId('avatar-preview').getAttribute('data-src')).toBe('blob:pending.png');
     expect(screen.getByText('profile.success.avatar_updated')).toBeDefined();
+  });
+});
+
+describe('profile website field', () => {
+  it('lets the user type a bare domain after a fixed https prefix', () => {
+    render(<ProfileTab profile={{ ...profile, website_url: 'https://ada.dev' }} />);
+    const input = screen.getByLabelText('profile.website_url') as HTMLInputElement;
+    expect(input.value).toBe('ada.dev');
+    expect(input.type).toBe('text');
+    expect(screen.getByText('https://')).toBeTruthy();
   });
 });

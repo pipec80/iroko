@@ -2,7 +2,7 @@
 -- Run with: pnpm supa:test
 
 BEGIN;
-SELECT plan(8);
+SELECT plan(6);
 
 INSERT INTO auth.users (id, email, raw_user_meta_data, created_at, updated_at,
   confirmation_token, email_confirmed_at, recovery_token, aud, role)
@@ -32,8 +32,8 @@ SELECT set_config('request.jwt.claims',
 SET LOCAL role authenticated;
 SELECT lives_ok(
   $$SELECT public.update_account_info('00000000-0000-0000-0000-000000002700',
-      'Info Org Renamed', 'info-org-renamed', 'https://example.com', 'Chile')$$,
-  'owner puede actualizar name/slug/website/country');
+      'Info Org Renamed', 'https://example.com', 'Chile')$$,
+  'owner puede actualizar name/website/country');
 RESET role;
 
 SELECT is(
@@ -49,7 +49,7 @@ SELECT set_config('request.jwt.claims',
   json_build_object('sub', '00000000-0000-0000-0000-000000002601', 'role', 'authenticated')::text, true);
 SET LOCAL role authenticated;
 SELECT public.update_account_info('00000000-0000-0000-0000-000000002700',
-  'Info Org Renamed', 'info-org-renamed', '', '');
+  'Info Org Renamed', '', '');
 RESET role;
 
 SELECT is(
@@ -63,20 +63,8 @@ SET LOCAL role authenticated;
 -- Nombre vacío rechazado
 SELECT throws_like(
   $$SELECT public.update_account_info('00000000-0000-0000-0000-000000002700', '',
-      'info-org-renamed', NULL, NULL)$$,
+      NULL, NULL)$$,
   '%invalid_name%', 'nombre vacío es rechazado');
-
--- Slug con formato inválido rechazado
-SELECT throws_like(
-  $$SELECT public.update_account_info('00000000-0000-0000-0000-000000002700', 'Info Org',
-      'Not A Valid Slug!', NULL, NULL)$$,
-  '%invalid_slug%', 'slug con mayúsculas/espacios/símbolos es rechazado');
-
--- Slug ya tomado por otra cuenta rechazado
-SELECT throws_like(
-  $$SELECT public.update_account_info('00000000-0000-0000-0000-000000002700', 'Info Org',
-      'taken-slug', NULL, NULL)$$,
-  '%slug_taken%', 'slug de otra cuenta es rechazado');
 
 RESET role;
 
@@ -86,7 +74,7 @@ SELECT set_config('request.jwt.claims',
 SET LOCAL role authenticated;
 SELECT throws_like(
   $$SELECT public.update_account_info('00000000-0000-0000-0000-000000002700', 'Hacked',
-      'hacked', NULL, NULL)$$,
+      NULL, NULL)$$,
   '%not_authorized%', 'member no puede actualizar la info de la cuenta');
 RESET role;
 

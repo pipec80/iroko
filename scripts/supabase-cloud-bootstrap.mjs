@@ -27,12 +27,6 @@ export const TARGETS = {
     emailWorkerSecret: 'IROKO_PROD_EMAIL_WORKER_SECRET',
     extraVault: ['IROKO_PROD_WEBHOOK_WORKER_SECRET', 'IROKO_PROD_BILLING_RECONCILIATION_SECRET'],
   },
-  qa: {
-    ref: 'knkrbghxyrlgmnvylqrv',
-    resendKey: 'IROKO_QA_RESEND_API_KEY',
-    emailWorkerSecret: 'IROKO_QA_EMAIL_WORKER_SECRET',
-    extraVault: [],
-  },
 };
 
 export const STEPS = ['db', 'buckets', 'functions', 'secrets', 'config', 'postgres'];
@@ -108,7 +102,7 @@ function parseArgs(argv) {
       options.steps = arg.slice('--steps='.length).split(',').filter(Boolean);
     else throw new Error(`Argumento desconocido: ${arg}`);
   }
-  if (!options.target) throw new Error('Falta --target=iroko|qa');
+  if (!options.target) throw new Error('Falta --target=iroko');
   return options;
 }
 

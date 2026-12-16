@@ -64,67 +64,49 @@ $$;
 ALTER FUNCTION "private"."get_user_role"("p_account_id" "uuid", "p_user_id" "uuid") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "private"."generate_unique_slug"("p_base_slug" "text", "p_seed" "uuid" DEFAULT NULL)
-RETURNS text
+CREATE OR REPLACE FUNCTION private.enforce_account_identifier()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.slug := NEW.id::text;
+    RETURN NEW;
+  END IF;
+
+  IF NEW.slug IS DISTINCT FROM OLD.slug OR NEW.id IS DISTINCT FROM OLD.id THEN
+    RAISE EXCEPTION 'slug_immutable';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+ALTER FUNCTION private.enforce_account_identifier() OWNER TO postgres;
+REVOKE EXECUTE ON FUNCTION private.enforce_account_identifier() FROM PUBLIC;
+
+COMMENT ON FUNCTION private.enforce_account_identifier() IS
+  'Asigna slug = id::text al crear la cuenta y rechaza cualquier cambio posterior (slug_immutable).';
+
+
+CREATE OR REPLACE FUNCTION private.handle_new_profile()
+RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-  v_slug    text := p_base_slug;
-  v_attempt int := 0;
-BEGIN
-  WHILE EXISTS (SELECT 1 FROM public.accounts WHERE slug = v_slug) LOOP
-    v_attempt := v_attempt + 1;
-    IF v_attempt > 5 THEN
-      v_slug := p_base_slug || '-' ||
-        replace(COALESCE(p_seed, gen_random_uuid())::text, '-', '');
-      EXIT;
-    END IF;
-    IF p_seed IS NOT NULL THEN
-      -- handle_new_profile's original behavior: deterministic, growing width per attempt
-      v_slug := p_base_slug || '-' || substring(replace(p_seed::text, '-', '') FROM 1 FOR 6 + v_attempt);
-    ELSE
-      -- create_team's original behavior: fresh random suffix, fixed width, per attempt
-      v_slug := p_base_slug || '-' || substring(replace(gen_random_uuid()::text, '-', '') FROM 1 FOR 6);
-    END IF;
-  END LOOP;
-  RETURN v_slug;
-END;
-$$;
-
-ALTER FUNCTION "private"."generate_unique_slug"("p_base_slug" "text", "p_seed" "uuid") OWNER TO "postgres";
-
-REVOKE ALL ON FUNCTION private.generate_unique_slug(text, uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION private.generate_unique_slug(text, uuid) TO postgres;
-
-COMMENT ON FUNCTION private.generate_unique_slug(text, uuid) IS
-  'Generates a unique slug by checking for collisions and appending suffixes. '
-  'When p_seed is provided: uses deterministic approach with growing suffix width (handle_new_profile). '
-  'When p_seed is NULL: uses random UUIDs with fixed suffix width (create_team). '
-  'Preserves byte-for-byte behavior of both original implementations.';
-
-
-CREATE OR REPLACE FUNCTION "private"."handle_new_profile"() RETURNS "trigger"
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO ''
-    AS $$
-DECLARE
   v_account_id uuid;
-  v_base_slug text;
-  v_slug text;
 BEGIN
   RAISE LOG 'handle_new_profile: creating personal account for user_id=%', NEW.id;
-
-  v_base_slug := private.slugify(COALESCE(NEW.display_name, NEW.id::text));
-  v_slug := private.generate_unique_slug(v_base_slug, NEW.id);
 
   INSERT INTO public.accounts (id, type, name, slug, created_by)
   VALUES (
     NEW.id,
     'personal',
     COALESCE(NEW.display_name, 'Personal'),
-    v_slug,
+    NEW.id::text,
     NEW.id
   )
   RETURNING id INTO v_account_id;
@@ -216,22 +198,6 @@ $$;
 
 
 ALTER FUNCTION "private"."set_updated_at"() OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "private"."slugify"("text") RETURNS "text"
-    LANGUAGE "sql" IMMUTABLE STRICT
-    SET "search_path" TO ''
-    AS $_$
-  SELECT lower(
-    regexp_replace(
-      regexp_replace($1, '[^a-zA-Z0-9\s-]', '', 'g'),
-      '\s+', '-', 'g'
-    )
-  );
-$_$;
-
-
-ALTER FUNCTION "private"."slugify"("text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "private"."user_is_member"("p_account_id" "uuid", "p_user_id" "uuid") RETURNS boolean
@@ -1012,7 +978,6 @@ REVOKE EXECUTE ON FUNCTION private.handle_new_profile() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION private.handle_new_user() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION private.rls_auto_enable() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION private.set_updated_at() FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION private.slugify(text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION private.user_is_member(uuid, uuid) FROM PUBLIC;
 
 -- Existing Storage policies also evaluate get_user_role for anonymous reads.

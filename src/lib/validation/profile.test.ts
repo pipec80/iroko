@@ -78,6 +78,11 @@ describe('updateProfileSchema', () => {
     );
   });
 
+  it('should store a website typed without scheme as https', () => {
+    const result = updateProfileSchema.safeParse({ ...base, website_url: 'ada.dev' });
+    expect(result.success && result.data.website_url).toBe('https://ada.dev');
+  });
+
   it('should accept valid birth_date', () => {
     expect(updateProfileSchema.safeParse({ ...base, birth_date: '1990-06-15' }).success).toBe(true);
   });

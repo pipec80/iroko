@@ -25,8 +25,11 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { routing } from '@/i18n/routing-config';
+import { useFileDrop } from '@/hooks/use-file-drop';
 import { storageUrl } from '@/lib/storage';
+import { cn } from '@/lib/utils';
 import { validateAvatarFile } from '@/lib/validation/profile';
+import { stripWebsiteScheme } from '@/lib/validation/website';
 import { PhoneCountryInput } from './phone-country-input';
 
 const LOCALE_LABELS: Record<(typeof routing.locales)[number], string> = {
@@ -36,6 +39,9 @@ const LOCALE_LABELS: Record<(typeof routing.locales)[number], string> = {
   fr: 'Français',
 };
 import type { ProfileSnapshot } from './account-tabs';
+
+// The stored URL adds `https://` (8 characters) and the column allows 255.
+const WEBSITE_INPUT_MAX_LENGTH = 247;
 
 const initialState: SettingsActionState = {};
 
@@ -75,6 +81,7 @@ export function ProfileTab({ profile }: Props) {
   const [hasFile, setHasFile] = useState(false);
   const [localAvatarError, setLocalAvatarError] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const { isDragging: isAvatarDragging, dropProps: avatarDropProps } = useFileDrop(avatarInputRef);
   const avatarRevision = useRef(0);
   const submittedAvatarRevision = useRef<number | null>(null);
   const submittedAvatarPreview = useRef<string | null>(null);
@@ -115,7 +122,12 @@ export function ProfileTab({ profile }: Props) {
               submittedAvatarRevision.current = avatarRevision.current;
               submittedAvatarPreview.current = avatarPreview;
             }}
-            className="flex flex-col items-center gap-6 text-center sm:flex-row sm:text-left">
+            data-dragging={isAvatarDragging}
+            {...avatarDropProps}
+            className={cn(
+              '-m-3 flex flex-col items-center gap-6 rounded-2xl border-2 border-dashed border-transparent p-3 text-center transition-colors sm:flex-row sm:text-left',
+              isAvatarDragging && 'border-primary bg-primary/5',
+            )}>
             <div className="bg-muted relative size-20 overflow-hidden rounded-full ring-2 ring-white">
               {avatarPreview ?
                 <Image
@@ -165,6 +177,7 @@ export function ProfileTab({ profile }: Props) {
                   {avatarPending ? t('profile.saving') : t('profile.save_changes')}
                 </Button>
               </div>
+              <p className="text-muted-foreground mt-2 text-xs">{t('profile.avatar_drop_hint')}</p>
               {avatarState.success === 'avatar_updated' && !hasFile && !localAvatarError && (
                 <div
                   role="status"
@@ -174,7 +187,9 @@ export function ProfileTab({ profile }: Props) {
                 </div>
               )}
               {(localAvatarError || avatarError) && (
-                <p role="alert" className="text-error mt-2 text-xs">
+                <p
+                  role="alert"
+                  className="bg-destructive/10 text-destructive mt-3 rounded-md px-3 py-2 text-xs font-medium">
                   {localAvatarError ? translateError(t, localAvatarError) : avatarError}
                 </p>
               )}
@@ -391,15 +406,19 @@ export function ProfileTab({ profile }: Props) {
             {/* Website */}
             <div className="space-y-1.5 md:col-span-2">
               <Label htmlFor="website_url">{t('profile.website_url')}</Label>
-              <Input
-                id="website_url"
-                name="website_url"
-                type="url"
-                defaultValue={profile.website_url ?? ''}
-                placeholder={t('profile.website_placeholder')}
-                maxLength={255}
-                aria-invalid={!!profileState.fieldErrors?.website_url}
-              />
+              <div className="flex items-center gap-2">
+                <span className="text-muted-foreground text-sm select-none">https://</span>
+                <Input
+                  id="website_url"
+                  name="website_url"
+                  type="text"
+                  inputMode="url"
+                  defaultValue={stripWebsiteScheme(profile.website_url ?? '')}
+                  placeholder={t('profile.website_placeholder')}
+                  maxLength={WEBSITE_INPUT_MAX_LENGTH}
+                  aria-invalid={!!profileState.fieldErrors?.website_url}
+                />
+              </div>
               {profileState.fieldErrors?.website_url && (
                 <FieldError message={t('errors.invalid_url')} />
               )}

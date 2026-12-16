@@ -130,9 +130,9 @@ SELECT set_config('request.jwt.claims',
   true);
 
 SELECT ok(
-  (SELECT count(*)::int FROM public.admin_list_accounts('c1-test-team')
+  (SELECT count(*)::int FROM public.admin_list_accounts('00000000-0000-0000-0000-000000000950')
      WHERE account_id = '00000000-0000-0000-0000-000000000950') = 1,
-  'Admin sees the seeded team account when searching its slug'
+  'Admin sees the seeded team account when searching its identifier'
 );
 
 SELECT set_config('request.jwt.claims',

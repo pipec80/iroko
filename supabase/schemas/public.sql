@@ -1175,10 +1175,16 @@ COMMENT ON FUNCTION "public"."rename_account"("p_account_id" "uuid", "p_name" "t
 
 
 
-CREATE OR REPLACE FUNCTION "public"."update_account_info"("p_account_id" "uuid", "p_name" "text", "p_slug" "text", "p_website" "text" DEFAULT NULL::"text", "p_country" "text" DEFAULT NULL::"text") RETURNS void
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO ''
-    AS $$
+CREATE FUNCTION public.update_account_info(
+  p_account_id uuid,
+  p_name text,
+  p_website text DEFAULT NULL,
+  p_country text DEFAULT NULL
+) RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
 BEGIN
   PERFORM private.assert_account_admin(p_account_id);
 
@@ -1186,19 +1192,8 @@ BEGIN
     RAISE EXCEPTION 'invalid_name';
   END IF;
 
-  IF p_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' OR char_length(p_slug) > 60 THEN
-    RAISE EXCEPTION 'invalid_slug';
-  END IF;
-
-  IF EXISTS (
-    SELECT 1 FROM public.accounts WHERE slug = p_slug AND id != p_account_id
-  ) THEN
-    RAISE EXCEPTION 'slug_taken';
-  END IF;
-
   UPDATE public.accounts
   SET name = p_name,
-      slug = p_slug,
       website = NULLIF(btrim(p_website), ''),
       country = NULLIF(btrim(p_country), ''),
       updated_at = now()
@@ -1206,10 +1201,12 @@ BEGIN
 END;
 $$;
 
+ALTER FUNCTION public.update_account_info(uuid, text, text, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.update_account_info(uuid, text, text, text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.update_account_info(uuid, text, text, text) TO authenticated;
 
-ALTER FUNCTION "public"."update_account_info"("p_account_id" "uuid", "p_name" "text", "p_slug" "text", "p_website" "text", "p_country" "text") OWNER TO "postgres";
-
-COMMENT ON FUNCTION "public"."update_account_info"("p_account_id" "uuid", "p_name" "text", "p_slug" "text", "p_website" "text", "p_country" "text") IS 'Actualiza name/slug/website/country de la cuenta. Owner/admin únicamente vía private.assert_account_admin. Website/country vacíos se guardan como NULL.';
+COMMENT ON FUNCTION public.update_account_info(uuid, text, text, text) IS
+  'Actualiza name/website/country de la cuenta. Owner/admin únicamente vía private.assert_account_admin. Website/country vacíos se guardan como NULL. El identificador (slug) es inmutable.';
 
 
 
@@ -1496,7 +1493,7 @@ COMMENT ON FUNCTION public.switch_account(uuid) IS
   'supabase.auth.refreshSession() afterward (Bloque 1).';
 
 
-CREATE OR REPLACE FUNCTION "public"."create_team"("p_name" "text")
+CREATE OR REPLACE FUNCTION public.create_team(p_name text)
 RETURNS uuid
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -1505,9 +1502,7 @@ AS $$
 DECLARE
   v_uid         uuid := (SELECT auth.uid());
   v_team_count  integer;
-  v_base_slug   text;
-  v_slug        text;
-  v_account_id  uuid;
+  v_account_id  uuid := gen_random_uuid();
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'not_authenticated';
@@ -1529,12 +1524,8 @@ BEGIN
     RAISE EXCEPTION 'team_limit_reached';
   END IF;
 
-  v_base_slug := private.slugify(p_name);
-  v_slug := private.generate_unique_slug(v_base_slug);
-
-  INSERT INTO public.accounts (type, name, slug, created_by)
-  VALUES ('team', p_name, v_slug, v_uid)
-  RETURNING id INTO v_account_id;
+  INSERT INTO public.accounts (id, type, name, slug, created_by)
+  VALUES (v_account_id, 'team', p_name, v_account_id::text, v_uid);
 
   INSERT INTO public.accounts_memberships (account_id, user_id, role)
   VALUES (v_account_id, v_uid, 'owner');
@@ -2084,6 +2075,10 @@ CREATE OR REPLACE TRIGGER "on_profile_created" AFTER INSERT ON "public"."profile
 
 
 
+CREATE OR REPLACE TRIGGER "enforce_account_identifier" BEFORE INSERT OR UPDATE OF "slug", "id" ON "public"."accounts" FOR EACH ROW EXECUTE FUNCTION "private"."enforce_account_identifier"();
+
+
+
 CREATE OR REPLACE TRIGGER "set_updated_at" BEFORE UPDATE ON "public"."accounts" FOR EACH ROW EXECUTE FUNCTION "private"."set_updated_at"();
 
 
@@ -2474,8 +2469,6 @@ GRANT ALL ON FUNCTION "public"."rename_account"("p_account_id" "uuid", "p_name" 
 
 
 
-REVOKE ALL ON FUNCTION "public"."update_account_info"("p_account_id" "uuid", "p_name" "text", "p_slug" "text", "p_website" "text", "p_country" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."update_account_info"("p_account_id" "uuid", "p_name" "text", "p_slug" "text", "p_website" "text", "p_country" "text") TO "authenticated";
 
 
 
@@ -2886,7 +2879,7 @@ COMMENT ON COLUMN public.accounts.type IS
 COMMENT ON COLUMN public.accounts.name IS
   'Nombre mostrado de la cuenta/organización.';
 COMMENT ON COLUMN public.accounts.slug IS
-  'Identificador único en URLs, autogenerado a partir de name (private.slugify) con sufijo de desambiguación si hay colisión.';
+  'Identificador público de la cuenta: su UUID en texto, asignado al crearla e inmutable (private.enforce_account_identifier).';
 COMMENT ON COLUMN public.accounts.logo_url IS
   'Path relativo dentro del bucket org-assets. NULL = sin logo (fallback a iniciales en la UI).';
 COMMENT ON COLUMN public.accounts.billing_email IS

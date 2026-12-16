@@ -80,9 +80,9 @@ SELECT ok(NOT EXISTS (SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coal
 
 SELECT ok(NOT has_function_privilege('anon', 'private.set_updated_at()', 'EXECUTE'), 'anon cannot execute private.set_updated_at()');
 
-SELECT ok(NOT EXISTS (SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE p.oid = 'private.slugify(text)'::regprocedure AND a.grantee = 0 AND a.privilege_type = 'EXECUTE'), 'PUBLIC cannot execute private.slugify(text)');
+SELECT ok(NOT EXISTS (SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE p.oid = 'private.enforce_account_identifier()'::regprocedure AND a.grantee = 0 AND a.privilege_type = 'EXECUTE'), 'PUBLIC cannot execute private.enforce_account_identifier()');
 
-SELECT ok(NOT has_function_privilege('anon', 'private.slugify(text)', 'EXECUTE'), 'anon cannot execute private.slugify(text)');
+SELECT ok(NOT has_function_privilege('anon', 'private.enforce_account_identifier()', 'EXECUTE'), 'anon cannot execute private.enforce_account_identifier()');
 
 SELECT ok(NOT EXISTS (SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE p.oid = 'private.user_is_member(uuid,uuid)'::regprocedure AND a.grantee = 0 AND a.privilege_type = 'EXECUTE'), 'PUBLIC cannot execute private.user_is_member(uuid,uuid)');
 

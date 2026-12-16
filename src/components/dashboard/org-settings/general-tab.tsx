@@ -3,11 +3,12 @@
 import { useActionState, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { CheckCircle, FolderOpen } from 'lucide-react';
+import { Check, CheckCircle, Copy, FolderOpen } from 'lucide-react';
 
 import {
   getOrgInfo,
   updateOrgInfo,
+  type EditableOrgInfo,
   type OrgInfo,
   type OrgInfoActionState,
 } from '@/app/[locale]/dashboard/org/settings/actions-info';
@@ -17,20 +18,21 @@ import {
   updateOrgLogo,
   type OrgLogoActionState,
 } from '@/app/[locale]/dashboard/org/settings/actions-logo';
+import { useFileDrop } from '@/hooks/use-file-drop';
 import { storageUrl } from '@/lib/storage';
+import { cn } from '@/lib/utils';
+import { stripWebsiteScheme } from '@/lib/validation/website';
 import { validateOrgLogoFile } from '@/lib/validation/profile';
+
+import { CountrySelect } from './country-select';
 
 const INFO_ERROR_KEYS: Record<string, string> = {
   name_required: 'general_error_name_required',
   name_too_long: 'general_error_name_too_long',
   invalid_name: 'general_error_name_required',
-  slug_required: 'general_error_slug_required',
-  slug_too_long: 'general_error_slug_too_long',
-  slug_invalid_format: 'general_error_slug_invalid_format',
-  slug_taken: 'general_error_slug_taken',
   website_too_long: 'general_error_website_too_long',
   website_invalid: 'general_error_website_invalid',
-  country_too_long: 'general_error_country_too_long',
+  country_invalid: 'general_error_country_invalid',
 };
 
 /**
@@ -85,6 +87,7 @@ export function GeneralTab() {
   const [submissionInFlight, setSubmissionInFlight] = useState(false);
   const [localLogoError, setLocalLogoError] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const { isDragging: isLogoDragging, dropProps: logoDropProps } = useFileDrop(logoInputRef);
   const [removePending, setRemovePending] = useState(false);
   const hasUnsavedFile =
     hasFile &&
@@ -115,7 +118,7 @@ export function GeneralTab() {
     {},
   );
 
-  function updateField(name: keyof OrgInfo, value: string) {
+  function updateField(name: keyof EditableOrgInfo, value: string) {
     setOrgInfo((current) => (current ? { ...current, [name]: value } : current));
   }
 
@@ -174,7 +177,13 @@ export function GeneralTab() {
             setSubmittedLogoRevision(logoRevision);
             setSubmittedLogoPreview(logoPreview);
           }}
-          className="flex flex-col items-center gap-6 sm:flex-row">
+          data-testid="logo-drop-zone"
+          data-dragging={isLogoDragging}
+          {...logoDropProps}
+          className={cn(
+            '-m-3 flex flex-col items-center gap-6 rounded-xl border-2 border-dashed border-transparent p-3 transition-colors sm:flex-row',
+            isLogoDragging && 'border-primary bg-primary/5',
+          )}>
           <div className="bg-muted relative size-16 overflow-hidden rounded-lg ring-2 ring-white">
             {displayedLogoPreview ?
               <Image
@@ -240,6 +249,7 @@ export function GeneralTab() {
                 </button>
               )}
             </div>
+            <p className="text-muted-foreground mt-2 text-[12px]">{t('general_logo_drop_hint')}</p>
             {showConfirmedLogo && (
               <div
                 role="status"
@@ -250,7 +260,9 @@ export function GeneralTab() {
               </div>
             )}
             {(localLogoError || logoState.error) && (
-              <p role="alert" className="text-destructive mt-3 text-[12px]">
+              <p
+                role="alert"
+                className="bg-destructive/10 text-destructive mt-3 rounded-md px-3 py-2 text-xs font-medium">
                 {(localLogoError || logoState.error) === 'file_too_large' ?
                   t('general_logo_hint')
                 : tSettings(`errors.${localLogoError || logoState.error}` as 'errors.generic', {
@@ -276,35 +288,34 @@ export function GeneralTab() {
                 value={orgInfo.name}
                 onChange={updateField}
               />
-              <Field
-                name="slug"
-                label={t('general_field_slug')}
-                placeholder={t('general_field_slug_placeholder')}
-                hint={t('general_field_slug_hint')}
+              <IdentifierField
+                label={t('general_field_identifier')}
+                hint={t('general_field_identifier_hint')}
+                copyLabel={t('general_identifier_copy')}
+                copiedLabel={t('general_identifier_copied')}
                 value={orgInfo.slug}
-                onChange={updateField}
               />
               <Field
                 name="website"
                 label={t('general_field_website')}
                 placeholder={t('general_field_website_placeholder')}
-                value={orgInfo.website}
+                prefix="https://"
+                value={stripWebsiteScheme(orgInfo.website)}
                 onChange={updateField}
               />
-              <Field
+              <CountrySelect
                 name="country"
                 label={t('general_field_country')}
-                placeholder={t('general_field_country_placeholder')}
                 value={orgInfo.country}
-                onChange={updateField}
+                onChange={(value) => updateField('country', value)}
               />
             </fieldset>
 
             {infoState.success === 'info_updated' && (
               <div
                 role="status"
-                className="bg-primary/10 text-primary flex items-center gap-2 rounded-xl px-3 py-2 text-sm">
-                <CheckCircle size={16} strokeWidth={1.75} />
+                className="bg-primary/10 text-foreground border-primary/20 flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium">
+                <CheckCircle size={16} strokeWidth={1.75} className="text-primary shrink-0" />
                 {t('general_info_success')}
               </div>
             )}
@@ -337,13 +348,15 @@ function Field({
   value,
   onChange,
   hint,
+  prefix,
 }: {
-  name: keyof OrgInfo;
+  name: keyof EditableOrgInfo;
   label: string;
   placeholder: string;
   value: string;
-  onChange: (name: keyof OrgInfo, value: string) => void;
+  onChange: (name: keyof EditableOrgInfo, value: string) => void;
   hint?: string;
+  prefix?: string;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -352,17 +365,88 @@ function Field({
         className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
         {label}
       </label>
-      <input
-        id={`org-${name}`}
-        name={name}
-        type="text"
-        placeholder={placeholder}
-        value={value}
-        onChange={(event) => onChange(name, event.target.value)}
-        className="border-border bg-background text-foreground placeholder:text-muted-foreground rounded-lg border px-3 py-2 text-[13px] outline-none focus:ring-1"
-        style={{ '--tw-ring-color': 'var(--color-cobalt)' } as React.CSSProperties}
-      />
+      <div
+        className="border-border bg-background flex items-center rounded-lg border focus-within:ring-1"
+        style={{ '--tw-ring-color': 'var(--color-cobalt)' } as React.CSSProperties}>
+        {prefix && (
+          <span className="text-muted-foreground border-border border-r px-3 py-2 text-[13px] select-none">
+            {prefix}
+          </span>
+        )}
+        <input
+          id={`org-${name}`}
+          name={name}
+          type="text"
+          placeholder={placeholder}
+          value={value}
+          onChange={(event) => onChange(name, event.target.value)}
+          className="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent px-3 py-2 text-[13px] outline-none"
+        />
+      </div>
       {hint && <span className="text-muted-foreground text-[11px]">{hint}</span>}
+    </div>
+  );
+}
+
+/** Read-only account identifier: it is not submitted with the form. */
+function IdentifierField({
+  label,
+  hint,
+  copyLabel,
+  copiedLabel,
+  value,
+}: {
+  label: string;
+  hint: string;
+  copyLabel: string;
+  copiedLabel: string;
+  value: string;
+}) {
+  const [isCopied, setIsCopied] = useState(false);
+
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  async function copyIdentifier() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setIsCopied(true);
+    } catch {
+      // Clipboard access can be denied; select the text so it can be copied by hand.
+      setIsCopied(false);
+      inputRef.current?.select();
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label
+        htmlFor="org-identifier"
+        className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
+        {label}
+      </label>
+      <div className="border-border bg-muted/40 flex items-center rounded-lg border">
+        <input
+          ref={inputRef}
+          id="org-identifier"
+          type="text"
+          readOnly
+          value={value}
+          className="text-muted-foreground min-w-0 flex-1 bg-transparent px-3 py-2 font-mono text-[12px] outline-none"
+        />
+        <button
+          type="button"
+          onClick={() => void copyIdentifier()}
+          aria-label={copyLabel}
+          title={copyLabel}
+          className="text-muted-foreground hover:text-foreground px-3 py-2">
+          {isCopied ?
+            <Check size={14} />
+          : <Copy size={14} />}
+        </button>
+      </div>
+      <span className="text-muted-foreground text-[11px]" aria-live="polite">
+        {isCopied ? copiedLabel : hint}
+      </span>
     </div>
   );
 }
