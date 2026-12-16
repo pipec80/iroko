@@ -33,6 +33,21 @@ const INFO_ERROR_KEYS: Record<string, string> = {
   country_too_long: 'general_error_country_too_long',
 };
 
+/**
+ * Vercel can reject an oversized request before the Server Action runs; report it
+ * inline instead of letting the rejection reach the dashboard error boundary.
+ */
+async function submitOrgLogo(
+  previous: OrgLogoActionState,
+  formData: FormData,
+): Promise<OrgLogoActionState> {
+  try {
+    return await updateOrgLogo(previous, formData);
+  } catch {
+    return { error: 'upload_failed' };
+  }
+}
+
 /** Tab general de org/settings: logo de la organización + campos básicos (F3-3H-2). */
 export function GeneralTab() {
   const t = useTranslations('OrgSettings');
@@ -40,7 +55,7 @@ export function GeneralTab() {
   const [logoState, logoAction, logoPending] = useActionState<OrgLogoActionState, FormData>(
     async (previous, formData) => {
       try {
-        const result = await updateOrgLogo(previous, formData);
+        const result = await submitOrgLogo(previous, formData);
         if (result.success === 'logo_updated') {
           hasLogoMutationCompleted.current = true;
           savedLogoPreview.current = submittedLogoPreviewRef.current;

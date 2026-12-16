@@ -47,6 +47,7 @@ vi.mock('@/config/app.config', () => ({
 }));
 
 import { appConfig } from '@/config/app.config';
+import { MAX_UPLOAD_BYTES } from '@/lib/validation/upload-limits';
 import { uploadRobotConfigAction, getDownloadUrl } from '../robot-config';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -184,8 +185,8 @@ describe('uploadRobotConfigAction', () => {
       expect(result.error).toBe('invalid_extension');
     });
 
-    it('rejects files over 5 MiB', async () => {
-      const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'config.xlsx', {
+    it('rejects files over the shared upload ceiling', async () => {
+      const big = new File([new Uint8Array(MAX_UPLOAD_BYTES + 1)], 'config.xlsx', {
         type: XLSX_MIME,
       });
       const result = await uploadRobotConfigAction(PREV, makeUploadForm(big));
