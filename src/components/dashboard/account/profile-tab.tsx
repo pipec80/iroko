@@ -40,6 +40,9 @@ const LOCALE_LABELS: Record<(typeof routing.locales)[number], string> = {
 };
 import type { ProfileSnapshot } from './account-tabs';
 
+// The stored URL adds `https://` (8 characters) and the column allows 255.
+const WEBSITE_INPUT_MAX_LENGTH = 247;
+
 const initialState: SettingsActionState = {};
 
 type Props = {
@@ -412,7 +415,7 @@ export function ProfileTab({ profile }: Props) {
                   inputMode="url"
                   defaultValue={stripWebsiteScheme(profile.website_url ?? '')}
                   placeholder={t('profile.website_placeholder')}
-                  maxLength={255}
+                  maxLength={WEBSITE_INPUT_MAX_LENGTH}
                   aria-invalid={!!profileState.fieldErrors?.website_url}
                 />
               </div>

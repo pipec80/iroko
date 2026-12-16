@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(18);
+SELECT plan(19);
 
 INSERT INTO auth.users (id, aud, email, email_confirmed_at, is_sso_user, raw_user_meta_data)
 VALUES
@@ -56,11 +56,17 @@ SELECT is(public.ensure_initial_organization(), '64000000-0000-0000-0000-0000000
   'onboarding reuses the mapped organization for an admitted SAML member');
 RESET ROLE;
 
+SET LOCAL ROLE service_role;
+SELECT is(public.saml_provider_for_organization('64000000-0000-0000-0000-000000000020'),
+  '64000000-0000-0000-0000-000000000010'::uuid,
+  'an enabled provider is found by the organization identifier');
+RESET ROLE;
+
 UPDATE private.saml_organization_providers SET enabled = false
 WHERE provider_id = '64000000-0000-0000-0000-000000000010';
 
 SET LOCAL ROLE service_role;
-SELECT is(public.saml_provider_for_organization('saml-fixture-a'), NULL::uuid,
+SELECT is(public.saml_provider_for_organization('64000000-0000-0000-0000-000000000020'), NULL::uuid,
   'a disabled provider cannot start new organization sign-ins');
 RESET ROLE;
 

@@ -1,5 +1,6 @@
 const SCHEME_PATTERN = /^https?:\/\//i;
-const OTHER_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
+// A scheme such as `mailto:`; `host:8080` is a port, not a scheme.
+const OTHER_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:(?!\d+(?:[/?#]|$))/i;
 
 /** Removes a leading http(s):// so the input shows only what the user types. */
 export function stripWebsiteScheme(value: string): string {
