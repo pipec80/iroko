@@ -9,6 +9,9 @@ test('QA-08 saves organization fields and updates the selector', async ({
   const stamp = Date.now();
   await createTeamViaUi(page, `QA08 initial ${stamp}`);
   await page.goto('/es/dashboard/org/settings');
+  // The fixed cookie banner covers the lower fields and would intercept clicks.
+  await page.getByTestId('cookie-consent-reject').click();
+  await expect(page.getByTestId('cookie-consent-banner')).toBeHidden();
 
   const identifier = page.locator('#org-identifier');
   await expect(identifier).toHaveAttribute('readonly', '');
