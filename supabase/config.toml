@@ -271,7 +271,7 @@ subject = "Restablece tu contraseña"
 content_path = "./supabase/templates/recovery.html"
 
 [auth.email.template.email_change]
-subject = "Confirma el cambio de email"
+subject = "Confirma el cambio de correo de tu cuenta"
 content_path = "./supabase/templates/email_change.html"
 
 [auth.email.template.invite]
