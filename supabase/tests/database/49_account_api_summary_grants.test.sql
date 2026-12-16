@@ -12,7 +12,7 @@ SELECT ok(NOT has_table_privilege('service_role','public.accounts','INSERT')
 SET LOCAL ROLE service_role;
 SELECT results_eq(
   $$SELECT id,name,slug,type FROM public.accounts WHERE id='00000000-0000-0000-0000-000000004900'::uuid$$,
-  $$VALUES ('00000000-0000-0000-0000-000000004900'::uuid,'API summary ACL'::text,'api-summary-acl-49'::text,'team'::public.account_type)$$,
+  $$VALUES ('00000000-0000-0000-0000-000000004900'::uuid,'API summary ACL'::text,'00000000-0000-0000-0000-000000004900'::text,'team'::public.account_type)$$,
   'backend executes exact four-column account lookup and id filter');
 SELECT throws_ok('SELECT metadata FROM public.accounts','42501',NULL,'backend metadata read remains denied');
 SELECT throws_ok('SELECT * FROM public.accounts','42501',NULL,'backend wildcard read remains denied');

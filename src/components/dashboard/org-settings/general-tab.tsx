@@ -3,11 +3,12 @@
 import { useActionState, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { CheckCircle, FolderOpen } from 'lucide-react';
+import { Check, CheckCircle, Copy, FolderOpen } from 'lucide-react';
 
 import {
   getOrgInfo,
   updateOrgInfo,
+  type EditableOrgInfo,
   type OrgInfo,
   type OrgInfoActionState,
 } from '@/app/[locale]/dashboard/org/settings/actions-info';
@@ -18,16 +19,13 @@ import {
   type OrgLogoActionState,
 } from '@/app/[locale]/dashboard/org/settings/actions-logo';
 import { storageUrl } from '@/lib/storage';
+import { stripWebsiteScheme } from '@/lib/validation/website';
 import { validateOrgLogoFile } from '@/lib/validation/profile';
 
 const INFO_ERROR_KEYS: Record<string, string> = {
   name_required: 'general_error_name_required',
   name_too_long: 'general_error_name_too_long',
   invalid_name: 'general_error_name_required',
-  slug_required: 'general_error_slug_required',
-  slug_too_long: 'general_error_slug_too_long',
-  slug_invalid_format: 'general_error_slug_invalid_format',
-  slug_taken: 'general_error_slug_taken',
   website_too_long: 'general_error_website_too_long',
   website_invalid: 'general_error_website_invalid',
   country_too_long: 'general_error_country_too_long',
@@ -115,7 +113,7 @@ export function GeneralTab() {
     {},
   );
 
-  function updateField(name: keyof OrgInfo, value: string) {
+  function updateField(name: keyof EditableOrgInfo, value: string) {
     setOrgInfo((current) => (current ? { ...current, [name]: value } : current));
   }
 
@@ -276,19 +274,19 @@ export function GeneralTab() {
                 value={orgInfo.name}
                 onChange={updateField}
               />
-              <Field
-                name="slug"
-                label={t('general_field_slug')}
-                placeholder={t('general_field_slug_placeholder')}
-                hint={t('general_field_slug_hint')}
+              <IdentifierField
+                label={t('general_field_identifier')}
+                hint={t('general_field_identifier_hint')}
+                copyLabel={t('general_identifier_copy')}
+                copiedLabel={t('general_identifier_copied')}
                 value={orgInfo.slug}
-                onChange={updateField}
               />
               <Field
                 name="website"
                 label={t('general_field_website')}
                 placeholder={t('general_field_website_placeholder')}
-                value={orgInfo.website}
+                prefix="https://"
+                value={stripWebsiteScheme(orgInfo.website)}
                 onChange={updateField}
               />
               <Field
@@ -337,13 +335,15 @@ function Field({
   value,
   onChange,
   hint,
+  prefix,
 }: {
-  name: keyof OrgInfo;
+  name: keyof EditableOrgInfo;
   label: string;
   placeholder: string;
   value: string;
-  onChange: (name: keyof OrgInfo, value: string) => void;
+  onChange: (name: keyof EditableOrgInfo, value: string) => void;
   hint?: string;
+  prefix?: string;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -352,17 +352,83 @@ function Field({
         className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
         {label}
       </label>
-      <input
-        id={`org-${name}`}
-        name={name}
-        type="text"
-        placeholder={placeholder}
-        value={value}
-        onChange={(event) => onChange(name, event.target.value)}
-        className="border-border bg-background text-foreground placeholder:text-muted-foreground rounded-lg border px-3 py-2 text-[13px] outline-none focus:ring-1"
-        style={{ '--tw-ring-color': 'var(--color-cobalt)' } as React.CSSProperties}
-      />
+      <div
+        className="border-border bg-background flex items-center rounded-lg border focus-within:ring-1"
+        style={{ '--tw-ring-color': 'var(--color-cobalt)' } as React.CSSProperties}>
+        {prefix && (
+          <span className="text-muted-foreground border-border border-r px-3 py-2 text-[13px] select-none">
+            {prefix}
+          </span>
+        )}
+        <input
+          id={`org-${name}`}
+          name={name}
+          type="text"
+          placeholder={placeholder}
+          value={value}
+          onChange={(event) => onChange(name, event.target.value)}
+          className="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent px-3 py-2 text-[13px] outline-none"
+        />
+      </div>
       {hint && <span className="text-muted-foreground text-[11px]">{hint}</span>}
+    </div>
+  );
+}
+
+/** Read-only account identifier: it is not submitted with the form. */
+function IdentifierField({
+  label,
+  hint,
+  copyLabel,
+  copiedLabel,
+  value,
+}: {
+  label: string;
+  hint: string;
+  copyLabel: string;
+  copiedLabel: string;
+  value: string;
+}) {
+  const [isCopied, setIsCopied] = useState(false);
+
+  async function copyIdentifier() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setIsCopied(true);
+    } catch {
+      setIsCopied(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label
+        htmlFor="org-identifier"
+        className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
+        {label}
+      </label>
+      <div className="border-border bg-muted/40 flex items-center rounded-lg border">
+        <input
+          id="org-identifier"
+          type="text"
+          readOnly
+          value={value}
+          className="text-muted-foreground min-w-0 flex-1 bg-transparent px-3 py-2 font-mono text-[12px] outline-none"
+        />
+        <button
+          type="button"
+          onClick={() => void copyIdentifier()}
+          aria-label={copyLabel}
+          title={copyLabel}
+          className="text-muted-foreground hover:text-foreground px-3 py-2">
+          {isCopied ?
+            <Check size={14} />
+          : <Copy size={14} />}
+        </button>
+      </div>
+      <span className="text-muted-foreground text-[11px]" aria-live="polite">
+        {isCopied ? copiedLabel : hint}
+      </span>
     </div>
   );
 }

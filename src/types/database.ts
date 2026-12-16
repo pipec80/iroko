@@ -1150,7 +1150,7 @@ isOneToOne: false
 { Args: { "p_account_id": string,"p_new_owner": string }; Returns: undefined
                            },
 "update_account_info":
-{ Args: { "p_account_id": string,"p_country"?: string,"p_name": string,"p_slug": string,"p_website"?: string }; Returns: undefined
+{ Args: { "p_account_id": string,"p_country"?: string,"p_name": string,"p_website"?: string }; Returns: undefined
                            },
 "update_my_profile":
 { Args: { "p_avatar_url"?: string,"p_bio"?: string,"p_birth_date"?: string,"p_company"?: string,"p_family_name"?: string,"p_given_name"?: string,"p_locale"?: string,"p_phone_number"?: string,"p_timezone"?: string,"p_website_url"?: string }; Returns: {

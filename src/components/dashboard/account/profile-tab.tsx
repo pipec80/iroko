@@ -27,6 +27,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { routing } from '@/i18n/routing-config';
 import { storageUrl } from '@/lib/storage';
 import { validateAvatarFile } from '@/lib/validation/profile';
+import { stripWebsiteScheme } from '@/lib/validation/website';
 import { PhoneCountryInput } from './phone-country-input';
 
 const LOCALE_LABELS: Record<(typeof routing.locales)[number], string> = {
@@ -391,15 +392,19 @@ export function ProfileTab({ profile }: Props) {
             {/* Website */}
             <div className="space-y-1.5 md:col-span-2">
               <Label htmlFor="website_url">{t('profile.website_url')}</Label>
-              <Input
-                id="website_url"
-                name="website_url"
-                type="url"
-                defaultValue={profile.website_url ?? ''}
-                placeholder={t('profile.website_placeholder')}
-                maxLength={255}
-                aria-invalid={!!profileState.fieldErrors?.website_url}
-              />
+              <div className="flex items-center gap-2">
+                <span className="text-muted-foreground text-sm select-none">https://</span>
+                <Input
+                  id="website_url"
+                  name="website_url"
+                  type="text"
+                  inputMode="url"
+                  defaultValue={stripWebsiteScheme(profile.website_url ?? '')}
+                  placeholder={t('profile.website_placeholder')}
+                  maxLength={255}
+                  aria-invalid={!!profileState.fieldErrors?.website_url}
+                />
+              </div>
               {profileState.fieldErrors?.website_url && (
                 <FieldError message={t('errors.invalid_url')} />
               )}

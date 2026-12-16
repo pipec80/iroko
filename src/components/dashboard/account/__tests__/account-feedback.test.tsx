@@ -254,3 +254,13 @@ describe('account submission feedback', () => {
     expect(screen.getByText('profile.success.avatar_updated')).toBeDefined();
   });
 });
+
+describe('profile website field', () => {
+  it('lets the user type a bare domain after a fixed https prefix', () => {
+    render(<ProfileTab profile={{ ...profile, website_url: 'https://ada.dev' }} />);
+    const input = screen.getByLabelText('profile.website_url') as HTMLInputElement;
+    expect(input.value).toBe('ada.dev');
+    expect(input.type).toBe('text');
+    expect(screen.getByText('https://')).toBeTruthy();
+  });
+});

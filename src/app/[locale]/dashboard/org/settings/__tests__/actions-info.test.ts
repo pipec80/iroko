@@ -74,21 +74,14 @@ describe('updateOrgInfo', () => {
   }
 
   it('should reject an empty name', async () => {
-    const fd = formData({ name: '', slug: 'acme', website: '', country: '' });
+    const fd = formData({ name: '', website: '', country: '' });
     const res = await updateOrgInfo({}, fd);
     expect(res.error).toBe('name_required');
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
-  it('should reject a slug with invalid characters', async () => {
-    const fd = formData({ name: 'Acme', slug: 'Acme Inc!', website: '', country: '' });
-    const res = await updateOrgInfo({}, fd);
-    expect(res.error).toBe('slug_invalid_format');
-    expect(mocks.rpc).not.toHaveBeenCalled();
-  });
-
   it('should reject an invalid website URL', async () => {
-    const fd = formData({ name: 'Acme', slug: 'acme', website: 'not-a-url', country: '' });
+    const fd = formData({ name: 'Acme', website: 'not a url', country: '' });
     const res = await updateOrgInfo({}, fd);
     expect(res.error).toBe('website_invalid');
     expect(mocks.rpc).not.toHaveBeenCalled();
@@ -97,17 +90,17 @@ describe('updateOrgInfo', () => {
   it('should allow an empty website', async () => {
     mocks.getActiveAccountId.mockResolvedValue('acc-1');
     mocks.rpc.mockResolvedValue({ error: null });
-    const fd = formData({ name: 'Acme', slug: 'acme', website: '', country: '' });
+    const fd = formData({ name: 'Acme', website: '', country: '' });
     const res = await updateOrgInfo({}, fd);
     expect(res).toEqual({
       success: 'info_updated',
-      data: { name: 'Acme', slug: 'acme', website: '', country: '' },
+      data: { name: 'Acme', website: '', country: '' },
     });
   });
 
   it('rejects a form opened for an organization that is no longer active', async () => {
     mocks.getActiveAccountId.mockResolvedValue('acc-2');
-    const fd = formData({ name: 'Acme', slug: 'acme', website: '', country: '' });
+    const fd = formData({ name: 'Acme', website: '', country: '' });
     expect(await updateOrgInfo({}, fd)).toEqual({ error: 'update_failed' });
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
@@ -117,40 +110,30 @@ describe('updateOrgInfo', () => {
     mocks.rpc.mockResolvedValue({ error: null });
     const fd = formData({
       name: 'Acme',
-      slug: 'acme-inc',
-      website: 'https://acme.com',
+      website: 'acme.com',
       country: 'Chile',
     });
     const res = await updateOrgInfo({}, fd);
     expect(mocks.rpc).toHaveBeenCalledWith('update_account_info', {
       p_account_id: 'acc-1',
       p_name: 'Acme',
-      p_slug: 'acme-inc',
       p_website: 'https://acme.com',
       p_country: 'Chile',
     });
     expect(res.success).toBe('info_updated');
   });
 
-  it('should map a slug_taken RPC error', async () => {
-    mocks.getActiveAccountId.mockResolvedValue('acc-1');
-    mocks.rpc.mockResolvedValue({ error: { message: 'slug_taken', code: 'P0001' } });
-    const fd = formData({ name: 'Acme', slug: 'acme', website: '', country: '' });
-    const res = await updateOrgInfo({}, fd);
-    expect(res.error).toBe('slug_taken');
-  });
-
   it('should fall back to update_failed for unknown RPC errors', async () => {
     mocks.getActiveAccountId.mockResolvedValue('acc-1');
     mocks.rpc.mockResolvedValue({ error: { message: 'boom', code: 'XX000' } });
-    const fd = formData({ name: 'Acme', slug: 'acme', website: '', country: '' });
+    const fd = formData({ name: 'Acme', website: '', country: '' });
     const res = await updateOrgInfo({}, fd);
     expect(res.error).toBe('update_failed');
   });
 
   it('should return an error when there is no active account', async () => {
     mocks.getActiveAccountId.mockResolvedValue(null);
-    const fd = formData({ name: 'Acme', slug: 'acme', website: '', country: '' });
+    const fd = formData({ name: 'Acme', website: '', country: '' });
     const res = await updateOrgInfo({}, fd);
     expect(res.error).toBe('no_active_account');
     expect(mocks.rpc).not.toHaveBeenCalled();
