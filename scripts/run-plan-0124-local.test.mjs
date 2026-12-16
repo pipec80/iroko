@@ -172,6 +172,25 @@ test('Projects selection reads the application literal without executing configu
     assert.throws(() => readOfferedProjects(source));
 });
 
+test('Projects selection resolves the deployment flag against the isolated build env', async () => {
+  const { readOfferedProjects } = await import('./run-plan-0124-local.mjs');
+  const flagged =
+    "throw Error('never execute'); export const appConfig = { features: { projects: process.env.NEXT_PUBLIC_PROJECTS_ENABLED === 'true' } };";
+  assert.equal(readOfferedProjects(flagged), false);
+  assert.equal(readOfferedProjects(flagged, {}), false);
+  assert.equal(readOfferedProjects(flagged, { NEXT_PUBLIC_PROJECTS_ENABLED: 'false' }), false);
+  assert.equal(readOfferedProjects(flagged, { NEXT_PUBLIC_PROJECTS_ENABLED: 'TRUE' }), false);
+  assert.equal(readOfferedProjects(flagged, { NEXT_PUBLIC_PROJECTS_ENABLED: 'true' }), true);
+  for (const source of [
+    "export const appConfig = { features: { projects: process.env.OTHER_FLAG === 'true' } };",
+    "export const appConfig = { features: { projects: process.env.NEXT_PUBLIC_PROJECTS_ENABLED !== 'false' } };",
+    "export const appConfig = { features: { projects: process.env.NEXT_PUBLIC_PROJECTS_ENABLED == 'true' } };",
+    "export const appConfig = { features: { projects: process.env.NEXT_PUBLIC_PROJECTS_ENABLED === 'yes' } };",
+    "export const appConfig = { features: { projects: env.NEXT_PUBLIC_PROJECTS_ENABLED === 'true' } };",
+  ])
+    assert.throws(() => readOfferedProjects(source, { NEXT_PUBLIC_PROJECTS_ENABLED: 'true' }));
+});
+
 test('generated confined config keeps CSP/egress guards and excludes deferred Projects before discovery', async () => {
   const { writeE2eHarness, requiredE2eSpecs } = await import('./run-plan-0124-local.mjs');
   const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } = await import('node:fs');

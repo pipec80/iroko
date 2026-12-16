@@ -110,8 +110,10 @@ export async function runPlan017(specs) {
   ) {
     throw new Error('Specify unique authorized 017 local spec basenames');
   }
+  // The isolated build env is an allowlist without the Projects flag, so it resolves off.
   const offeredProjects = readOfferedProjects(
     readFileSync(resolve('src/config/app.config.ts'), 'utf8'),
+    {},
   );
   if (!offeredProjects && specs.includes('document-editor.spec.ts')) {
     throw new Error('Editor acceptance is deferred while Projects is not offered');

@@ -77,8 +77,8 @@ export const appConfig: AppConfig = {
   locales: routing.locales,
   features: {
     billing: true,
-    // ADR 0005 defers the reference Projects/editor surface until its own acceptance.
-    projects: false,
+    // The reference Projects/editor surface is opt-in for acceptance (ADR 0005).
+    projects: process.env.NEXT_PUBLIC_PROJECTS_ENABLED === 'true',
     members: true,
     activityLog: true,
     cookieConsent: true,
@@ -89,8 +89,8 @@ export const appConfig: AppConfig = {
     phoneMfa: process.env.NEXT_PUBLIC_AUTH_PHONE_MFA_ENABLED === 'true',
     phoneOtp: false,
     verticals: {
-      // Disabled in V1. This flag does not revoke direct SQL access.
-      robot: false,
+      // Opt-in for acceptance. Database access is governed separately by RLS.
+      robot: process.env.NEXT_PUBLIC_ROBOT_ENABLED === 'true',
     },
   },
   theme: {

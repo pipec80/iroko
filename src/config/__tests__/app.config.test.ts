@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { appConfig } from '../app.config';
 
 describe('appConfig', () => {
@@ -6,6 +6,27 @@ describe('appConfig', () => {
     expect(appConfig.features.projects).toBe(false);
     expect(appConfig.features.verticals.robot).toBe(false);
   });
+
+  it.each([
+    ['true', 'false', true, false],
+    ['false', 'true', false, true],
+    ['true', 'true', true, true],
+  ] as const)(
+    'configures Projects and Robot independently (%s, %s)',
+    async (projects, robot, expectedProjects, expectedRobot) => {
+      vi.stubEnv('NEXT_PUBLIC_PROJECTS_ENABLED', projects);
+      vi.stubEnv('NEXT_PUBLIC_ROBOT_ENABLED', robot);
+      vi.resetModules();
+      try {
+        const { appConfig: configuredApp } = await import('../app.config');
+        expect(configuredApp.features.projects).toBe(expectedProjects);
+        expect(configuredApp.features.verticals.robot).toBe(expectedRobot);
+      } finally {
+        vi.unstubAllEnvs();
+        vi.resetModules();
+      }
+    },
+  );
   it('has a non-empty name and brand', () => {
     expect(appConfig.name.length).toBeGreaterThan(0);
     expect(appConfig.brand.length).toBeGreaterThan(0);
