@@ -72,7 +72,7 @@
     "supa:inspect:vacuum": "supabase inspect db vacuum-stats --local",
     "supa:inspect:traffic": "supabase inspect db traffic-profile --local",
     "--- SUPABASE GEN ---": "",
-    "supa:gen:types": "supabase gen types --local --lang typescript --schema public,billing,audit > src/types/database.ts",
+    "supa:gen:types": "node scripts/generate-supabase-types.mjs",
     "supa:gen:types:check": "git diff --exit-code src/types/database.ts",
     "supa:gen:types:cloud": "supabase gen types --linked --lang typescript --schema public,billing,audit > src/types/database.ts",
     "supa:gen:seed-buckets": "supabase seed buckets --local",
