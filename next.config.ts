@@ -124,7 +124,8 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     serverActions: {
-      bodySizeLimit: '6mb',
+      // Vercel Functions reject request bodies above 4.5 MB (see upload-limits.ts).
+      bodySizeLimit: '4.5mb',
     },
     turbopackFileSystemCacheForDev: true,
     turbopackFileSystemCacheForBuild: true,

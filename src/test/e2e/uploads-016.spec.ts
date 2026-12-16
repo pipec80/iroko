@@ -1,3 +1,5 @@
+import { MAX_UPLOAD_BYTES } from '@/lib/validation/upload-limits';
+
 import { localE2eBudget } from '../local-e2e-target';
 import { test, expect } from './fixtures/auth';
 import { selectValidFile } from './file-selection';
@@ -10,7 +12,7 @@ const png = Buffer.from(
 
 test.setTimeout(120_000);
 
-test('logo accepts its 5 MiB transport boundary and persists a second upload without remounting', async ({
+test('logo accepts its 4 MiB transport boundary and persists a second upload without remounting', async ({
   authenticatedPage: page,
   request,
 }) => {
@@ -48,11 +50,11 @@ test('logo accepts its 5 MiB transport boundary and persists a second upload wit
     await input.setInputFiles({
       name: 'oversize.png',
       mimeType: 'image/png',
-      buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
+      buffer: Buffer.alloc(MAX_UPLOAD_BYTES + 1),
     });
-    await expect(form.getByRole('alert')).toContainText('Máximo 5MB.');
+    await expect(form.getByRole('alert')).toContainText('Máximo 4 MB.');
     await expect(submit).toBeDisabled();
-    const boundary = Buffer.concat([png, Buffer.alloc(5 * 1024 * 1024 - png.length)]);
+    const boundary = Buffer.concat([png, Buffer.alloc(MAX_UPLOAD_BYTES - png.length)]);
     let previousPath = '';
     for (const bytes of [boundary, Buffer.concat([png, Buffer.from('second-logo')])]) {
       await selectValidFile(input, submit, {

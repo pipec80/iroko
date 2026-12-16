@@ -32,6 +32,12 @@ function renderWithIntl(ui: React.ReactElement) {
   );
 }
 
+function formOf(element: HTMLElement): HTMLFormElement {
+  const form = element.closest('form');
+  if (!form) throw new Error('Expected the element to be inside a form');
+  return form;
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
@@ -67,7 +73,7 @@ describe('GeneralTab logo section', () => {
     fireEvent.change(input, {
       target: { files: [new File(['x'], 'new.png', { type: 'image/png' })] },
     });
-    const form = input.closest('form')!;
+    const form = formOf(input);
     fireEvent.submit(form);
     await waitFor(() => expect(screen.getByText('Logo actualizado.')).toBeDefined());
     expect(screen.getByAltText('logo')).toBeDefined();
@@ -94,6 +100,28 @@ describe('GeneralTab logo section', () => {
     expect(screen.getByAltText('logo')).toBeDefined();
     expect(screen.queryByText('private transport detail')).toBeNull();
     expect(remove.closest('button')?.disabled).toBe(false);
+  });
+
+  it('keeps the saved logo and reports an inline error when the upload request is rejected', async () => {
+    // O2.8-08: the platform can reject the request before the Server Action runs.
+    mocks.getOrgLogo.mockResolvedValue({ data: { logoUrl: 'org-assets/account/logo.png' } });
+    mocks.updateOrgLogo.mockRejectedValue(new Error('private transport detail'));
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: () => 'blob:rejected-logo',
+    });
+    renderWithIntl(<GeneralTab />);
+    await screen.findByAltText('logo');
+    const input = document.querySelector('input[name="logo"]') as HTMLInputElement;
+    fireEvent.change(input, {
+      target: { files: [new File(['x'], 'large.png', { type: 'image/png' })] },
+    });
+    fireEvent.submit(formOf(input));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe('No se pudo subir la imagen.'),
+    );
+    expect(screen.queryByText('private transport detail')).toBeNull();
+    expect(screen.queryByText('Logo actualizado.')).toBeNull();
   });
 
   it('does not replace a newly selected preview when the initial logo fetch finishes late', async () => {
@@ -125,7 +153,7 @@ describe('GeneralTab logo section', () => {
     fireEvent.change(input, {
       target: { files: [new File(['x'], 'new.png', { type: 'image/png' })] },
     });
-    fireEvent.submit(input.closest('form')!);
+    fireEvent.submit(formOf(input));
     await screen.findByText('Logo actualizado.');
     await act(async () => initial.resolve({ data: { logoUrl: 'org-assets/old/logo.png' } }));
     fireEvent.change(input, {
@@ -148,7 +176,7 @@ describe('GeneralTab logo section', () => {
     fireEvent.change(input, {
       target: { files: [new File(['x'], 'pending.png', { type: 'image/png' })] },
     });
-    fireEvent.submit(input.closest('form')!);
+    fireEvent.submit(formOf(input));
     await waitFor(() => expect(mocks.updateOrgLogo).toHaveBeenCalledOnce());
     fireEvent.change(input, {
       target: { files: [new File(['x'], 'invalid.txt', { type: 'text/plain' })] },
@@ -175,7 +203,7 @@ describe('GeneralTab logo section', () => {
     });
     renderWithIntl(<GeneralTab />);
     const input = document.querySelector('input[name="logo"]') as HTMLInputElement;
-    const form = input.closest('form')!;
+    const form = formOf(input);
     fireEvent.change(input, {
       target: { files: [new File(['a'], 'first.png', { type: 'image/png' })] },
     });

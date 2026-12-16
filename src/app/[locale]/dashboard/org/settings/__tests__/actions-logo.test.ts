@@ -25,6 +25,8 @@ vi.mock('@sentry/nextjs', () => ({ withScope: vi.fn(), captureException: vi.fn()
 vi.mock('@/lib/logger', () => ({ logger: { warn: mocks.warn } }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_EXTRA_FIELD_BYTES } from '@/lib/validation/upload-limits';
+
 import { getOrgLogo, updateOrgLogo, removeOrgLogo } from '../actions-logo';
 
 describe('getOrgLogo', () => {
@@ -59,12 +61,12 @@ describe('updateOrgLogo', () => {
 
   it('rejects an oversized logo and oversized extra field before accessing Storage', async () => {
     const large = new File(['x'], 'logo.png', { type: 'image/png' });
-    Object.defineProperty(large, 'size', { value: 5 * 1024 * 1024 + 1 });
+    Object.defineProperty(large, 'size', { value: MAX_UPLOAD_BYTES + 1 });
     const fd = new FormData();
     fd.set('logo', large);
     expect((await updateOrgLogo({}, fd)).error).toBe('file_too_large');
     fd.set('logo', new File(['x'], 'logo.png', { type: 'image/png' }));
-    fd.set('extra', 'x'.repeat(512 * 1024 + 1));
+    fd.set('extra', 'x'.repeat(MAX_UPLOAD_EXTRA_FIELD_BYTES + 1));
     expect((await updateOrgLogo({}, fd)).error).toBe('file_too_large');
     expect(mocks.storageUpload).not.toHaveBeenCalled();
   });
