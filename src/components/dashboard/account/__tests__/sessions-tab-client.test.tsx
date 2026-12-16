@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actions = vi.hoisted(() => ({
   revokeSessionAction: vi.fn(),
+  renameSessionAction: vi.fn(),
   revokeAllOtherSessionsAction: vi.fn(),
   listMySessions: vi.fn(),
 }));
@@ -33,17 +34,44 @@ const labels = {
   device_macos: 'macOS',
   device_linux: 'Linux',
   device_browser: 'Browser',
+  location: 'Location',
+  location_unknown: 'Unknown location',
+  rename: 'Rename',
+  rename_label: 'Device name',
+  rename_save: 'Save',
+  rename_cancel: 'Cancel',
+  privacy_note: 'City is approximate and only visible to you.',
+  session_renamed: 'Renamed',
+  name_too_long: 'Too long',
 };
 
-const sessions = ['older', 'current'].map((id) => ({
-  id,
-  created_at: '2026-01-01T00:00:00Z',
-  updated_at: null,
-  not_after: null,
-  user_agent: id,
-  ip: null,
-  aal: 'aal1',
-}));
+function makeSession(id: string) {
+  return {
+    id,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: null,
+    not_after: null,
+    user_agent: id,
+    ip: null,
+    aal: 'aal1',
+    last_active_at: null,
+    device_name: null,
+    city: null,
+    country: null,
+  };
+}
+
+const older = makeSession('older');
+const current = makeSession('current');
+const sessions = [older, current];
+
+const CHROME_ON_WINDOWS =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+
+function revokeButton(row: HTMLElement | undefined) {
+  if (!row) throw new Error('missing session row');
+  return within(row).getByRole('button', { name: 'Revoke' }) as HTMLButtonElement;
+}
 
 describe('SessionsTabClient', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -52,9 +80,9 @@ describe('SessionsTabClient', () => {
     render(
       <SessionsTabClient
         sessions={[
-          { ...sessions[0]!, user_agent: 'node' },
-          { ...sessions[1]!, user_agent: 'node' },
-          { ...sessions[0]!, id: 'mobile', user_agent: 'Mozilla/5.0 (iPhone)' },
+          { ...older, user_agent: 'node' },
+          { ...current, user_agent: 'node' },
+          { ...older, id: 'mobile', user_agent: 'Mozilla/5.0 (iPhone)' },
         ]}
         currentSessionId="current"
         currentUserAgent="Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
@@ -81,8 +109,8 @@ describe('SessionsTabClient', () => {
     const rows = screen.getAllByTestId('session-item');
     expect(rows[0]?.textContent).not.toContain('Current');
     expect(rows[1]?.textContent).toContain('Current');
-    expect(rows[0]?.querySelector('button')?.disabled).toBe(false);
-    expect(rows[1]?.querySelector('button')?.disabled).toBe(true);
+    expect(revokeButton(rows[0]).disabled).toBe(false);
+    expect(revokeButton(rows[1]).disabled).toBe(true);
   });
 
   it('does not guess a current session when the verified claim is absent', () => {
@@ -91,7 +119,7 @@ describe('SessionsTabClient', () => {
     );
     const rows = screen.getAllByTestId('session-item');
     expect(rows.every((row) => !row.textContent?.includes('Current'))).toBe(true);
-    expect(rows.every((row) => row.querySelector('button')?.disabled)).toBe(true);
+    expect(rows.every((row) => revokeButton(row).disabled)).toBe(true);
   });
 
   it('requeries after revoking other sessions and displays the returned survivors', async () => {
@@ -142,7 +170,7 @@ describe('SessionsTabClient', () => {
       );
       fireEvent.click(
         target === 'single' ?
-          screen.getAllByRole('button', { name: 'Revoke' })[0]!
+          (screen.getAllByRole('button', { name: 'Revoke' })[0] as HTMLElement)
         : screen.getByRole('button', { name: 'Revoke others' }),
       );
       await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(labels.error));
@@ -150,4 +178,120 @@ describe('SessionsTabClient', () => {
       expect(actions.listMySessions).not.toHaveBeenCalled();
     },
   );
+
+  it('shows the platform as operating system and browser', () => {
+    render(
+      <SessionsTabClient
+        sessions={[{ ...older, user_agent: CHROME_ON_WINDOWS }]}
+        currentSessionId="current"
+        locale="en"
+        labels={labels}
+      />,
+    );
+    expect(screen.getByTestId('session-item').textContent).toContain('Windows · Chrome');
+  });
+
+  it('shows the chosen device name while keeping the platform visible', () => {
+    render(
+      <SessionsTabClient
+        sessions={[{ ...older, user_agent: CHROME_ON_WINDOWS, device_name: 'Office PC' }]}
+        currentSessionId="current"
+        locale="en"
+        labels={labels}
+      />,
+    );
+    const row = screen.getByTestId('session-item');
+    expect(within(row).getByText('Office PC')).toBeTruthy();
+    expect(row.textContent).toContain('Windows · Chrome');
+  });
+
+  it('shows the approximate city with the country name, or an unknown location', () => {
+    render(
+      <SessionsTabClient
+        sessions={[
+          { ...older, city: 'Santiago', country: 'CL' },
+          { ...current, city: null, country: null },
+        ]}
+        currentSessionId="current"
+        locale="en"
+        labels={labels}
+      />,
+    );
+    const rows = screen.getAllByTestId('session-item');
+    expect(rows[0]?.textContent).toContain('Santiago, Chile');
+    expect(rows[1]?.textContent).toContain('Unknown location');
+    expect(screen.getByText(labels.privacy_note)).toBeTruthy();
+  });
+
+  it('uses the last activity, including token refreshes, for the activity column', () => {
+    render(
+      <SessionsTabClient
+        sessions={[
+          {
+            ...older,
+            updated_at: '2026-01-01T00:00:00Z',
+            last_active_at: '2026-03-15T12:00:00Z',
+          },
+        ]}
+        currentSessionId="current"
+        locale="en"
+        labels={labels}
+      />,
+    );
+    expect(screen.getByTestId('session-item').textContent).toContain('Mar 15, 2026');
+  });
+
+  it('renames a session and shows the refreshed name', async () => {
+    actions.renameSessionAction.mockResolvedValue({ success: 'session_renamed' });
+    actions.listMySessions.mockResolvedValue([{ ...older, device_name: 'Laptop' }]);
+    render(
+      <SessionsTabClient
+        sessions={[older]}
+        currentSessionId="current"
+        locale="en"
+        labels={labels}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    fireEvent.change(screen.getByLabelText('Device name'), { target: { value: 'Laptop' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Renamed'));
+    expect(actions.renameSessionAction).toHaveBeenCalledWith('older', 'Laptop');
+    expect(within(screen.getByTestId('session-item')).getByText('Laptop')).toBeTruthy();
+  });
+
+  it('reports a name that is too long without leaving edit mode', async () => {
+    actions.renameSessionAction.mockResolvedValue({ error: 'session_name_too_long' });
+    render(
+      <SessionsTabClient
+        sessions={[older]}
+        currentSessionId="current"
+        locale="en"
+        labels={labels}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Too long'));
+    expect(screen.getByLabelText('Device name')).toBeTruthy();
+    expect(actions.listMySessions).not.toHaveBeenCalled();
+  });
+
+  it('moves focus into the name field and back to the rename button on cancel', () => {
+    render(
+      <SessionsTabClient
+        sessions={[older]}
+        currentSessionId="current"
+        locale="en"
+        labels={labels}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Device name'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename' }));
+  });
 });

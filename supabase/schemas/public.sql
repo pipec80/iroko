@@ -1299,10 +1299,25 @@ COMMENT ON FUNCTION "public"."invite_members"("p_account_id" "uuid", "p_emails" 
 
 
 
-CREATE OR REPLACE FUNCTION "public"."list_my_sessions"() RETURNS TABLE("id" "uuid", "created_at" timestamp with time zone, "updated_at" timestamp with time zone, "not_after" timestamp with time zone, "user_agent" "text", "ip" "text", "aal" "text")
-    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
-    SET "search_path" TO ''
-    AS $$
+CREATE OR REPLACE FUNCTION public.list_my_sessions()
+RETURNS TABLE (
+  id uuid,
+  created_at timestamptz,
+  updated_at timestamptz,
+  not_after timestamptz,
+  user_agent text,
+  ip text,
+  aal text,
+  last_active_at timestamptz,
+  device_name text,
+  city text,
+  country text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
 DECLARE
   v_uid uuid := (SELECT auth.uid());
 BEGIN
@@ -1318,19 +1333,108 @@ BEGIN
     s.not_after,
     s.user_agent,
     s.ip::text,
-    s.aal::text
+    s.aal::text,
+    -- refreshed_at is stored as UTC without a time zone.
+    GREATEST(s.updated_at, s.refreshed_at AT TIME ZONE 'UTC', s.created_at),
+    d.device_name,
+    d.city,
+    d.country
   FROM auth.sessions s
+  LEFT JOIN private.session_details d ON d.session_id = s.id
   WHERE s.user_id = v_uid
-  ORDER BY s.updated_at DESC NULLS LAST;
+  ORDER BY 8 DESC NULLS LAST;
 END;
 $$;
 
+COMMENT ON FUNCTION public.list_my_sessions() IS
+  'Returns the caller''s active sessions from auth.sessions with their device name and approximate city. SECURITY DEFINER because auth and private are not granted to authenticated; filtered by auth.uid().';
 
-ALTER FUNCTION "public"."list_my_sessions"() OWNER TO "postgres";
+CREATE OR REPLACE FUNCTION public.rename_my_session(p_session_id uuid, p_name text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_uid uuid := (SELECT auth.uid());
+  v_name text := nullif(btrim(p_name), '');
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'not_authenticated' USING ERRCODE = '42501';
+  END IF;
+  IF v_name IS NOT NULL AND char_length(v_name) > 60 THEN
+    RAISE EXCEPTION 'session_name_too_long' USING ERRCODE = '22023';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM auth.sessions s WHERE s.id = p_session_id AND s.user_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'session_not_found' USING ERRCODE = 'P0002';
+  END IF;
 
+  INSERT INTO private.session_details (session_id, user_id, device_name)
+  VALUES (p_session_id, v_uid, v_name)
+  ON CONFLICT (session_id) DO UPDATE
+    SET device_name = excluded.device_name, updated_at = now();
+END;
+$$;
 
-COMMENT ON FUNCTION "public"."list_my_sessions"() IS 'Returns the caller''s active sessions from auth.sessions. SECURITY DEFINER because auth schema is not granted to authenticated; the function filters by auth.uid() so leaking other users is impossible.';
+COMMENT ON FUNCTION public.rename_my_session(uuid, text) IS
+  'Sets or clears (empty name) the device name of one of the caller''s sessions.';
 
+REVOKE ALL ON FUNCTION public.rename_my_session(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rename_my_session(uuid, text) TO authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.record_my_session_location(p_city text, p_country text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_uid uuid := (SELECT auth.uid());
+  v_session_text text := (SELECT auth.jwt() ->> 'session_id');
+  v_session uuid;
+  v_city text := left(nullif(btrim(p_city), ''), 100);
+  v_country text := upper(nullif(btrim(p_country), ''));
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'not_authenticated' USING ERRCODE = '42501';
+  END IF;
+  IF v_session_text IS NULL OR v_session_text !~ '^[0-9a-fA-F-]{36}$' THEN
+    RETURN;
+  END IF;
+  v_session := v_session_text::uuid;
+  IF v_country IS NOT NULL AND v_country !~ '^[A-Z]{2}$' THEN
+    v_country := NULL;
+  END IF;
+  IF v_city IS NULL AND v_country IS NULL THEN
+    RETURN;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM auth.sessions s WHERE s.id = v_session AND s.user_id = v_uid
+  ) THEN
+    RETURN;
+  END IF;
+
+  INSERT INTO private.session_details (session_id, user_id, city, country)
+  VALUES (v_session, v_uid, v_city, v_country)
+  ON CONFLICT (session_id) DO UPDATE
+    SET city = COALESCE(excluded.city, private.session_details.city),
+        country = COALESCE(excluded.country, private.session_details.country),
+        updated_at = now()
+    WHERE (private.session_details.city, private.session_details.country)
+      IS DISTINCT FROM (
+        COALESCE(excluded.city, private.session_details.city),
+        COALESCE(excluded.country, private.session_details.country)
+      );
+END;
+$$;
+
+COMMENT ON FUNCTION public.record_my_session_location(text, text) IS
+  'Stores the approximate city/country of the caller''s current session (session_id claim). Ignores unknown sessions and writes only when the location changed.';
+
+REVOKE ALL ON FUNCTION public.record_my_session_location(text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.record_my_session_location(text, text) TO authenticated, service_role;
 
 
 CREATE OR REPLACE FUNCTION "public"."list_team_members"("p_account_id" "uuid") RETURNS TABLE("user_id" "uuid", "email" "text", "display_name" "text", "given_name" "text", "family_name" "text", "avatar_url" "text", "role" "text", "status" "text", "joined_at" timestamp with time zone, "invitation_id" "uuid")
@@ -1595,6 +1699,24 @@ BEGIN
     COALESCE(m ->> 'name', ''),
     COALESCE(m ->> 'key_fact', '')
   FROM jsonb_array_elements(COALESCE(p_memories, '[]'::jsonb)) AS m;
+
+  -- O2.8 F15: one summarized activity event per import (row triggers would
+  -- log every replaced row). The import is the only caller of this function.
+  INSERT INTO audit.logs (
+    actor_id, action, resource_type, resource_id, account_id, new_data, impersonator_id
+  ) VALUES (
+    v_uid,
+    'import',
+    'robot_config',
+    p_account_id::text,
+    p_account_id,
+    jsonb_build_object(
+      'routines', jsonb_array_length(COALESCE(p_routines, '[]'::jsonb)),
+      'contacts', jsonb_array_length(COALESCE(p_contacts, '[]'::jsonb)),
+      'memories', jsonb_array_length(COALESCE(p_memories, '[]'::jsonb))
+    ),
+    NULLIF(((SELECT auth.jwt()) -> 'app_metadata' ->> 'impersonated_by'), '')::uuid
+  );
 END;
 $$;
 

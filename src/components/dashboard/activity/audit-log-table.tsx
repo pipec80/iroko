@@ -26,6 +26,7 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   export: 'action_export',
   impersonate_start: 'action_impersonate_start',
   impersonate_end: 'action_impersonate_end',
+  import: 'action_import',
 };
 
 const RESOURCE_LABELS: Record<string, string> = {
@@ -35,6 +36,7 @@ const RESOURCE_LABELS: Record<string, string> = {
   invitations: 'resource_invitations',
   projects: 'resource_projects',
   documents: 'resource_documents',
+  robot_config: 'resource_robot_config',
 };
 
 function actionTone(action: AuditAction): string {

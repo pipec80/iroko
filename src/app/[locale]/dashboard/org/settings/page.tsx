@@ -16,13 +16,18 @@ export default function OrgSettingsPage() {
   const t = useTranslations('OrgSettings');
   const [active, setActive] = useState<TabId>('general');
 
-  const tabs: { id: TabId; label: string; Icon: React.ElementType }[] = [
-    { id: 'general', label: t('tab_general'), Icon: Settings },
-    { id: 'security', label: t('tab_security'), Icon: Shield },
-    { id: 'integrations', label: t('tab_integrations'), Icon: Plug },
-    { id: 'api_keys', label: t('tab_api_keys'), Icon: KeyRound },
-    { id: 'webhooks', label: t('tab_webhooks'), Icon: Webhook },
-    { id: 'danger', label: t('tab_danger'), Icon: AlertTriangle },
+  // Grouped by concern: the organization itself, its connections, and destructive actions.
+  const tabGroups: { id: TabId; label: string; Icon: React.ElementType }[][] = [
+    [
+      { id: 'general', label: t('tab_general'), Icon: Settings },
+      { id: 'security', label: t('tab_security'), Icon: Shield },
+    ],
+    [
+      { id: 'integrations', label: t('tab_integrations'), Icon: Plug },
+      { id: 'api_keys', label: t('tab_api_keys'), Icon: KeyRound },
+      { id: 'webhooks', label: t('tab_webhooks'), Icon: Webhook },
+    ],
+    [{ id: 'danger', label: t('tab_danger'), Icon: AlertTriangle }],
   ];
 
   return (
@@ -36,28 +41,41 @@ export default function OrgSettingsPage() {
       </header>
 
       {/* Tab nav */}
-      <nav className="border-border flex gap-1 border-b pb-0">
-        {tabs.map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setActive(id)}
+      <nav
+        aria-label={t('page_title')}
+        className="border-border flex flex-wrap items-end gap-1 border-b pb-0">
+        {tabGroups.map((group, groupIndex) => (
+          <div
+            key={group.map((tab) => tab.id).join('-')}
             className={cn(
-              'flex items-center gap-2 rounded-t-lg px-4 py-2.5 text-[13px] font-medium transition-colors',
-              active === id ?
-                'text-foreground border-border -mb-px border-b-2'
-              : 'text-muted-foreground hover:text-foreground',
-            )}
-            style={
-              active === id ? { borderBottomColor: 'var(--color-poppy)', color: 'inherit' } : {}
-            }>
-            <Icon
-              size={14}
-              strokeWidth={active === id ? 2.5 : 1.75}
-              style={active === id ? { color: 'var(--color-poppy)' } : {}}
-            />
-            {label}
-          </button>
+              'flex gap-1',
+              groupIndex > 0 && 'border-border ml-2 border-l pl-2',
+              groupIndex === tabGroups.length - 1 && 'sm:ml-auto',
+            )}>
+            {group.map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-current={active === id ? 'page' : undefined}
+                onClick={() => setActive(id)}
+                className={cn(
+                  'flex items-center gap-2 rounded-t-lg px-4 py-2.5 text-[13px] font-medium transition-colors',
+                  active === id ?
+                    'text-foreground border-border -mb-px border-b-2'
+                  : 'text-muted-foreground hover:text-foreground',
+                )}
+                style={
+                  active === id ? { borderBottomColor: 'var(--color-poppy)', color: 'inherit' } : {}
+                }>
+                <Icon
+                  size={14}
+                  strokeWidth={active === id ? 2.5 : 1.75}
+                  style={active === id ? { color: 'var(--color-poppy)' } : {}}
+                />
+                {label}
+              </button>
+            ))}
+          </div>
         ))}
       </nav>
 
