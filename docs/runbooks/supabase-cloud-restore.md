@@ -8,9 +8,9 @@ Toda escritura en Cloud la ejecuta el propietario desde su PowerShell, con
 autorización explícita para cada paso. Claude no lee, imprime ni pega
 secretos.
 
-| Proyecto | Ref                    | Perfil en `config.toml` | Origen de la app              |
-| -------- | ---------------------- | ----------------------- | ----------------------------- |
-| iroko    | `rgrxlygtmvavqzkjyywg` | `[remotes.iroko]`       | `https://www.chelipe.com`     |
+| Proyecto | Ref                    | Perfil en `config.toml` | Origen de la app          |
+| -------- | ---------------------- | ----------------------- | ------------------------- |
+| iroko    | `rgrxlygtmvavqzkjyywg` | `[remotes.iroko]`       | `https://www.chelipe.com` |
 
 Pasar siempre `--remote=<ref>` explícito: `supabase/.temp` del repo está
 enlazado a producción.
