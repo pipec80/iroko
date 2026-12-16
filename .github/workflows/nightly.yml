@@ -298,7 +298,7 @@ jobs:
             -o /tmp/supabase-images.tar
 
       - name: Schema lint (fails on warning)
-        # Acotado a schemas propios — extensions (postgis/pg_partman vendored)
+        # Acotado a schemas propios — extensions (postgis/vector vendored)
         # tiene decenas de warnings que no controlamos, no forman parte del
         # scope de este repo.
         run: supabase db lint --local --schema public,private,billing,audit --fail-on warning 2>&1 | tee lint-report.txt
