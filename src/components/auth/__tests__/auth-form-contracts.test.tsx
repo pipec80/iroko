@@ -85,6 +85,21 @@ describe('signup confirmation method', () => {
   });
 });
 
+describe('login password visibility', () => {
+  it('starts hidden and toggles visibility without losing the value', () => {
+    render(<LoginClient emailOtpEnabled={false} />);
+    const input = screen.getByLabelText('password') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'secret-pass' } });
+
+    expect(input.type).toBe('password');
+    fireEvent.click(screen.getByRole('button', { name: 'show_password' }));
+    expect(input.type).toBe('text');
+    fireEvent.click(screen.getByRole('button', { name: 'hide_password' }));
+    expect(input.type).toBe('password');
+    expect(input.value).toBe('secret-pass');
+  });
+});
+
 describe('passkey login visibility', () => {
   it('leaves password available and hides passkeys by default', () => {
     render(<LoginPage />);
