@@ -89,19 +89,21 @@ authTest.describe('Settings page — authenticated', () => {
         await expect(rows.first()).not.toContainText('Esta sesión');
         const current = rows.filter({ hasText: 'Esta sesión' });
         await expect(current).toHaveCount(1);
-        await expect(current.getByRole('button')).toBeDisabled();
+        // Each row also has a rename button; target the revoke action by name.
+        const revoke = { name: 'Cerrar sesión', exact: true } as const;
+        await expect(current.getByRole('button', revoke)).toBeDisabled();
 
         await page.route('**/es/dashboard/account?tab=sessions', async (route) => {
           if (route.request().method() === 'POST') await route.abort('failed');
           else await route.continue();
         });
-        await rows.first().getByRole('button').click();
+        await rows.first().getByRole('button', revoke).click();
         await expect(
           page.getByRole('alert').filter({ hasText: 'Ocurrió un error.' }),
         ).toBeVisible();
         await expect(rows).toHaveCount(2);
         await page.unroute('**/es/dashboard/account?tab=sessions');
-        await rows.first().getByRole('button').click();
+        await rows.first().getByRole('button', revoke).click();
         await expect(page.getByText('Sesión cerrada.', { exact: true })).toBeVisible();
         await expect(rows).toHaveCount(1);
         await expect(rows.first()).toContainText('Esta sesión');
