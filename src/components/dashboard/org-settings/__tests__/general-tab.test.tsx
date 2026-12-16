@@ -264,6 +264,34 @@ describe('GeneralTab info section', () => {
     expect(await screen.findByText('Copiado')).toBeTruthy();
   });
 
+  it('lets the owner search a country and stores its ISO code', async () => {
+    mocks.getOrgInfo.mockResolvedValue({
+      data: { accountId: 'acc-1', name: 'Acme', slug: 'acc-1', website: '', country: 'CL' },
+    });
+    renderWithIntl(<GeneralTab />);
+    const trigger = await screen.findByRole('combobox', { name: 'País' });
+    expect(trigger.textContent).toContain('Chile');
+
+    fireEvent.click(trigger);
+    fireEvent.change(await screen.findByPlaceholderText('Buscar país…'), {
+      target: { value: 'peru' },
+    });
+    fireEvent.click(await screen.findByRole('option', { name: /Perú/ }));
+
+    const form = formOf(trigger);
+    expect((form.elements.namedItem('country') as HTMLInputElement).value).toBe('PE');
+    expect(trigger.textContent).toContain('Perú');
+  });
+
+  it('keeps showing a legacy free-text country until it is changed', async () => {
+    mocks.getOrgInfo.mockResolvedValue({
+      data: { accountId: 'acc-1', name: 'Acme', slug: 'acc-1', website: '', country: 'Chile' },
+    });
+    renderWithIntl(<GeneralTab />);
+    const trigger = await screen.findByRole('combobox', { name: 'País' });
+    expect(trigger.textContent).toContain('Chile');
+  });
+
   it('shows the confirmed organization fields immediately after saving', async () => {
     mocks.getOrgInfo.mockResolvedValue({
       data: {
@@ -274,7 +302,7 @@ describe('GeneralTab info section', () => {
         country: 'Chile',
       },
     });
-    const saved = { name: 'Nuevo nombre', website: '', country: 'Perú' };
+    const saved = { name: 'Nuevo nombre', website: '', country: 'PE' };
     mocks.updateOrgInfo.mockResolvedValue({ success: 'info_updated', data: saved });
     renderWithIntl(<GeneralTab />);
     const name = (await screen.findByLabelText('Nombre')) as HTMLInputElement;

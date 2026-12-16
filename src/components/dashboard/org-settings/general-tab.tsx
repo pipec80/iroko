@@ -22,6 +22,8 @@ import { storageUrl } from '@/lib/storage';
 import { stripWebsiteScheme } from '@/lib/validation/website';
 import { validateOrgLogoFile } from '@/lib/validation/profile';
 
+import { CountrySelect } from './country-select';
+
 const INFO_ERROR_KEYS: Record<string, string> = {
   name_required: 'general_error_name_required',
   name_too_long: 'general_error_name_too_long',
@@ -289,12 +291,11 @@ export function GeneralTab() {
                 value={stripWebsiteScheme(orgInfo.website)}
                 onChange={updateField}
               />
-              <Field
+              <CountrySelect
                 name="country"
                 label={t('general_field_country')}
-                placeholder={t('general_field_country_placeholder')}
                 value={orgInfo.country}
-                onChange={updateField}
+                onChange={(value) => updateField('country', value)}
               />
             </fieldset>
 
