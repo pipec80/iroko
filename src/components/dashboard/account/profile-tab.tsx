@@ -184,7 +184,9 @@ export function ProfileTab({ profile }: Props) {
                 </div>
               )}
               {(localAvatarError || avatarError) && (
-                <p role="alert" className="text-error mt-2 text-xs">
+                <p
+                  role="alert"
+                  className="bg-destructive/10 text-destructive mt-3 rounded-md px-3 py-2 text-xs font-medium">
                   {localAvatarError ? translateError(t, localAvatarError) : avatarError}
                 </p>
               )}

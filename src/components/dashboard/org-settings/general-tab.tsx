@@ -260,7 +260,9 @@ export function GeneralTab() {
               </div>
             )}
             {(localLogoError || logoState.error) && (
-              <p role="alert" className="text-destructive mt-3 text-[12px]">
+              <p
+                role="alert"
+                className="bg-destructive/10 text-destructive mt-3 rounded-md px-3 py-2 text-xs font-medium">
                 {(localLogoError || logoState.error) === 'file_too_large' ?
                   t('general_logo_hint')
                 : tSettings(`errors.${localLogoError || logoState.error}` as 'errors.generic', {
@@ -312,8 +314,8 @@ export function GeneralTab() {
             {infoState.success === 'info_updated' && (
               <div
                 role="status"
-                className="bg-primary/10 text-primary flex items-center gap-2 rounded-xl px-3 py-2 text-sm">
-                <CheckCircle size={16} strokeWidth={1.75} />
+                className="bg-primary/10 text-foreground border-primary/20 flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium">
+                <CheckCircle size={16} strokeWidth={1.75} className="text-primary shrink-0" />
                 {t('general_info_success')}
               </div>
             )}
