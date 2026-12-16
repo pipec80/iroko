@@ -300,13 +300,14 @@ describe('CAPTCHA token ownership', () => {
         </form>
       </div>,
     );
-    const widgets = screen.getAllByTestId('turnstile');
-    fireEvent.click(widgets[0]!);
+    const [first, second] = screen.getAllByTestId('turnstile');
+    if (!first || !second) throw new Error('Expected two Turnstile widgets');
+    fireEvent.click(first);
     const password = screen.getByTestId('password') as HTMLFormElement;
     const magic = screen.getByTestId('magic') as HTMLFormElement;
     expect(new FormData(password).get('captchaToken')).toBe('fresh-token');
     expect(new FormData(magic).get('captchaToken')).toBe('');
-    fireEvent.click(widgets[1]!);
+    fireEvent.click(second);
     expect(new FormData(magic).get('captchaToken')).toBe('fresh-token');
   });
 
