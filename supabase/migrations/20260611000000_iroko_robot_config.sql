@@ -33,7 +33,7 @@ CREATE POLICY "Accounts can delete their own robot configs"
 -- 1. Robot Routines
 -- ----------------------------------------------------------------------------
 CREATE TABLE public.robot_routines (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     account_id UUID NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,
     time TIME NOT NULL,
     activity_type TEXT NOT NULL,
@@ -75,7 +75,7 @@ SELECT private.apply_updated_at_trigger('public.robot_routines');
 -- 2. Robot Contacts
 -- ----------------------------------------------------------------------------
 CREATE TABLE public.robot_contacts (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     account_id UUID NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     relationship TEXT,
@@ -116,7 +116,7 @@ SELECT private.apply_updated_at_trigger('public.robot_contacts');
 -- 3. Robot Memories (RAG Context)
 -- ----------------------------------------------------------------------------
 CREATE TABLE public.robot_memories (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     account_id UUID NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,
     entity TEXT NOT NULL,
     name TEXT NOT NULL,

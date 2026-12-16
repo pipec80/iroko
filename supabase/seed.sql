@@ -47,8 +47,9 @@ ON CONFLICT (id) DO UPDATE SET
 -- ============================================================================
 -- Seed: Vault secrets consumidos por el cron de process-email-queue
 -- ============================================================================
--- Solo para local — en Cloud se crean a mano vía SQL Editor (ver
--- docs/exec-plans/active/002-email-worker-cloud.md), nunca en una migración
+-- Solo para local. En Cloud los declaran los bloques [remotes.*.db.vault] de
+-- config.toml y los aplica `supabase db push --remote=<ref>`
+-- (docs/runbooks/supabase-cloud-restore.md); nunca en una migración
 -- versionada porque el valor difiere por entorno.
 --
 -- email_worker_secret debe ser EL MISMO valor que el secret de la Edge

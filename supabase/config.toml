@@ -1,21 +1,22 @@
+#:schema https://supabase.com/schemas/config/v1.json
 # ============================================================================
-# Iroko — Supabase Local Config
+# Iroko — configuración de Supabase (local + proyectos Cloud)
 # ============================================================================
 # Docs: https://supabase.com/docs/guides/local-development/cli/config
 #
-# FILOSOFIA DE ESTE CONFIG
+# FILOSOFÍA DE ESTE CONFIG
 # ------------------------
-# 1. Local = lo mas realista posible: confirmacion email ON, MFA TOTP ON,
-#    SMS emulado con test_otp, password policy estricto.
-# 2. Lo que NO se puede emular local queda comentado con instrucciones:
-#    - OAuth providers reales (Google, GitHub, Azure): requieren Client ID/Secret
-#    - SMS provider real (Twilio, etc): requiere cuenta + costo por SMS
-#    - SMTP propio (Resend/Postmark/SES): local usa Inbucket
-# 3. Todas las keys comentadas requieren variables de entorno en .env.local
-#    para activarse — ver SUPABASE_AUTH_EXTERNAL_<PROVIDER>_SECRET
+# 1. Fuente única: la base de este archivo levanta el stack local, y los
+#    bloques [remotes.*] del final la adaptan a cada proyecto Cloud. Un
+#    proyecto Cloud nuevo se deja igual con `db push` + `config push`, sin
+#    configurar nada en el Dashboard (docs/runbooks/supabase-cloud-restore.md).
+# 2. Local = lo más realista posible: confirmación de email ON, MFA TOTP ON,
+#    misma política de contraseñas que Cloud.
+# 3. Lo que no se puede emular en local queda comentado con instrucciones
+#    (OAuth reales, SMS reales). El correo local lo captura Mailpit.
+# 4. Nunca se escriben secretos: siempre env(...).
 #
-# IMPORTANTE: Tras cambios correr `pnpm supa:stop && pnpm supa:start`
-# Referencia: https://supabase.com/docs/guides/cli/config
+# IMPORTANTE: tras cambios correr `pnpm supa:stop && pnpm supa:start`.
 # ============================================================================
 
 project_id = "saas-boilerplate"
@@ -34,7 +35,7 @@ schemas = ["public"]
 extra_search_path = ["public", "extensions"]
 max_rows = 1000
 
-# [api.tls]        # no documentado en CLI spec
+# [api.tls]   # HTTPS local con certificado autofirmado; no se usa.
 # enabled = false
 
 # ============================================================================
@@ -43,7 +44,7 @@ max_rows = 1000
 [db]
 port = 54322
 shadow_port = 54320
-# health_timeout = "2m"   # no documentado en CLI spec
+# health_timeout = "2m"   # espera del healthcheck al levantar la base local
 major_version = 17
 
 [db.pooler]
@@ -151,14 +152,10 @@ allowed_mime_types = [
   "image/webp",
 ]
 
-# [storage.s3_protocol]   # no documentado en CLI spec
-# enabled = false
-
-# [storage.analytics]     # no documentado en CLI spec
-# enabled = false
-
-# [storage.vector]        # no documentado en CLI spec
-# enabled = false
+# Vector buckets apagados, igual que en los proyectos Cloud (el default local
+# es true). s3_protocol y analytics quedan en sus defaults.
+[storage.vector]
+enabled = false
 
 # ============================================================================
 # Auth (GoTrue)
@@ -171,9 +168,11 @@ site_url = "env(SITE_URL)"
 # = origen canónico y redirects solo con hosts propios (dominio canónico, alias
 # en transición y el patrón de previews del team). Nunca un comodín global como
 # "https://*.vercel.app/**", que acepta cualquier app de vercel.app.
-# ⚠️ No ejecutar `supabase config push` desde este archivo contra Cloud: también
-# empujaría los valores locales (captcha desactivado, SMTP de Mailpit, etc.).
-# Para Cloud, usar un config.toml mínimo con solo las propiedades a cambiar.
+# Cloud se configura con los bloques [remotes.*] del final de este archivo:
+# `supabase config push --remote=<ref>` combina esta base con el bloque cuyo
+# project_id coincide. Todo valor de la base que el bloque no sobrescriba
+# también se empuja: revisar siempre `supabase config diff --remote=<ref>`.
+# Ver docs/runbooks/supabase-cloud-restore.md.
 additional_redirect_urls = [
   "http://localhost:3000",
   "http://localhost:3000/**",
@@ -189,15 +188,17 @@ enable_signup = true
 enable_anonymous_sign_ins = false
 # Manual identity linking is enabled only in a lab or behind a protected Auth gateway.
 enable_manual_linking = false
-# Password policy: longitud y caracteres requeridos.
-# Valores validos: "letters_digits", "lower_upper_letters_digits",
-# "lower_upper_letters_digits_symbols"
-# minimum_password_length = 10          # no documentado en CLI spec (opcion GoTrue nativa)
-# password_requirements = "lower_upper_letters_digits"   # idem
+# Política de contraseñas que Auth exige del lado del servidor. Debe coincidir
+# con src/lib/validation/shared.ts (MIN_PASSWORD_LENGTH y PASSWORD_POLICY_REGEX):
+# si solo la valida la app, una llamada directa a la API de Auth la salta.
+# Valores válidos: "letters_digits", "lower_upper_letters_digits",
+# "lower_upper_letters_digits_symbols".
+minimum_password_length = 10
+password_requirements = "lower_upper_letters_digits"
 
 # ----------------------------------------------------------------------------
 # CAPTCHA — Cloudflare Turnstile (recomendado) o hCaptcha.
-# DESHABILITADO en local/CI — en producción se configura en Supabase Cloud dashboard.
+# DESHABILITADO en local/CI. En Cloud lo activan los bloques [remotes.*].
 # Para activar localmente:
 #   1. Crear app en dash.cloudflare.com (Turnstile) o hcaptcha.com.
 #   2. Agregar al .env.local:
@@ -230,13 +231,15 @@ token_verifications = 30
 # Email Auth
 # ----------------------------------------------------------------------------
 [auth.email]
-enable_signup = true
+enabled = true
 # Double confirm: al cambiar email, pide confirmar en el viejo Y el nuevo.
 double_confirm_changes = true
-# LOCAL = true para probar flow real con Inbucket (emails en :54324).
+# LOCAL = true para probar el flujo real con Mailpit (emails en :54324).
 enable_confirmations = true
 # Requires recent-session/nonce reauthentication; current-password enforcement is a separate Auth setting.
 secure_password_change = true
+# Pendiente: `require_current_password = true` (la app ya envía current_password
+# en dashboard/account/actions.ts). Validar su efecto antes de activar la clave.
 # Anti-spam: minimo entre requests de email al mismo user.
 max_frequency = "1m"
 # OTP de 8 digitos (rango valido: 6-10). 8 = mejor seguridad, alineado con cloud default.
@@ -244,19 +247,10 @@ otp_length = 8
 otp_expiry = 3600
 
 # ----------------------------------------------------------------------------
-# SMTP — Inbucket captura local. En Cloud es obligatorio un SMTP propio: el de
-# Supabase solo entrega a miembros del equipo. Referencia para Cloud (Resend),
-# con una clave API dedicada solo de envío y un remitente de un dominio
-# verificado. NO descomentar en local: Inbucket cubre todo el testing.
+# SMTP — en local lo captura Mailpit. En Cloud es obligatorio un SMTP propio
+# (el de Supabase solo entrega a miembros del equipo): lo declaran los bloques
+# [remotes.*.auth.email.smtp] del final. NO declarar SMTP en la base.
 # ----------------------------------------------------------------------------
-# [auth.email.smtp]
-# enabled = true
-# host = "smtp.resend.com"
-# port = 465
-# user = "resend"
-# pass = "env(RESEND_SMTP_PASS)"
-# admin_email = "no-reply@example.com"
-# sender_name = "Iroko"
 
 # ----------------------------------------------------------------------------
 # Email templates custom — enlaces van DIRECTO a /auth/confirm de Next.js,
@@ -335,10 +329,12 @@ content_path = "./templates/identity_unlinked.html"
 [auth.sms]
 # OFF por defecto: no forzar setup de Twilio solo para levantar el proyecto.
 # Activa cuando descomientes un provider abajo.
-enable_signup = false
+enabled = false
 enable_confirmations = false
-# template = "Tu código de Iroko es {{ .Code }}"   # no documentado en CLI spec
-# max_frequency = "10s"   # no documentado bajo [auth.sms]; si aplica, va en [auth.mfa.phone]
+# Texto del SMS de login. Solo aplica con [auth.sms.twilio] (Messaging Service):
+# Twilio Verify envía el texto de su propio servicio.
+# template = "Iroko: tu código es {{ .Code }}. No lo compartas."
+# max_frequency = "60s"
 
 # Numeros de prueba — solo aplican cuando un provider real esta configurado.
 # Formato: <phone_sin_plus> = "<otp_6_digitos>"
@@ -540,7 +536,7 @@ uri = "pg-functions://postgres/public/custom_access_token_hook"
 # OAuth Server — Permite que TU app sea OAuth provider para terceros.
 # Feature avanzado de B2B SaaS. Deshabilitado por defecto.
 # ============================================================================
-# [auth.oauth_server]   # no documentado en CLI spec (feature experimental)
+# [auth.oauth_server]
 # enabled = false
 
 # ============================================================================
@@ -551,7 +547,7 @@ enabled = true
 # "oneshot" = hot reload en dev. "per_worker" = load testing.
 policy = "oneshot"
 inspector_port = 8083
-# deno_version = 2   # no documentado en CLI spec
+# deno_version = 2   # default
 
 # Worker de email_queue (F2-2F): solo lo invoca el cron interno de pg_cron vía
 # pg_net, nunca un end user directamente — verify_jwt en false porque las
@@ -568,3 +564,163 @@ verify_jwt = false
 # ============================================================================
 [analytics]
 enabled = false
+
+# ============================================================================
+# Proyectos Cloud — perfiles [remotes.*]
+# ============================================================================
+# Cada bloque se combina con la base de arriba cuando el comando apunta a su
+# project_id (`config push`, `db push`, `config diff`). Producción e iroko-qa
+# deben quedar iguales: los dos bloques tienen las mismas claves en el mismo
+# orden y solo cambian el project_id, las URLs, el remitente, la contraseña
+# SMTP y los secretos de Vault (QA lleva dos, por D-QA-3).
+#
+# Nunca se escriben secretos aquí. Los valores env(...) se cargan en la shell
+# del propietario antes de `supabase config diff` / `config push`.
+# Ojo: la CLI aplica toda variable SUPABASE_<RUTA> de la shell (por ejemplo
+# SUPABASE_AUTH_CAPTCHA_SECRET) por encima de cualquier bloque. Por eso el
+# captcha y Google comparten secreto entre proyectos (mismo widget Turnstile y
+# mismo cliente OAuth), y un secreto propio de cada proyecto, como la
+# contraseña SMTP, usa un nombre sin prefijo SUPABASE_.
+# Procedimiento completo: docs/runbooks/supabase-cloud-restore.md.
+#
+# Primera habilitación (2026-12-15): OTP por correo + MFA TOTP. SMS, MFA por
+# teléfono, passkeys y SAML siguen apagados (heredan la base).
+
+# ---------------------------------------------------------------------------
+# Producción — iroko (rgrxlygtmvavqzkjyywg) → https://www.chelipe.com
+# ---------------------------------------------------------------------------
+[remotes.iroko]
+project_id = "rgrxlygtmvavqzkjyywg"
+
+[remotes.iroko.api]
+schemas = ["public"]
+
+[remotes.iroko.db.pooler]
+default_pool_size = 15
+max_client_conn = 200
+
+[remotes.iroko.db.ssl_enforcement]
+enabled = true
+
+# Vault: `supabase db push --remote=<ref>` crea o actualiza estos secretos.
+# Un env(...) sin valor en la shell se omite (no borra el secreto existente).
+# email_worker_secret debe ser igual al secreto CRON_SECRET de la Edge Function.
+[remotes.iroko.db.vault]
+project_url = "https://rgrxlygtmvavqzkjyywg.supabase.co"
+email_worker_secret = "env(IROKO_PROD_EMAIL_WORKER_SECRET)"
+webhook_worker_url = "https://project-a89lv.vercel.app/api/internal/webhooks/worker"
+webhook_worker_secret = "env(IROKO_PROD_WEBHOOK_WORKER_SECRET)"
+# Base sin ruta: private.invoke_billing_worker agrega /api/internal/billing/worker.
+billing_worker_url = "https://project-a89lv.vercel.app"
+billing_reconciliation_secret = "env(IROKO_PROD_BILLING_RECONCILIATION_SECRET)"
+
+[remotes.iroko.auth]
+site_url = "https://www.chelipe.com"
+additional_redirect_urls = [
+  "https://www.chelipe.com/**",
+  "https://project-a89lv.vercel.app/**",
+  "https://iroko-pipec80-labs.vercel.app/**",
+  "https://iroko-*-pipec80-labs.vercel.app/**",
+  "http://localhost:3000",
+  "http://localhost:3000/**",
+  "http://127.0.0.1:3000/**",
+]
+# Cloud tenía true. Se deja en false como la base: el linking manual solo se
+# habilita detrás de un gateway de Auth protegido (AUTH-02).
+enable_manual_linking = false
+
+[remotes.iroko.auth.captcha]
+enabled = true
+provider = "turnstile"
+secret = "env(SUPABASE_AUTH_CAPTCHA_SECRET)"
+
+# Cloud tenía 2/hora. Con OTP por correo cada alta, reenvío y acceso consume
+# un envío; 30/hora alinea con la base. Resend Free: 100 correos/día totales.
+[remotes.iroko.auth.rate_limit]
+email_sent = 30
+
+[remotes.iroko.auth.email.smtp]
+enabled = true
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(IROKO_PROD_RESEND_SMTP_PASS)"
+admin_email = "no-reply@chelipe.com"
+sender_name = "Iroko"
+
+# OTP por correo: variantes con el bloque del código activo. Requieren
+# AUTH_EMAIL_OTP_ENABLED=true y AUTH_EMAIL_OTP_COOKIE_SECRET en Vercel ANTES
+# del push (el alta queda solo con código). Reversión: volver a las plantillas
+# base (quitar estas dos líneas content_path) y apagar el flag.
+[remotes.iroko.auth.email.template.confirmation]
+content_path = "./supabase/templates/otp/confirmation.html"
+
+[remotes.iroko.auth.email.template.magic_link]
+content_path = "./supabase/templates/otp/magic_link.html"
+
+[remotes.iroko.auth.sms]
+enable_confirmations = true
+
+[remotes.iroko.auth.external.google]
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+
+# ---------------------------------------------------------------------------
+# QA — iroko-qa (knkrbghxyrlgmnvylqrv) → https://preview.chelipe.com
+# ---------------------------------------------------------------------------
+[remotes.qa]
+project_id = "knkrbghxyrlgmnvylqrv"
+
+[remotes.qa.api]
+schemas = ["public"]
+
+[remotes.qa.db.pooler]
+default_pool_size = 15
+max_client_conn = 200
+
+[remotes.qa.db.ssl_enforcement]
+enabled = true
+
+# Solo dos secretos: los workers de webhooks y billing responden 401 detrás de
+# Deployment Protection en preview (decisión D-QA-3 del plan QA).
+[remotes.qa.db.vault]
+project_url = "https://knkrbghxyrlgmnvylqrv.supabase.co"
+email_worker_secret = "env(IROKO_QA_EMAIL_WORKER_SECRET)"
+
+[remotes.qa.auth]
+site_url = "https://preview.chelipe.com"
+additional_redirect_urls = [
+  "https://preview.chelipe.com/**",
+  "http://localhost:3000",
+  "http://localhost:3000/**",
+  "http://127.0.0.1:3000/**",
+]
+enable_manual_linking = false
+
+[remotes.qa.auth.captcha]
+enabled = true
+provider = "turnstile"
+secret = "env(SUPABASE_AUTH_CAPTCHA_SECRET)"
+
+[remotes.qa.auth.rate_limit]
+email_sent = 30
+
+[remotes.qa.auth.email.smtp]
+enabled = true
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(IROKO_QA_RESEND_API_KEY)"
+admin_email = "no-reply@chelipe.com"
+sender_name = "Iroko QA"
+
+[remotes.qa.auth.email.template.confirmation]
+content_path = "./supabase/templates/otp/confirmation.html"
+
+[remotes.qa.auth.email.template.magic_link]
+content_path = "./supabase/templates/otp/magic_link.html"
+
+[remotes.qa.auth.sms]
+enable_confirmations = true
+
+[remotes.qa.auth.external.google]
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
