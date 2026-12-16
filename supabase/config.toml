@@ -658,6 +658,11 @@ content_path = "./supabase/templates/otp/confirmation.html"
 [remotes.iroko.auth.email.template.magic_link]
 content_path = "./supabase/templates/otp/magic_link.html"
 
+# Passkeys: la base las activa para QA local (rp_id localhost). En Cloud
+# quedan apagadas hasta definir RP ID y origen del destino (AUTH-03).
+[remotes.iroko.auth.passkey]
+enabled = false
+
 [remotes.iroko.auth.sms]
 enable_confirmations = true
 
@@ -718,6 +723,11 @@ content_path = "./supabase/templates/otp/confirmation.html"
 
 [remotes.qa.auth.email.template.magic_link]
 content_path = "./supabase/templates/otp/magic_link.html"
+
+# Passkeys: la base las activa para QA local (rp_id localhost). En Cloud
+# quedan apagadas hasta definir RP ID y origen del destino (AUTH-03).
+[remotes.qa.auth.passkey]
+enabled = false
 
 [remotes.qa.auth.sms]
 enable_confirmations = true
