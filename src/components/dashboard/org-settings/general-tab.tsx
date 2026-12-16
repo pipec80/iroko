@@ -404,12 +404,16 @@ function IdentifierField({
 }) {
   const [isCopied, setIsCopied] = useState(false);
 
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
   async function copyIdentifier() {
     try {
       await navigator.clipboard.writeText(value);
       setIsCopied(true);
     } catch {
+      // Clipboard access can be denied; select the text so it can be copied by hand.
       setIsCopied(false);
+      inputRef.current?.select();
     }
   }
 
@@ -422,6 +426,7 @@ function IdentifierField({
       </label>
       <div className="border-border bg-muted/40 flex items-center rounded-lg border">
         <input
+          ref={inputRef}
           id="org-identifier"
           type="text"
           readOnly

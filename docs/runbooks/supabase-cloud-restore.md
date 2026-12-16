@@ -1,7 +1,6 @@
 # Restaurar o igualar un proyecto Supabase Cloud
 
-Fecha: 2026-12-15 (CLI 3.6.0). Propósito: dejar un proyecto Cloud (producción
-`iroko` o QA `iroko-qa`) con el mismo esquema y la misma configuración después
+Fecha: 2026-12-15 (CLI 3.6.0). Propósito: dejar el proyecto Cloud `iroko` con el mismo esquema y la misma configuración después
 de un reset, o al crear un proyecto nuevo, usando solo los archivos del repo y
 sin configurar nada en el Dashboard de Supabase.
 
@@ -12,7 +11,6 @@ secretos.
 | Proyecto | Ref                    | Perfil en `config.toml` | Origen de la app              |
 | -------- | ---------------------- | ----------------------- | ----------------------------- |
 | iroko    | `rgrxlygtmvavqzkjyywg` | `[remotes.iroko]`       | `https://www.chelipe.com`     |
-| iroko-qa | `knkrbghxyrlgmnvylqrv` | `[remotes.qa]`          | `https://preview.chelipe.com` |
 
 Pasar siempre `--remote=<ref>` explícito: `supabase/.temp` del repo está
 enlazado a producción.
@@ -35,10 +33,8 @@ enlazado a producción.
 
 Vault: producción lleva `project_url`, `email_worker_secret`,
 `webhook_worker_url`, `webhook_worker_secret`, `billing_worker_url` y
-`billing_reconciliation_secret`. QA lleva solo `project_url` y
-`email_worker_secret`: las URL de workers responden 401 detrás de Deployment
-Protection (decisión D-QA-3 del
-[plan QA](../exec-plans/active/2026-12-01-entorno-qa-preview.md)). Las URL
+`billing_reconciliation_secret`. El proyecto QA `iroko-qa` se retiró el
+16-12-2026 (decisión O2.0): Preview usa este mismo backend. Las URL
 están escritas en `config.toml`; los secretos son `env(...)`. Un `env(...)` sin
 valor en la shell se omite y no borra el secreto existente.
 
@@ -64,20 +60,18 @@ Redeploy y después el paso 2.
 
 Sin escribirlos en archivos:
 
-| Variable                                   | iroko | qa  | Uso                                           |
-| ------------------------------------------ | ----- | --- | --------------------------------------------- |
-| `GOOGLE_CLIENT_ID`                         | sí    | sí  | Auth Google                                   |
-| `SUPABASE_AUTH_CAPTCHA_SECRET`             | sí    | sí  | Turnstile (mismo widget)                      |
-| `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`     | sí    | sí  | Auth Google (mismo cliente OAuth)             |
-| `IROKO_PROD_RESEND_SMTP_PASS`              | sí    |     | SMTP de Auth y `RESEND_API_KEY` de la función |
-| `IROKO_PROD_EMAIL_WORKER_SECRET`           | sí    |     | Vault `email_worker_secret` y `CRON_SECRET`   |
-| `IROKO_PROD_WEBHOOK_WORKER_SECRET`         | sí    |     | Vault `webhook_worker_secret`                 |
-| `IROKO_PROD_BILLING_RECONCILIATION_SECRET` | sí    |     | Vault `billing_reconciliation_secret`         |
-| `IROKO_QA_RESEND_API_KEY`                  |       | sí  | SMTP de Auth y `RESEND_API_KEY` de la función |
-| `IROKO_QA_EMAIL_WORKER_SECRET`             |       | sí  | Vault `email_worker_secret` y `CRON_SECRET`   |
+| Variable                                   | iroko | Uso                                           |
+| ------------------------------------------ | ----- | --------------------------------------------- |
+| `GOOGLE_CLIENT_ID`                         | sí    | Auth Google                                   |
+| `SUPABASE_AUTH_CAPTCHA_SECRET`             | sí    | Turnstile (mismo widget)                      |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`     | sí    | Auth Google (mismo cliente OAuth)             |
+| `IROKO_PROD_RESEND_SMTP_PASS`              | sí    | SMTP de Auth y `RESEND_API_KEY` de la función |
+| `IROKO_PROD_EMAIL_WORKER_SECRET`           | sí    | Vault `email_worker_secret` y `CRON_SECRET`   |
+| `IROKO_PROD_WEBHOOK_WORKER_SECRET`         | sí    | Vault `webhook_worker_secret`                 |
+| `IROKO_PROD_BILLING_RECONCILIATION_SECRET` | sí    | Vault `billing_reconciliation_secret`         |
 
 ```powershell
-$env:IROKO_QA_RESEND_API_KEY = Read-Host -MaskInput 'Resend QA'
+$env:IROKO_PROD_RESEND_SMTP_PASS = Read-Host -MaskInput 'Resend iroko'
 ```
 
 La CLI aplica toda variable `SUPABASE_<RUTA>` de la shell por encima de los
@@ -92,8 +86,8 @@ y `BILLING_RECONCILIATION_SECRET` de Vercel (ver
 ### 3. Ejecutar el script
 
 ```powershell
-pnpm supa:cloud:bootstrap --target=qa --dry-run
-pnpm supa:cloud:bootstrap --target=qa
+pnpm supa:cloud:bootstrap --target=iroko --dry-run
+pnpm supa:cloud:bootstrap --target=iroko
 ```
 
 `--dry-run` lista los comandos y las variables que faltan, sin tocar nada.

@@ -24,10 +24,18 @@ export function useFileDrop(inputRef: RefObject<HTMLInputElement | null>) {
     setIsDragging(false);
     const input = inputRef.current;
     const { files } = event.dataTransfer;
-    if (!input || files.length === 0) return;
-    input.files = files;
+    const [first] = files;
+    if (!input || !first) return;
+    input.files = files.length === 1 ? files : singleFileList(first);
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
   return { isDragging, dropProps: { onDragOver, onDragLeave, onDrop } };
+}
+
+// Several dropped files would all reach the form; keep only the first, like the picker.
+function singleFileList(file: File): FileList {
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  return transfer.files;
 }
