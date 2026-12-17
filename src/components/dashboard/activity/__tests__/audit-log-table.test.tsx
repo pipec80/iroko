@@ -47,6 +47,18 @@ describe('AuditLogTable', () => {
     expect(screen.queryByText('Suplantado por')).toBeNull();
   });
 
+  it('labels a Robot template import and offers it as a resource filter', () => {
+    renderWithIntl(
+      <AuditLogTable
+        initialEntries={[{ ...baseEntry, action: 'import' as const, resourceType: 'robot_config' }]}
+        initialCursor={null}
+        timezone="UTC"
+      />,
+    );
+    expect(screen.getAllByText(es.ActivityLog.action_import).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(es.ActivityLog.resource_robot_config).length).toBeGreaterThan(1);
+  });
+
   it('renders account and impersonator columns in the platform variant', () => {
     renderWithIntl(
       <AuditLogTable

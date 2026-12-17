@@ -4,7 +4,7 @@ import type { EditorView } from '@codemirror/view';
 import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { ChevronLeft, Save, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { ChevronLeft, Save, CheckCircle2, AlertCircle, Info, Loader2 } from 'lucide-react';
 
 import { Link, useRouter } from '@/i18n/routing';
 import { cn } from '@/lib/utils';
@@ -103,17 +103,19 @@ export function MarkdownEditor({
     <div className="flex h-[calc(100vh-64px)] flex-col">
       {/* Topbar */}
       <div
-        className="border-border flex shrink-0 items-center gap-3 border-b px-4 py-2.5"
+        className="border-border flex shrink-0 items-center gap-4 border-b px-5 py-3.5"
         style={{ background: 'var(--surface-1)' }}>
-        <Link
-          href={`/dashboard/projects/${projectSlug}`}
-          onClick={returnToProject}
-          className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-[12px] font-medium transition-colors">
-          <ChevronLeft size={14} strokeWidth={1.5} />
-          {projectName}
-        </Link>
-        <span className="text-muted-foreground">/</span>
-        <span className="text-foreground text-[13px] font-semibold">{docName}</span>
+        <div className="flex min-w-0 flex-col gap-1">
+          <Link
+            href={`/dashboard/projects/${projectSlug}`}
+            onClick={returnToProject}
+            className="hover:text-foreground flex w-fit items-center gap-1 text-[13px] font-medium transition-colors"
+            style={{ color: 'var(--text-secondary)' }}>
+            <ChevronLeft size={15} strokeWidth={1.75} />
+            {projectName}
+          </Link>
+          <h1 className="text-foreground truncate text-lg/tight font-semibold">{docName}</h1>
+        </div>
 
         <div className="ml-auto flex items-center gap-2">
           <SaveIndicator status={status} />
@@ -160,7 +162,12 @@ export function MarkdownEditor({
           </button>
         </div>
       )}
-      <p className="text-muted-foreground px-4 text-xs">{t('memoryOnly')}</p>
+      <p
+        className="border-border flex shrink-0 items-center gap-2 border-b px-5 py-2.5 text-[12px]"
+        style={{ background: 'var(--surface-base)', color: 'var(--text-secondary)' }}>
+        <Info size={14} strokeWidth={1.75} aria-hidden className="shrink-0" />
+        {t('memoryOnly')}
+      </p>
       <MarkdownToolbar
         view={editorView}
         disabled={Boolean(restorable) || !draft.canEdit}

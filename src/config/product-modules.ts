@@ -34,6 +34,11 @@ export type ProductModule = {
   };
 };
 
+/** Soft background for a home card icon; works with CSS variables, unlike a hex alpha suffix. */
+export function homeIconWash(color: string): string {
+  return `color-mix(in srgb, ${color} 10%, transparent)`;
+}
+
 /** Presentation metadata only; pages, actions and RLS still enforce live authorization. */
 export const productModules: readonly ProductModule[] = [
   {
@@ -65,7 +70,12 @@ export const productModules: readonly ProductModule[] = [
     Icon: Bot,
     availability: 'robot',
     sidebarOrder: 2,
-    home: { order: 3, descriptionKey: 'quick_robot_desc', Icon: Bot, color: 'var(--color-ink)' },
+    home: {
+      order: 3,
+      descriptionKey: 'quick_robot_desc',
+      Icon: Bot,
+      color: 'var(--color-success)',
+    },
   },
   {
     id: 'members',

@@ -7,6 +7,7 @@ import {
   canManageBilling,
   canReadBilling,
   canManageOrgSettings,
+  canLeaveTeam,
   type MembershipRole,
 } from '../permissions';
 
@@ -74,5 +75,31 @@ describe('every role is covered', () => {
       expect(typeof canDeleteContent(role)).toBe('boolean');
       expect(typeof canManageMembers(role)).toBe('boolean');
     }
+  });
+});
+
+describe('canLeaveTeam', () => {
+  const owner = { role: 'owner', status: 'active' } as const;
+  const member = { role: 'member', status: 'active' } as const;
+
+  it('should hide leaving for the only owner so the team never loses its owner', () => {
+    expect(canLeaveTeam('owner', [owner, member])).toBe(false);
+  });
+
+  it('should allow an owner to leave when another active owner remains', () => {
+    expect(canLeaveTeam('owner', [owner, { ...owner }, member])).toBe(true);
+  });
+
+  it('should not count a pending owner invitation as a remaining owner', () => {
+    expect(canLeaveTeam('owner', [owner, { role: 'owner', status: 'pending' }])).toBe(false);
+  });
+
+  it('should allow members without the owner role to leave', () => {
+    expect(canLeaveTeam('member', [owner, member])).toBe(true);
+    expect(canLeaveTeam('admin', [owner])).toBe(true);
+  });
+
+  it('should deny leaving without a known role', () => {
+    expect(canLeaveTeam(null, [owner])).toBe(false);
   });
 });

@@ -47,6 +47,15 @@ export async function SessionsTab() {
         device_macos: t('device_macos'),
         device_linux: t('device_linux'),
         device_browser: t('device_browser'),
+        location: t('location'),
+        location_unknown: t('location_unknown'),
+        rename: t('rename'),
+        rename_label: t('rename_label'),
+        rename_save: t('rename_save'),
+        rename_cancel: t('rename_cancel'),
+        privacy_note: t('privacy_note'),
+        session_renamed: t('success.session_renamed'),
+        name_too_long: t('name_too_long'),
       }}
     />
   );

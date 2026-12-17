@@ -9,6 +9,7 @@ import { routing } from '@/i18n/routing-config';
 import { env } from '@/env';
 import { redirect } from '@/i18n/routing';
 import { prepareBrandImage, publishBrandImage } from '@/lib/brand-image-upload';
+import { SESSION_NAME_MAX_LENGTH } from '@/lib/auth/session-details';
 import { logger } from '@/lib/logger';
 import { withServerAction } from '@/lib/server-action';
 import { createClient } from '@/lib/supabase/server';
@@ -343,6 +344,38 @@ export const revokeSessionAction = withServerAction(async function revokeSession
   return { success: 'session_revoked' };
 });
 
+const KNOWN_RENAME_ERRORS = new Set(['session_not_found', 'session_name_too_long']);
+
+/** Sets the device name of one of the caller's sessions; an empty name clears it. */
+export const renameSessionAction = withServerAction(async function renameSessionAction(
+  sessionId: string,
+  name: string,
+): Promise<SettingsActionState> {
+  if (!z.string().uuid().safeParse(sessionId).success) {
+    return { error: 'invalid_session_id' };
+  }
+  const trimmed = name.trim();
+  // Code points, like the database's char_length (an emoji is one character).
+  if (Array.from(trimmed).length > SESSION_NAME_MAX_LENGTH) {
+    return { error: 'session_name_too_long' };
+  }
+
+  const { supabase, userId } = await requireUserId();
+  if (!userId) return { error: 'not_authenticated' };
+
+  const { error } = await supabase.rpc('rename_my_session', {
+    p_session_id: sessionId,
+    p_name: trimmed,
+  });
+  if (error) {
+    logger.warn({ userId, action: 'settings.renameSession', code: error.code }, 'Rename failed');
+    return { error: KNOWN_RENAME_ERRORS.has(error.message) ? error.message : 'rename_failed' };
+  }
+
+  revalidatePath('/[locale]/dashboard/account', 'page');
+  return { success: 'session_renamed' };
+});
+
 export const revokeAllOtherSessionsAction = withServerAction(
   async function revokeAllOtherSessionsAction(): Promise<SettingsActionState> {
     const { supabase, userId } = await requireUserId();
@@ -370,6 +403,10 @@ export type SessionRow = {
   user_agent: string | null;
   ip: string | null;
   aal: string | null;
+  last_active_at: string | null;
+  device_name: string | null;
+  city: string | null;
+  country: string | null;
 };
 
 export const listMySessions = withServerAction(async function listMySessions(): Promise<

@@ -31,7 +31,8 @@ CREATE TYPE "audit"."action_type" AS ENUM (
     'payment',
     'export',
     'impersonate_start',
-    'impersonate_end'
+    'impersonate_end',
+    'import'
 );
 
 

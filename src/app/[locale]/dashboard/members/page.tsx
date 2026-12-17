@@ -6,7 +6,7 @@ import { LeaveTeamButton } from '@/components/dashboard/members/leave-team-butto
 import { MembersTable } from '@/components/dashboard/members/members-table';
 import { InviteDialog } from '@/components/dashboard/team/invite-dialog';
 import { getActiveAccountId, getActiveAccountRole } from '@/lib/active-account';
-import { canManageMembers } from '@/lib/permissions';
+import { canLeaveTeam, canManageMembers } from '@/lib/permissions';
 import { createClient } from '@/lib/supabase/server';
 import { getUserTimezone } from '@/lib/user-timezone';
 
@@ -40,6 +40,7 @@ export default async function MembersPage({ params }: { params: Promise<{ locale
   // dónde ir dentro de esa misma cuenta — leave_team lo rechazaría igual con
   // not_a_team, esto evita ofrecer el botón para que la DB lo rechace.
   const isTeamAccount = accountId != null && accountId !== userData.data.user?.id;
+  const showLeaveTeam = isTeamAccount && canLeaveTeam(role, members);
 
   return (
     <div className="flex flex-col gap-6">
@@ -55,7 +56,7 @@ export default async function MembersPage({ params }: { params: Promise<{ locale
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {isTeamAccount && <LeaveTeamButton />}
+          {showLeaveTeam && <LeaveTeamButton />}
           {isTeamAccount && canManageMembers(role) && (
             <InviteDialog allowAdmin={role === 'owner'} />
           )}

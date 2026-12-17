@@ -7,7 +7,7 @@ import { logger } from '@/lib/logger';
 import { getActiveAccountId } from '@/lib/active-account';
 import { Link } from '@/i18n/routing';
 import { appConfig } from '@/config/app.config';
-import { resolveProductModules } from '@/config/product-modules';
+import { homeIconWash, resolveProductModules } from '@/config/product-modules';
 import type { Database } from '@/types/database';
 
 export async function generateMetadata({
@@ -101,7 +101,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ loca
             className="card group flex items-start gap-4 p-5 transition-colors hover:border-transparent">
             <div
               className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl"
-              style={{ background: `${color}18` }}>
+              style={{ background: homeIconWash(color) }}>
               <Icon size={18} style={{ color }} strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
