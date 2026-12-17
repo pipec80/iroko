@@ -5,31 +5,36 @@ import es from '../../../../messages/es.json';
 import fr from '../../../../messages/fr.json';
 import pt from '../../../../messages/pt.json';
 
-// O2.8 F7/F8: the sidebar names the members area "Team" and the Markdown
-// projects area "Documents"; home shortcuts and the members page title follow.
+// O2.8 F7/F8: the sidebar names the members area "Team" and keeps "Projects"
+// for /dashboard/projects (owner request after the general pass), while the
+// home shortcut describes it as "Documents".
 // F16: the settings entry names its owner, matching the settings page title.
 const EXPECTED = {
   es: {
     members: 'Equipo',
-    projects: 'Documentos',
+    projects: 'Proyectos',
+    homeProjects: 'Documentos',
     membersTitle: 'Equipo de la organización',
     settings: 'Ajustes de organización',
   },
   en: {
     members: 'Team',
-    projects: 'Documents',
+    projects: 'Projects',
+    homeProjects: 'Documents',
     membersTitle: 'Organization team',
     settings: 'Organization settings',
   },
   pt: {
     members: 'Equipe',
-    projects: 'Documentos',
+    projects: 'Projetos',
+    homeProjects: 'Documentos',
     membersTitle: 'Equipe da organização',
     settings: 'Configurações da organização',
   },
   fr: {
     members: 'Équipe',
-    projects: 'Documents',
+    projects: 'Projets',
+    homeProjects: 'Documents',
     membersTitle: "Équipe de l'organisation",
     settings: "Paramètres de l'organisation",
   },
@@ -48,7 +53,7 @@ describe('navigation labels', () => {
       expect(messages.Dashboard.quick_members).toBe(expected.members);
       expect(messages.Team.members_page_title).toBe(expected.membersTitle);
       expect(messages.Navigation.nav_projects).toBe(expected.projects);
-      expect(messages.Dashboard.quick_projects).toBe(expected.projects);
+      expect(messages.Dashboard.quick_projects).toBe(expected.homeProjects);
       expect(messages.Navigation.nav_settings).toBe(expected.settings);
       expect(messages.OrgSettings.page_title).toBe(expected.settings);
     },

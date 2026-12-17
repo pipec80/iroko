@@ -8,21 +8,26 @@ import { Eye, EyeOff, Lock } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
-type PasswordInputProps = Omit<ComponentProps<typeof Input>, 'type'>;
+type PasswordInputProps = Omit<ComponentProps<typeof Input>, 'type'> & {
+  /** Auth forms show a lock icon; dashboard forms use the plain field with only the toggle. */
+  showLockIcon?: boolean;
+};
 
-/** Password field with a lock icon and a show/hide toggle, shared by the auth forms. */
-export function PasswordInput({ className, ...props }: PasswordInputProps) {
+/** Password field with a show/hide toggle, shared by every password input in the app. */
+export function PasswordInput({ className, showLockIcon = true, ...props }: PasswordInputProps) {
   const t = useTranslations('Auth');
   const [isVisible, setIsVisible] = useState(false);
 
   return (
     <div className="relative">
-      <Lock
-        className="text-muted-foreground absolute top-1/2 left-3 size-3.75 -translate-y-1/2"
-        strokeWidth={1.5}
-      />
+      {showLockIcon && (
+        <Lock
+          className="text-muted-foreground absolute top-1/2 left-3 size-3.75 -translate-y-1/2"
+          strokeWidth={1.5}
+        />
+      )}
       <Input
-        className={cn('h-11 px-10', className)}
+        className={cn(showLockIcon ? 'h-11 px-10' : 'pr-10', className)}
         type={isVisible ? 'text' : 'password'}
         {...props}
       />

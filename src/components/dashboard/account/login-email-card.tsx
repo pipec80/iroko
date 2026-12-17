@@ -15,6 +15,17 @@ import { Label } from '@/components/ui/label';
 
 const initialState: SettingsActionState = {};
 
+const ROLE_LABEL_KEYS = {
+  owner: 'role_owner',
+  admin: 'role_admin',
+  member: 'role_member',
+  viewer: 'role_viewer',
+} as const;
+
+function isKnownRole(role: string): role is keyof typeof ROLE_LABEL_KEYS {
+  return Object.hasOwn(ROLE_LABEL_KEYS, role);
+}
+
 function FieldError({ message }: { message: string }) {
   return (
     <p className="bg-error/10 text-error mt-1.5 rounded-lg px-3 py-2 text-xs font-medium">
@@ -25,6 +36,8 @@ function FieldError({ message }: { message: string }) {
 
 export function LoginEmailCard({ email, role }: { email: string; role: string }) {
   const t = useTranslations('Settings');
+  const tTeam = useTranslations('Team');
+  const roleLabel = isKnownRole(role) ? tTeam(ROLE_LABEL_KEYS[role]) : null;
   const [emailState, emailAction, emailPending] = useActionState(updateEmailAction, initialState);
   const [emailValue, setEmailValue] = useState('');
   const [isEmailDirty, setIsEmailDirty] = useState(false);
@@ -59,7 +72,7 @@ export function LoginEmailCard({ email, role }: { email: string; role: string })
         <div className="mb-4 text-sm">
           <span className="text-muted-foreground">{t('profile.email_heading')}: </span>
           <strong>{email}</strong>
-          {role && <span className="text-muted-foreground ml-3 text-xs">({role})</span>}
+          {roleLabel && <span className="text-muted-foreground ml-3 text-xs">({roleLabel})</span>}
         </div>
         <form
           action={emailAction}

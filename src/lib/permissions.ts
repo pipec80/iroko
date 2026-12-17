@@ -45,3 +45,20 @@ export function canReadBilling(role: MembershipRole | null): boolean {
 export function canManageOrgSettings(role: MembershipRole | null): boolean {
   return role != null && ADMIN_ROLES.includes(role);
 }
+
+type TeamMembership = { role: string; status: 'active' | 'pending' };
+
+/**
+ * Whether to offer "leave team": a team must always keep at least one active
+ * owner, so the only owner has to transfer ownership first. leave_team
+ * enforces the same rule; this only avoids offering an action it would reject.
+ */
+export function canLeaveTeam(
+  role: MembershipRole | null,
+  members: readonly TeamMembership[],
+): boolean {
+  if (role == null) return false;
+  if (role !== 'owner') return true;
+  const activeOwners = members.filter((m) => m.role === 'owner' && m.status === 'active');
+  return activeOwners.length > 1;
+}

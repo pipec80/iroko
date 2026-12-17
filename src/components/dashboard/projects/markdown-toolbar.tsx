@@ -86,8 +86,12 @@ const VIEW_MODE_OPTIONS: { mode: EditorViewMode; label: string; icon: LucideIcon
   { mode: 'preview', label: 'viewPreview', icon: Eye },
 ];
 
+// text-foreground/80 keeps icons readable on the toolbar surface in both themes.
 const buttonClass =
-  'text-muted-foreground hover:bg-surface-3 hover:text-foreground focus-visible:ring-ring flex size-7 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40';
+  'text-foreground/80 hover:bg-surface-3 hover:text-foreground focus-visible:ring-ring flex size-8 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40';
+
+const activeModeClass =
+  'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground';
 
 interface MarkdownToolbarProps {
   view: EditorView | null;
@@ -108,11 +112,11 @@ export function MarkdownToolbar({
     <div
       role="toolbar"
       aria-label={t('toolbar')}
-      className="border-border flex shrink-0 flex-wrap items-center gap-1 border-b px-3 py-1"
-      style={{ background: 'var(--surface-1)' }}>
+      className="border-border flex shrink-0 flex-wrap items-center gap-1 border-b px-4 py-1.5"
+      style={{ background: 'var(--surface-3)' }}>
       {ACTION_GROUPS.map((group, index) => (
         <div key={group[0]?.label} className="flex items-center gap-0.5">
-          {index > 0 && <span aria-hidden className="bg-border mx-1 h-4 w-px" />}
+          {index > 0 && <span aria-hidden className="bg-foreground/20 mx-1.5 h-5 w-px" />}
           {group.map(({ label, icon: Icon, run }) => (
             <button
               key={label}
@@ -128,12 +132,14 @@ export function MarkdownToolbar({
                 view.focus();
               }}
               className={buttonClass}>
-              <Icon size={15} strokeWidth={1.5} />
+              <Icon size={16} strokeWidth={1.75} />
             </button>
           ))}
         </div>
       ))}
-      <div className="ml-auto flex items-center gap-0.5">
+      <div
+        className="ml-auto flex items-center gap-0.5 rounded-lg p-0.5"
+        style={{ background: 'var(--surface-1)' }}>
         {VIEW_MODE_OPTIONS.map(({ mode, label, icon: Icon }) => (
           <button
             key={mode}
@@ -142,8 +148,8 @@ export function MarkdownToolbar({
             aria-label={t(label)}
             aria-pressed={viewMode === mode}
             onClick={() => onViewModeChange(mode)}
-            className={cn(buttonClass, viewMode === mode && 'bg-surface-3 text-foreground')}>
-            <Icon size={15} strokeWidth={1.5} />
+            className={cn(buttonClass, viewMode === mode && activeModeClass)}>
+            <Icon size={16} strokeWidth={1.75} />
           </button>
         ))}
       </div>

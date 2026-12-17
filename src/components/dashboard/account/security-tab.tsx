@@ -11,6 +11,7 @@ import {
   updatePasswordFromSettingsAction,
   type SettingsActionState,
 } from '@/app/[locale]/dashboard/account/actions';
+import { PasswordInput } from '@/components/auth/password-input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -157,10 +158,10 @@ export function SecurityTab() {
             }}>
             <div className="space-y-1.5">
               <Label htmlFor="current_password">{t('security.current_password')}</Label>
-              <Input
+              <PasswordInput
+                showLockIcon={false}
                 id="current_password"
                 name="current_password"
-                type="password"
                 value={passwordFields.current}
                 onChange={(event) => editPassword('current', event.target.value)}
                 required
@@ -179,10 +180,10 @@ export function SecurityTab() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="password">{t('security.new_password')}</Label>
-              <Input
+              <PasswordInput
+                showLockIcon={false}
                 id="password"
                 name="password"
-                type="password"
                 value={passwordFields.password}
                 onChange={(event) => editPassword('password', event.target.value)}
                 required
@@ -201,10 +202,10 @@ export function SecurityTab() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="confirm_password">{t('security.confirm_password')}</Label>
-              <Input
+              <PasswordInput
+                showLockIcon={false}
                 id="confirm_password"
                 name="confirm_password"
-                type="password"
                 value={passwordFields.confirm}
                 onChange={(event) => editPassword('confirm', event.target.value)}
                 required
