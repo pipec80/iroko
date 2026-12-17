@@ -432,7 +432,7 @@ Acciones derivadas (no ejecutadas):
 | 1b   | Cerrado   | Semanal 88 % → 89 % (5 h: 13 % → 20 %)               | Ver «Resultado Lote 1b». Migraciones idénticas; H14/B09 diagnosticado, opción A aprobada                                                                                                                                                                             |
 | 1c   | Cerrado   | Semanal 89 % → 90 % (5 h: 20 % → 23 %)               | Ver «Resultado Lote 1c». Release sin propagar a eventos; CSP `unsafe-eval` en dashboard                                                                                                                                                                              |
 | 2    | Cerrado   | Semanal 90 % → 91 % (5 h: 23 % → 37 %)               | T13 dispuesta. Baseline PSI 4 rutas × móvil/desktop en la auditoría (O2T-16 CLS signup, O2T-17 SEO auth). Pendientes 1a/1b/1c cerrados por CLI: env vars (O2T-13, O2T-14), Auth settings públicos, logs Supabase (O2T-15). OAuth 400 resuelto, sin cambios en Google |
-| 3 | Cerrado | Semanal ~92 % | O2T-09 reclasificado sin defecto (efecto del reset de Cloud, cronología en `auth_logs`); O2T-13 confirmado (Preview sin OTP); Resend verificado y 11/11 entregados; O2T-19 bienvenida OAuth; O2T-18 corregido |
+| 3    | Cerrado   | Semanal ~92 %                                        | O2T-09 reclasificado sin defecto (efecto del reset de Cloud, cronología en `auth_logs`); O2T-13 confirmado (Preview sin OTP); Resend verificado y 11/11 entregados; O2T-19 bienvenida OAuth; O2T-18 corregido                                                        |
 | 4    | Pendiente | —                                                    | —                                                                                                                                                                                                                                                                    |
 | 5    | Pendiente | —                                                    | —                                                                                                                                                                                                                                                                    |
 | 6    | Pendiente | —                                                    | —                                                                                                                                                                                                                                                                    |
@@ -523,6 +523,7 @@ pasada humana final. No se inicia O3.
 12. Consumo registrado por lote con lo observable (porcentaje semanal y de 5 h,
     tokens de subagentes), sin atribuciones no demostradas.
 13. GitHub, Linear y Drive se actualizan según las autorizaciones vigentes.
+
 ## Autorizaciones (reconciliadas rev. 3)
 
 Resueltas el 17-dic (no se vuelven a pedir): redirect URI de Google (correcta,
@@ -541,6 +542,7 @@ Pendientes, se piden en su momento:
 5. Imagen Docker de ZAP (solo si el Lote 4 la necesita).
 6. Escritura en documentos maestros de Drive (00, 01, 02, 08) y en Linear.
 7. Opcional: borrar la rama local `chore/o28-cloud-reset-script`.
+
 ## Dónde se guarda cada cosa (continuidad)
 
 Según `docs/exec-plans/README.md`, `docs/audits/README.md` y `docs/index.md`:
