@@ -35,7 +35,7 @@ export type Database = {
             [_ in never]: never
           }
           Enums: {
-            "action_type": "create"|"update"|"delete"|"login"|"logout"|"invite"|"role_change"|"subscription_change"|"payment"|"export"|"impersonate_start"|"impersonate_end"
+            "action_type": "create"|"update"|"delete"|"login"|"logout"|"invite"|"role_change"|"subscription_change"|"payment"|"export"|"impersonate_start"|"impersonate_end"|"import"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1044,7 +1044,7 @@ isOneToOne: false
                            },
 "list_my_sessions":
 { Args: Record<PropertyKey, never>; Returns: {
-              "aal": string,"created_at": string,"id": string,"ip": string,"not_after": string,"updated_at": string,"user_agent": string
+              "aal": string,"city": string,"country": string,"created_at": string,"device_name": string,"id": string,"ip": string,"last_active_at": string,"not_after": string,"updated_at": string,"user_agent": string
             }[]
                            },
 "list_team_members":
@@ -1090,11 +1090,17 @@ isOneToOne: false
 "record_billing_worker_result":
 { Args: { "p_mode": string,"p_request_id": string,"p_status_code": number,"p_summary": Json }; Returns: string
                            },
+"record_my_session_location":
+{ Args: { "p_city": string,"p_country": string }; Returns: undefined
+                           },
 "remove_member":
 { Args: { "p_account_id": string,"p_user_id": string }; Returns: boolean
                            },
 "rename_account":
 { Args: { "p_account_id": string,"p_name": string }; Returns: undefined
+                           },
+"rename_my_session":
+{ Args: { "p_name": string,"p_session_id": string }; Returns: undefined
                            },
 "replace_robot_config":
 { Args: { "p_account_id": string,"p_contacts": Json,"p_memories": Json,"p_routines": Json }; Returns: undefined
@@ -1312,7 +1318,7 @@ export type CompositeTypes<
 export const Constants = {
   "audit": {
           Enums: {
-            "action_type": ["create", "update", "delete", "login", "logout", "invite", "role_change", "subscription_change", "payment", "export", "impersonate_start", "impersonate_end"]
+            "action_type": ["create", "update", "delete", "login", "logout", "invite", "role_change", "subscription_change", "payment", "export", "impersonate_start", "impersonate_end", "import"]
           }
         },"billing": {
           Enums: {

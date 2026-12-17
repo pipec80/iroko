@@ -1117,3 +1117,21 @@ REVOKE ALL ON FUNCTION private.is_saml_user(uuid) FROM PUBLIC, anon, authenticat
 REVOKE ALL ON FUNCTION private.saml_team_for_user(uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.guard_saml_team_creation() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.guard_saml_membership() FROM PUBLIC, anon, authenticated, service_role;
+
+-- O2.8 F14: per-session device name and approximate city (mirror of 20261216120000).
+CREATE TABLE IF NOT EXISTS private.session_details (
+  session_id uuid PRIMARY KEY REFERENCES auth.sessions (id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users (id) ON DELETE CASCADE,
+  device_name text CHECK (device_name IS NULL OR char_length(device_name) BETWEEN 1 AND 60),
+  city text CHECK (city IS NULL OR char_length(city) BETWEEN 1 AND 100),
+  country text CHECK (country IS NULL OR country ~ '^[A-Z]{2}$'),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS session_details_user_id_idx ON private.session_details (user_id);
+
+ALTER TABLE private.session_details ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.session_details FROM PUBLIC, anon, authenticated;
+
+COMMENT ON TABLE private.session_details IS
+  'Device name chosen by the user and approximate city (from the hosting provider IP geolocation) per auth session. Only reachable through SECURITY DEFINER RPCs scoped to auth.uid().';

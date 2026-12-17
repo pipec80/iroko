@@ -14,9 +14,13 @@ export const AUDIT_ACTIONS = [
   'export',
   'impersonate_start',
   'impersonate_end',
+  'import',
 ] as const;
 
-/** Tables currently wired to `private.audit_log()` (see migration 20260625300001). */
+/**
+ * Tables wired to `private.audit_log()` (migration 20260625300001), plus
+ * `robot_config`, logged once per import by `replace_robot_config` (O2.8 F15).
+ */
 export const AUDIT_RESOURCE_TYPES = [
   'profiles',
   'accounts',
@@ -24,6 +28,7 @@ export const AUDIT_RESOURCE_TYPES = [
   'invitations',
   'projects',
   'documents',
+  'robot_config',
 ] as const;
 
 export const AUDIT_LOG_DEFAULT_PAGE_SIZE = 20;

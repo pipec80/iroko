@@ -1,8 +1,11 @@
 import { setRequestLocale } from 'next-intl/server';
+import { headers } from 'next/headers';
+import { after } from 'next/server';
 
 import { DashboardLayout } from '@/components/layout/dashboard-layout';
 import { ImpersonationBanner } from '@/components/layout/impersonation-banner';
 import { redirect } from '@/i18n/routing';
+import { readVercelGeo, recordSessionLocation } from '@/lib/auth/session-location';
 import { createClient } from '@/lib/supabase/server';
 import { IdentityScopeProvider } from '@/components/providers/query-provider';
 import { DocumentDraftProvider } from '@/components/providers/document-draft-provider';
@@ -27,6 +30,14 @@ export default async function DashboardRouteLayout({
   }
 
   const impersonatedBy = data?.claims.app_metadata?.impersonated_by as string | undefined;
+
+  // Approximate city for Mi cuenta → Sesiones; no-op outside Vercel. Skipped
+  // while impersonating so the operator's location never lands on the user.
+  // Request data is read now: after() runs once the response is sent and
+  // Server Components cannot call headers() inside it.
+  const geo = impersonatedBy ? null : readVercelGeo(await headers());
+  if (geo) after(() => recordSessionLocation(supabase, geo));
+
   const expiresAt = data?.claims.app_metadata?.impersonation_expires_at as string | undefined;
 
   let banner: React.ReactNode = null;

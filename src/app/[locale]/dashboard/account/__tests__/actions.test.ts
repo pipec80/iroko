@@ -63,6 +63,7 @@ import {
   exportMyDataAction,
   generateRecoveryCodesAction,
   revokeSessionAction,
+  renameSessionAction,
   revokeAllOtherSessionsAction,
   listMySessions,
 } from '../actions';
@@ -317,6 +318,57 @@ describe('generateRecoveryCodesAction', () => {
     expect(result.success).toBe('recovery_codes_generated');
     expect(result.codes).toEqual(['code-1', 'code-2']);
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/[locale]/dashboard/account', 'page');
+  });
+});
+
+// ─── renameSessionAction ──────────────────────────────────────────────────────
+
+describe('renameSessionAction', () => {
+  const SESSION_ID = '550e8400-e29b-41d4-a716-446655440000';
+  beforeEach(() => vi.clearAllMocks());
+
+  it('should return invalid_session_id for non-UUID input', async () => {
+    const result = await renameSessionAction('not-a-uuid', 'Laptop');
+    expect(result.error).toBe('invalid_session_id');
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('should reject names over 60 characters before calling the database', async () => {
+    mockAuthenticated();
+    const result = await renameSessionAction(SESSION_ID, 'x'.repeat(61));
+    expect(result.error).toBe('session_name_too_long');
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('should count characters, not UTF-16 units, like the database', async () => {
+    mockAuthenticated();
+    mocks.rpc.mockResolvedValue({ error: null });
+    const result = await renameSessionAction(SESSION_ID, '💻'.repeat(60));
+    expect(result.success).toBe('session_renamed');
+  });
+
+  it('should return not_authenticated when no session', async () => {
+    mockUnauthenticated();
+    const result = await renameSessionAction(SESSION_ID, 'Laptop');
+    expect(result.error).toBe('not_authenticated');
+  });
+
+  it('should send the trimmed name and report success', async () => {
+    mockAuthenticated();
+    mocks.rpc.mockResolvedValue({ error: null });
+    const result = await renameSessionAction(SESSION_ID, '  Laptop  ');
+    expect(mocks.rpc).toHaveBeenCalledWith('rename_my_session', {
+      p_session_id: SESSION_ID,
+      p_name: 'Laptop',
+    });
+    expect(result.success).toBe('session_renamed');
+  });
+
+  it('should map database failures to a safe error', async () => {
+    mockAuthenticated();
+    mocks.rpc.mockResolvedValue({ error: { code: 'P0002', message: 'session_not_found' } });
+    const result = await renameSessionAction(SESSION_ID, 'Laptop');
+    expect(result.error).toBe('session_not_found');
   });
 });
 
