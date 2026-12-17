@@ -1,7 +1,6 @@
 # O2-T — Cierre técnico autónomo previo a aceptación funcional
 
-Estado: **revisión 2, aprobado con modificaciones; ejecución en espera del OK
-del propietario**. Fecha: 2026-12-17.
+Estado: **revisión 3 (ajustes de continuación aprobados 17-dic); en ejecución, lotes 0–3 cerrados**. Fecha: 2026-12-17.
 
 ## Objetivo
 
@@ -469,31 +468,79 @@ Drive: pestaña «O2-T estado» de la planilla «Iroko · QA local».
 - Verificación humana de O2T-09: OTP y Google con el mismo correo llegan a la
   misma cuenta.
 
-### Por hacer (tras el reinicio de cupo, 18-dic 21:00 Chile)
+### Por hacer (tras el reinicio de cupo, 18-dic 21:00 Chile) — orden rev. 3
 
-1. **Lote 4** seguridad: origen del `eval` bloqueado (O2T-06), headers,
-   cookies en contexto controlado, avisos de PostgREST (O2T-15).
-2. **Lote 5** Lighthouse: 3 corridas con mediana; CLS de signup (O2T-16),
-   SEO de auth (O2T-17).
-3. **Lote 6** frontend: Playwright + axe sobre lo cambiado.
-4. **Lote 7** correcciones en `fix/o2t-*`: vite ≥ 8.1.7 (O2T-02), release
-   en Sentry (O2T-05), H14 opción A (O2T-04), FIX-11 (O2T-10), CLS signup
-   (O2T-16); opcionales O2T-03 y O2T-07. PR con autorización.
-5. Cierre: PR de la rama de docs, actualizar `docs/current-state.md`,
-   planilla de Drive y Linear (solo con autorización), guion de QA humano.
-## Autorizaciones que probablemente harán falta
+| #   | Trabajo                                     | Prioridad | Entrega                                    |
+| --- | ------------------------------------------- | --------- | ------------------------------------------ |
+| 0   | PR de `docs/o2t-cierre-tecnico` a `main`    | Alta      | Squash con CI verde                        |
+| 1   | Vite ≥ 8.1.7 y alerta Dependabot (O2T-02)   | Crítica   | PR propio; alerta `fixed` tras rescan      |
+| 2   | Lote 4: seguridad y CSP (O2T-06, O2T-15)    | Alta      | Diagnóstico; fixes van a los PR A/B        |
+| 3   | H14/B09 opción A (O2T-04)                   | Alta      | PR A (infraestructura)                     |
+| 4   | Sentry release/SHA (O2T-05)                 | Alta      | PR A                                       |
+| 5   | Auth y correo: O2T-19, FIX-11 (O2T-10)      | Alta      | PR B (producto)                            |
+| 6   | PostHog: separar Development/QA (O2T-07)    | Media     | PR B                                       |
+| 7   | Lote 5: Lighthouse «después» y CLS (O2T-16) | Media     | 3 corridas, mediana vs baseline del 17-dic |
+| 8   | Lote 6: QA automatizada (Playwright + axe)  | Alta      | Incluye comprobación visual de Preview     |
+| 9   | Integración, CI y Preview                   | Alta      | `staging` sincronizada                     |
+| 10  | Documentación y cierre técnico              | Alta      | `current-state.md`, Drive, Linear, guion   |
+| 11  | QA humana consolidada                       | Final     | Una sola pasada                            |
 
-1. Corrección de redirect URI en Google Cloud Console (propietario).
-2. Decisión H14/B09: mantener activo o diferir el worker (y cualquier
-   secret/vault/cron asociado).
-3. Descargas: `npx lighthouse` si no está en el repo; imagen Docker de ZAP.
-4. Inicio de sesión del propietario en Production para inspeccionar cookies.
-5. Aplicar FIX-13/FIX-14 en Cloud solo si la verificación muestra que siguen
-   pendientes.
-6. Push y PR de la rama de correcciones.
-7. Escritura en Drive (00, 01, 02, QA08, planilla) y Linear.
-8. Opcional, no bloqueante: `git branch -D chore/o28-cloud-reset-script`.
+Cupo: asegurar 0–6; 7–11 con lo que quede; corte duro al 3 % semanal.
 
+## Ajustes de continuación (rev. 3, aprobados 17-dic)
+
+Se conservan el plan y la evidencia de los lotes 0–3; no se repiten
+diagnósticos cerrados. Un único plan, una auditoría consolidada y una única
+pasada humana final. No se inicia O3.
+
+1. **Vite primero** (O2T-02): PR propio; el cierre se acredita cuando
+   Dependabot marca la alerta `fixed` tras el merge. Revisar por qué fallaban
+   sus PR antes de actualizar.
+2. **H14/B09** (O2T-04): tras la opción A queda contenido y diferido. No se
+   declara operativa la entrega de webhooks hasta el canal autenticado
+   (opción C). Verificar entregas elegibles y tiempos de reintento con pgTAP.
+3. **O2T-14**: identificar consumidores de las credenciales Cloud en
+   Development. Si provienen de la integración Supabase ↔ Vercel, la retirada
+   se hace quitando Development en la integración (borrarlas a mano se
+   resincroniza). Development queda asociado a Supabase Docker.
+4. **O2T-19**: bienvenida uniforme por creación efectiva de cuenta,
+   independiente del proveedor, idempotente en base de datos (marca
+   `welcome_sent_at` o encolado desde el alta en `email_queue`); nunca en
+   logins recurrentes.
+5. **O2T-07**: separar la analítica de Development y QA en PostHog.
+6. **O2T-17**: respetar `noindex` intencional; no se elimina para subir
+   Lighthouse.
+7. **O2T-06**: identificar el origen del `eval`; prohibido relajar CSP con
+   `unsafe-eval`.
+8. **Preview visual**: Playwright contra `preview.chelipe.com` mediante
+   workflow manual en GitHub Actions con `VERCEL_AUTOMATION_BYPASS_SECRET`.
+9. **Identidad OTP/Google**: verificar por UUID y `auth.identities`, y con un
+   usuario de prueba para OTP; Google no se automatiza, queda un login en la
+   pasada humana final.
+10. Correcciones antes de la última pasada de Lighthouse y QA; antes = baseline
+    del 17-dic, después = mediana de 3 corridas.
+11. Autorizaciones y decisiones reconciliadas (secciones siguientes).
+12. Consumo registrado por lote con lo observable (porcentaje semanal y de 5 h,
+    tokens de subagentes), sin atribuciones no demostradas.
+13. GitHub, Linear y Drive se actualizan según las autorizaciones vigentes.
+## Autorizaciones (reconciliadas rev. 3)
+
+Resueltas el 17-dic (no se vuelven a pedir): redirect URI de Google (correcta,
+sin cambios); decisión H14/B09 (opción A); API key de PSI (sustituye
+`npx lighthouse`); sincronizar `staging`; push de la rama de docs; borrar
+secrets del environment `preview` de GitHub; variables OTP en Preview y
+redeploy; escritura en la planilla de Drive (pestaña «O2-T estado»).
+
+Pendientes, se piden en su momento:
+
+1. Merge del PR de docs y de cada PR de correcciones.
+2. Aplicar la migración de H14 en Cloud.
+3. Retirada de credenciales de Development (O2T-14) en Vercel o en la
+   integración.
+4. Workflow manual de Playwright contra Preview, si requiere cambios en CI.
+5. Imagen Docker de ZAP (solo si el Lote 4 la necesita).
+6. Escritura en documentos maestros de Drive (00, 01, 02, 08) y en Linear.
+7. Opcional: borrar la rama local `chore/o28-cloud-reset-script`.
 ## Dónde se guarda cada cosa (continuidad)
 
 Según `docs/exec-plans/README.md`, `docs/audits/README.md` y `docs/index.md`:
@@ -516,4 +563,10 @@ la evidencia técnica.
 
 ## Decisiones abiertas
 
-Ninguna. (Selección de modelos resuelta el 2026-12-17; ver Reglas transversales.)
+- O2T-14: confirmar el alcance de la retirada una vez identificados los
+  consumidores.
+- Comprobación visual de Preview (O2T-13) y login Google (O2T-09): se resuelven
+  en la QA automatizada y en la pasada humana final.
+
+Resueltas: O2T-19 (bienvenida uniforme e idempotente), O2T-17 (respetar
+`noindex`), O2T-06 (sin `unsafe-eval`), selección de modelos.
