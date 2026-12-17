@@ -439,16 +439,48 @@ Acciones derivadas (no ejecutadas):
 | 6    | Pendiente | —                                                    | —                                                                                                                                                                                                                                                                    |
 | 7    | Pendiente | —                                                    | —                                                                                                                                                                                                                                                                    |
 
-## Punto de reanudación (17-dic, contexto de sesión al 88 %)
+## Estado y punto de reanudación (17-dic, cierre de jornada)
 
-Lote 3 cerrado. Siguiente: **Lote 4** (seguridad: origen del `eval` O2T-06, headers, cookies, PostgREST O2T-15). Texto previo del Lote 3, ya ejecutado: — diagnosticar el alta implícita por Google (O2T-09) con
-`superpowers:systematic-debugging` (código de login/callback, `disable_signup`,
-opciones: bloquear alta en callback, hook `before-user-created`, o flujo
-explícito de registro); confirmar O2T-13 (OTP en Preview); Resend (dominio,
-SPF/DKIM/DMARC, logs) por el MCP de Resend y DNS de Cloudflare. Hallazgos
-vigentes: `docs/audits/2026-12-17-o2t-cierre-tecnico.md` (O2T-01..17). Cambios
-de documentación aún sin commit en `main`.
+Fuente de hallazgos: `docs/audits/2026-12-17-o2t-cierre-tecnico.md`
+(O2T-01..19). Rama `docs/o2t-cierre-tecnico` con push; sin PR. Espejo en
+Drive: pestaña «O2-T estado» de la planilla «Iroko · QA local».
 
+### Realizado
+
+- Lotes 0, 1a, 1b, 1c, 2 y 3 cerrados (ver «Tabla de control»).
+- `staging` sincronizada con `main` (`24124fc`) — O2T-01 corregido.
+- PSI con API key: baseline de 4 rutas × móvil/desktop — O2T-12 resuelto.
+- O2T-09 reclasificado: la «cuenta nueva» de Google fue efecto del reset de
+  Cloud; un solo usuario, sin duplicados; URI de Google correcta.
+- O2T-13 corregido: variables OTP en Preview (secret propio) y redeploy
+  `dpl_Gb6bPNQ42F3Dz47HiqoQBAFpvvXS` Ready.
+- O2T-18 corregido: 16 secrets sin uso borrados del environment `preview`
+  de GitHub; environment y deployments intactos.
+- Resend verificado: dominio, SPF/DKIM/DMARC, 11/11 envíos entregados.
+
+### Pendiente de decisión del propietario
+
+- O2T-14: credenciales de Supabase Cloud legibles en el entorno Development
+  de Vercel (quitar o marcar sensibles).
+- O2T-19: correo de bienvenida en el primer login por Google (mantener
+  diseño actual o enviarlo).
+- Confirmación visual de O2T-13: `preview.chelipe.com/es/login` debe mostrar
+  solo correo + «Continuar».
+- Verificación humana de O2T-09: OTP y Google con el mismo correo llegan a la
+  misma cuenta.
+
+### Por hacer (tras el reinicio de cupo, 18-dic 21:00 Chile)
+
+1. **Lote 4** seguridad: origen del `eval` bloqueado (O2T-06), headers,
+   cookies en contexto controlado, avisos de PostgREST (O2T-15).
+2. **Lote 5** Lighthouse: 3 corridas con mediana; CLS de signup (O2T-16),
+   SEO de auth (O2T-17).
+3. **Lote 6** frontend: Playwright + axe sobre lo cambiado.
+4. **Lote 7** correcciones en `fix/o2t-*`: vite ≥ 8.1.7 (O2T-02), release
+   en Sentry (O2T-05), H14 opción A (O2T-04), FIX-11 (O2T-10), CLS signup
+   (O2T-16); opcionales O2T-03 y O2T-07. PR con autorización.
+5. Cierre: PR de la rama de docs, actualizar `docs/current-state.md`,
+   planilla de Drive y Linear (solo con autorización), guion de QA humano.
 ## Autorizaciones que probablemente harán falta
 
 1. Corrección de redirect URI en Google Cloud Console (propietario).
