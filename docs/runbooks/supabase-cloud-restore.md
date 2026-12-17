@@ -103,10 +103,23 @@ Notas por paso:
   crean `pg_net` en `extensions` y conservan la extensión si ya está ahí.
   Las instalaciones nuevas omiten `pg_partman`. En el proyecto existente
   `iroko`, el reset remoto de la CLI intenta borrar extensiones administradas
-  y ha fallado con `must be owner of extension pg_partman`. Para reconstruir
-  ese proyecto se requiere una limpieza revisada específica que conserve
-  todas las extensiones administradas, seguida del replay y la verificación
-  por proyecto.
+  y falla con `must be owner of extension pg_partman` (sin cambios: la CLI
+  revierte la transacción). Para reconstruir ese proyecto desde cero, sin
+  respaldos, en este orden:
+
+  ```powershell
+  supabase storage rm --remote --experimental -r ss:///avatars/ ss:///org-assets/ ss:///documents/ ss:///robot_configs/
+  supabase db query --remote -f scripts/supabase-cloud-reset.sql
+  supabase db push --remote
+  supabase seed buckets --remote
+  ```
+
+  `scripts/supabase-cloud-reset.sql` es el borrado de la CLI conservando
+  `pg_partman` y quitando las tablas de colas que `pgmq` deja en su esquema.
+  Vacía `auth` (usuarios, sesiones, MFA); Vault y cron se recrean con el push.
+  `robot_configs` lo crea una migración, no `seed buckets`. Verificado en
+  `iroko` el 2026-12-16: 203 migraciones, 0 usuarios, 4 buckets, 10 cron.
+
 - **secrets:** escribe un `edge.env` temporal fuera del repo y lo borra al
   terminar, haya error o no.
 - **config:** muestra `config diff` y después `config push`. Sin la
