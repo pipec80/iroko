@@ -1,6 +1,6 @@
 # O2-T — Cierre técnico autónomo previo a aceptación funcional
 
-Estado: **revisión 3 (ajustes de continuación aprobados 17-dic); en ejecución, lotes 0–3 cerrados**. Fecha: 2026-12-17.
+Estado: **revisión 3 (ajustes de continuación aprobados 17-dic); en ejecución, lotes 0–3 cerrados; pasos 0, 1, 3 y 4 hechos (PR #310, #311, #312)**. Fecha: 2026-12-17.
 
 ## Objetivo
 
@@ -441,7 +441,7 @@ Acciones derivadas (no ejecutadas):
 ## Estado y punto de reanudación (17-dic, cierre de jornada)
 
 Fuente de hallazgos: `docs/audits/2026-12-17-o2t-cierre-tecnico.md`
-(O2T-01..19). Rama `docs/o2t-cierre-tecnico` con push; sin PR. Espejo en
+(O2T-01..20). Notas pendientes de integrar en la rama `docs/o2t-lote4`. Espejo en
 Drive: pestaña «O2-T estado» de la planilla «Iroko · QA local».
 
 ### Realizado
@@ -456,13 +456,19 @@ Drive: pestaña «O2-T estado» de la planilla «Iroko · QA local».
 - O2T-18 corregido: 16 secrets sin uso borrados del environment `preview`
   de GitHub; environment y deployments intactos.
 - Resend verificado: dominio, SPF/DKIM/DMARC, 11/11 envíos entregados.
+- Paso 0: PR #310 (docs) mergeado. Paso 1: PR #311 (vite 8.1.7), alerta
+  Dependabot #157 `fixed`, 0 alertas abiertas — O2T-02 corregido.
+- Lote 4 parcial: causa del `eval` bloqueado = sonda de Zod 4 (O2T-06).
+- Pasos 3 y 4: PR #312 (`71a7bb6`) — release de Sentry (O2T-05) y worker de
+  webhooks sin POST ocioso (O2T-04); migración aplicada en Cloud y
+  verificada; `pnpm supa:test` 1428/1428.
 
 ### Pendiente de decisión del propietario
 
 - O2T-14: credenciales de Supabase Cloud legibles en el entorno Development
   de Vercel (quitar o marcar sensibles).
-- O2T-19: correo de bienvenida en el primer login por Google (mantener
-  diseño actual o enviarlo).
+- O2T-20: revisar en el dashboard de Vercel qué ruta consume la Fluid
+  Active CPU (75 % del plan Hobby).
 - Confirmación visual de O2T-13: `preview.chelipe.com/es/login` debe mostrar
   solo correo + «Continuar».
 - Verificación humana de O2T-09: OTP y Google con el mismo correo llegan a la
@@ -475,8 +481,8 @@ Drive: pestaña «O2-T estado» de la planilla «Iroko · QA local».
 | 0   | PR de `docs/o2t-cierre-tecnico` a `main`    | Alta      | **Hecho**: PR #310 mergeado (`1df6206`)                                                                                          |
 | 1   | Vite ≥ 8.1.7 y alerta Dependabot (O2T-02)   | Crítica   | **Hecho**: PR #311 (`2c54b83`); alerta #157 `fixed`                                                                              |
 | 2   | Lote 4: seguridad y CSP (O2T-06, O2T-15)    | Alta      | **Parcial 17-dic**: causa del `eval` = sonda de Zod 4 (fix `jitless` en PR B); faltan headers de Production, cookies y PostgREST |
-| 3   | H14/B09 opción A (O2T-04)                   | Alta      | PR A (infraestructura)                                                                                                           |
-| 4   | Sentry release/SHA (O2T-05)                 | Alta      | PR A                                                                                                                             |
+| 3   | H14/B09 opción A (O2T-04)                   | Alta      | **Hecho**: PR #312 (`71a7bb6`); migración aplicada en Cloud                                                                      |
+| 4   | Sentry release/SHA (O2T-05)                 | Alta      | **Hecho**: PR #312 (`71a7bb6`)                                                                                                   |
 | 5   | Auth y correo: O2T-19, FIX-11 (O2T-10)      | Alta      | PR B (producto)                                                                                                                  |
 | 6   | PostHog: separar Development/QA (O2T-07)    | Media     | PR B                                                                                                                             |
 | 7   | Lote 5: Lighthouse «después» y CLS (O2T-16) | Media     | 3 corridas, mediana vs baseline del 17-dic                                                                                       |
