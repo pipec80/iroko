@@ -1,6 +1,11 @@
 import * as Sentry from '@sentry/nextjs';
+import { z } from 'zod';
 
 import { shouldFilterClientEvent } from '@/lib/sentry-filters';
+
+// Zod 4 probes `new Function` to enable its JIT; our CSP has no unsafe-eval,
+// so every probe raised a CSP violation report (O2T-06). Never relax the CSP.
+z.config({ jitless: true });
 
 if (process.env.NEXT_PUBLIC_LOCAL_VALIDATION !== 'true') {
   Sentry.init({
