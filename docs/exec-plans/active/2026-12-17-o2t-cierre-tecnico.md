@@ -473,7 +473,7 @@ Drive: pestaña «O2-T estado» de la planilla «Iroko · QA local».
 | #   | Trabajo                                     | Prioridad | Entrega                                                                                                                          |
 | --- | ------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | 0   | PR de `docs/o2t-cierre-tecnico` a `main`    | Alta      | **Hecho**: PR #310 mergeado (`1df6206`)                                                                                          |
-| 1   | Vite ≥ 8.1.7 y alerta Dependabot (O2T-02)   | Crítica   | PR #311 con auto-merge; verificar alerta `fixed` tras el merge                                                                   |
+| 1   | Vite ≥ 8.1.7 y alerta Dependabot (O2T-02)   | Crítica   | **Hecho**: PR #311 (`2c54b83`); alerta #157 `fixed`                                                                              |
 | 2   | Lote 4: seguridad y CSP (O2T-06, O2T-15)    | Alta      | **Parcial 17-dic**: causa del `eval` = sonda de Zod 4 (fix `jitless` en PR B); faltan headers de Production, cookies y PostgREST |
 | 3   | H14/B09 opción A (O2T-04)                   | Alta      | PR A (infraestructura)                                                                                                           |
 | 4   | Sentry release/SHA (O2T-05)                 | Alta      | PR A                                                                                                                             |
