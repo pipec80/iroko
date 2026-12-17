@@ -2,10 +2,9 @@
 
 import React, { useActionState, useEffect } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Lock } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/auth/password-input';
 import { Label } from '@/components/ui/label';
 
 import type { AuthActionState } from '../actions';
@@ -20,7 +19,8 @@ export default function ResetPasswordPage() {
   const dashboardPath = `/${locale}/dashboard`;
 
   useEffect(() => {
-    if (state.documentRedirect === dashboardPath) window.location.assign(dashboardPath);
+    if (state.documentRedirect === dashboardPath)
+      window.location.assign(new URL(dashboardPath, window.location.origin));
   }, [state.documentRedirect, dashboardPath]);
 
   const error =
@@ -42,22 +42,14 @@ export default function ResetPasswordPage() {
           <Label className="text-foreground block text-sm font-semibold" htmlFor="password">
             {t('new_password')}
           </Label>
-          <div className="relative">
-            <Lock
-              className="text-muted-foreground absolute top-1/2 left-3 size-3.75 -translate-y-1/2"
-              strokeWidth={1.5}
-            />
-            <Input
-              className="h-11 pl-10"
-              id="password"
-              name="password"
-              placeholder="••••••••"
-              required
-              type="password"
-              minLength={8}
-              aria-invalid={!!state.fieldErrors?.password}
-            />
-          </div>
+          <PasswordInput
+            id="password"
+            name="password"
+            placeholder="••••••••"
+            required
+            minLength={8}
+            aria-invalid={!!state.fieldErrors?.password}
+          />
           {state.fieldErrors?.password && (
             <p
               role="alert"
@@ -73,22 +65,14 @@ export default function ResetPasswordPage() {
           <Label className="text-foreground block text-sm font-semibold" htmlFor="confirm_password">
             {t('confirm_password')}
           </Label>
-          <div className="relative">
-            <Lock
-              className="text-muted-foreground absolute top-1/2 left-3 size-3.75 -translate-y-1/2"
-              strokeWidth={1.5}
-            />
-            <Input
-              className="h-11 pl-10"
-              id="confirm_password"
-              name="confirm_password"
-              placeholder="••••••••"
-              required
-              type="password"
-              minLength={8}
-              aria-invalid={!!state.fieldErrors?.confirm_password}
-            />
-          </div>
+          <PasswordInput
+            id="confirm_password"
+            name="confirm_password"
+            placeholder="••••••••"
+            required
+            minLength={8}
+            aria-invalid={!!state.fieldErrors?.confirm_password}
+          />
           {state.fieldErrors?.confirm_password && (
             <p
               role="alert"
