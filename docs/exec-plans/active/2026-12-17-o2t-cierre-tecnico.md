@@ -433,7 +433,7 @@ Acciones derivadas (no ejecutadas):
 | 1b   | Cerrado   | Semanal 88 % → 89 % (5 h: 13 % → 20 %)               | Ver «Resultado Lote 1b». Migraciones idénticas; H14/B09 diagnosticado, opción A aprobada                                                                                                                                                                             |
 | 1c   | Cerrado   | Semanal 89 % → 90 % (5 h: 20 % → 23 %)               | Ver «Resultado Lote 1c». Release sin propagar a eventos; CSP `unsafe-eval` en dashboard                                                                                                                                                                              |
 | 2    | Cerrado   | Semanal 90 % → 91 % (5 h: 23 % → 37 %)               | T13 dispuesta. Baseline PSI 4 rutas × móvil/desktop en la auditoría (O2T-16 CLS signup, O2T-17 SEO auth). Pendientes 1a/1b/1c cerrados por CLI: env vars (O2T-13, O2T-14), Auth settings públicos, logs Supabase (O2T-15). OAuth 400 resuelto, sin cambios en Google |
-| 3    | Pendiente | —                                                    | —                                                                                                                                                                                                                                                                    |
+| 3 | Cerrado | Semanal ~92 % | O2T-09 reclasificado sin defecto (efecto del reset de Cloud, cronología en `auth_logs`); O2T-13 confirmado (Preview sin OTP); Resend verificado y 11/11 entregados; O2T-19 bienvenida OAuth; O2T-18 corregido |
 | 4    | Pendiente | —                                                    | —                                                                                                                                                                                                                                                                    |
 | 5    | Pendiente | —                                                    | —                                                                                                                                                                                                                                                                    |
 | 6    | Pendiente | —                                                    | —                                                                                                                                                                                                                                                                    |
@@ -441,7 +441,7 @@ Acciones derivadas (no ejecutadas):
 
 ## Punto de reanudación (17-dic, contexto de sesión al 88 %)
 
-Siguiente: **Lote 3** — diagnosticar el alta implícita por Google (O2T-09) con
+Lote 3 cerrado. Siguiente: **Lote 4** (seguridad: origen del `eval` O2T-06, headers, cookies, PostgREST O2T-15). Texto previo del Lote 3, ya ejecutado: — diagnosticar el alta implícita por Google (O2T-09) con
 `superpowers:systematic-debugging` (código de login/callback, `disable_signup`,
 opciones: bloquear alta en callback, hook `before-user-created`, o flujo
 explícito de registro); confirmar O2T-13 (OTP en Preview); Resend (dominio,
