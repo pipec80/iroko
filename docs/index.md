@@ -3,6 +3,9 @@
 [Configuración y QA de acceso de Iroko](history/ContinuidadSupabase/06-configuracion-y-qa-acceso.md)
 reúne los perfiles de contraseña, MFA, OTP y enlace por correo, y el recorrido local de SAML.
 
+[Plan O2-T: cierre técnico previo a aceptación funcional](exec-plans/active/2026-12-17-o2t-cierre-tecnico.md)
+(aprobado con modificaciones el 17 de diciembre; revisión 3, en ejecución; lotes 0–3 cerrados).
+
 [Plan del entorno QA en preview.chelipe.com](exec-plans/active/2026-12-01-entorno-qa-preview.md) (propuesta pendiente de aprobación).
 
 [Estado de entrega y pendientes al 30 de noviembre](audits/2026-11-30-iroko-delivery-and-followups.md)

@@ -1,5 +1,8 @@
 # Auditorías y evidencia
 
+[O2-T: evidencia y registro de hallazgos del 17 de diciembre](2026-12-17-o2t-cierre-tecnico.md).
+Hallazgos O2T-01..12 del cierre técnico previo a la aceptación funcional.
+
 [Estado de entrega y pendientes del 30 de noviembre](2026-11-30-iroko-delivery-and-followups.md).
 Resume el despliegue, las incidencias y las comprobaciones pendientes.
 
