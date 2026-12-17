@@ -764,6 +764,29 @@ REVOKE EXECUTE ON FUNCTION public.create_webhook_endpoint(uuid,text,text[],text)
 COMMENT ON FUNCTION private.send_webhook_delivery(uuid) IS 'Queue-only business trigger feature gate. Node owns final DNS, pinned TLS and delivery.';
 COMMENT ON FUNCTION private.process_webhook_deliveries() IS 'Existing cron definition wakes only the operator-configured authenticated Node worker. No configuration means no egress.';
 
+-- O2T-04 / H14 option A: skip idle cron ticks.
+-- Mirror of 20261217220000_webhook_worker_skip_idle.sql.
+CREATE OR REPLACE FUNCTION private.process_webhook_deliveries()
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_url text;v_secret text;
+BEGIN
+ IF NOT EXISTS (
+   SELECT 1 FROM public.webhook_deliveries d
+   WHERE (d.status IN ('pending','failed') AND d.lease_token IS NULL
+          AND (d.next_retry_at IS NULL OR d.next_retry_at<=now()))
+      OR (d.lease_token IS NOT NULL AND d.lease_expires_at<=now())
+ ) THEN RETURN; END IF;
+ SELECT decrypted_secret INTO v_url FROM vault.decrypted_secrets WHERE name='webhook_worker_url';
+ SELECT decrypted_secret INTO v_secret FROM vault.decrypted_secrets WHERE name='webhook_worker_secret';
+ IF v_url IS NULL OR v_secret IS NULL OR v_secret='' THEN RETURN; END IF;
+ -- Operator-owned exact route, never an endpoint/customer-supplied destination.
+ IF v_url !~ '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/api/internal/webhooks/worker$' THEN RETURN; END IF;
+ PERFORM private.assert_safe_webhook_url(v_url);
+ PERFORM net.http_post(url:=v_url,body:='{}'::jsonb,headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer '||v_secret),timeout_milliseconds:=45000);
+END; $$;
+REVOKE ALL ON FUNCTION private.process_webhook_deliveries() FROM PUBLIC,anon,authenticated,service_role;
+COMMENT ON FUNCTION private.process_webhook_deliveries() IS 'Cron wakes the operator-configured authenticated Node worker only when a delivery is eligible (pending, retry due or expired lease). No configuration or idle queue means no egress.';
+
 -- Plan 012.2 runtime correction: Node's update-validation lookup selects
 -- account_id/version and filters by id/account_id before reserving a DNS ticket.
 -- Column grants permit that lookup without exposing URL/signing-secret metadata
