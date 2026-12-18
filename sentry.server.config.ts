@@ -13,6 +13,10 @@ if (!isLocalValidation(process.env)) {
     // Playwright) no deben mezclarse con la producción real de Vercel.
     environment: process.env.VERCEL_ENV ?? 'local',
 
+    // Release explícito: con la subida de source maps desactivada el plugin de
+    // build no inyecta uno, y los eventos quedarían sin versión (O2T-05).
+    release: process.env.VERCEL_GIT_COMMIT_SHA,
+
     tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
 
     // String targets match as substrings; SITE_URL covers calls back to the app.

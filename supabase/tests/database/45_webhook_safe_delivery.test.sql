@@ -1,6 +1,6 @@
 -- pgTAP: safe webhook validation and durable Node leases
 BEGIN;
-SELECT plan(48);
+SELECT plan(51);
 INSERT INTO auth.users (id, email, raw_user_meta_data, created_at, updated_at,
   confirmation_token, email_confirmed_at, recovery_token, aud, role)
 VALUES
@@ -172,5 +172,20 @@ SELECT throws_ok($$SELECT public.reserve_webhook_url_validation('00000000-0000-0
 UPDATE private.webhook_url_validations SET created_at=now()-interval '2 minutes',expires_at=now()-interval '1 minute';
 SELECT public.reserve_webhook_url_validation('00000000-0000-0000-0000-000000004500','00000000-0000-0000-0000-000000004501','create',NULL,NULL,'https://example.com/budget');
 SELECT is((SELECT count(*) FROM private.webhook_url_validations WHERE created_at<now()-interval '1 minute'),0::bigint,'reserve cleans old proofs without worker');
-SELECT * FROM finish();
-ROLLBACK;
+-- O2T-04 / H14 option A: a configured worker is only woken when a delivery is
+-- eligible (pending, retry due, or expired lease). Idle cron ticks send nothing.
+DELETE FROM vault.secrets WHERE name IN ('webhook_worker_url','webhook_worker_secret');
+SELECT vault.create_secret('https://example.com/api/internal/webhooks/worker','webhook_worker_url');
+SELECT vault.create_secret('test-worker-secret','webhook_worker_secret');
+UPDATE public.webhook_deliveries SET status='success',next_retry_at=NULL,lease_token=NULL,lease_owner=NULL,lease_expires_at=NULL;
+CREATE TEMP TABLE queue_before AS SELECT count(*) AS n FROM net.http_request_queue;
+SELECT private.process_webhook_deliveries();
+SELECT is((SELECT count(*) FROM net.http_request_queue),(SELECT n FROM queue_before),'configured worker stays idle without eligible deliveries');
+UPDATE public.webhook_deliveries SET status='failed',next_retry_at=now()+interval '60 seconds' WHERE id=(SELECT delivery_id FROM crashed);
+SELECT private.process_webhook_deliveries();
+SELECT is((SELECT count(*) FROM net.http_request_queue),(SELECT n FROM queue_before),'retry not yet due keeps the worker idle');
+UPDATE public.webhook_deliveries SET status='pending',next_retry_at=NULL WHERE id=(SELECT delivery_id FROM crashed);
+SELECT private.process_webhook_deliveries();
+SELECT is((SELECT count(*) FROM net.http_request_queue),(SELECT n FROM queue_before)+1,'eligible delivery wakes the worker once');
+
+SELECT * FROM finish();ROLLBACK;

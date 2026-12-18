@@ -105,6 +105,7 @@ export const env = createEnv({
     WEBHOOK_WORKER_SECRET: z.string().min(32).optional(),
     // Injected automatically by Vercel — never set manually. Absent outside Vercel.
     VERCEL_ENV: z.enum(['production', 'preview', 'development']).optional(),
+    VERCEL_GIT_COMMIT_SHA: z.string().optional(),
     // Server-side posthog-node client. The real ingest host — never the
     // same-origin `/ingest` proxy path, which only exists inside a request.
     POSTHOG_HOST: z.string().url().default('https://us.i.posthog.com'),
@@ -160,6 +161,7 @@ export const env = createEnv({
     BILLING_RECONCILIATION_SECRET: process.env.BILLING_RECONCILIATION_SECRET,
     WEBHOOK_WORKER_SECRET: process.env.WEBHOOK_WORKER_SECRET,
     VERCEL_ENV: process.env.VERCEL_ENV,
+    VERCEL_GIT_COMMIT_SHA: process.env.VERCEL_GIT_COMMIT_SHA,
     POSTHOG_HOST: process.env.POSTHOG_HOST ?? 'https://us.i.posthog.com',
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_AUTH_SAML_ENABLED: process.env.NEXT_PUBLIC_AUTH_SAML_ENABLED,
