@@ -478,6 +478,37 @@ Drive: pestaña «O2-T estado» de la planilla «Iroko · QA local».
 - Verificación humana de O2T-09: OTP y Google con el mismo correo llegan a la
   misma cuenta.
 
+### Checklist de cierre O2 (acordado 18-dic)
+
+Lista operativa acordada con el propietario. No sustituye la revisión de los
+criterios de aceptación de este plan, que se recorre ítem por ítem al final.
+
+- [ ] Revisar consumo de Vercel por ruta (O2T-20): el propietario lo consulta
+      en el dashboard (MCP 403); el agente interpreta y corrige la ruta.
+- [ ] Verificar O2T-04, O2T-05 y O2T-06 después del deploy. 18-dic: O2T-04
+      verificado (6 h, 360 × 200, 0 × 429). O2T-05 sin evento de Vercel aún
+      (el único en 24 h es `ci-smoke`, build local sin SHA, esperado).
+      O2T-06: IROKO-5 solo ocurre en `preview.chelipe.com` (rama `staging`),
+      que aún no tiene #314; se verifica tras sincronizar `staging`.
+- [ ] O2T-14: comprobar dependencias, decisión del propietario y ejecución.
+- [ ] PR B: bienvenida Google (O2T-19), FIX-11 (O2T-10) y PostHog (O2T-07).
+- [ ] Lote 4: PostgREST (O2T-15), headers de Production y cookies.
+- [ ] Lote 5: Lighthouse contra el baseline, CLS (O2T-16) y SEO (O2T-17).
+- [ ] Lote 6: Playwright, axe, revisión visual de Preview y formulario OTP
+      (O2T-13).
+- [ ] Integrar: CI verde, migraciones con paridad local/Cloud
+      (`supabase migration list --linked`) y `staging` sincronizada.
+- [ ] Documentación: repo (`current-state.md`, auditoría, consumo por lote,
+      riesgos residuales), Drive y Linear (con autorización).
+- [ ] Una única pasada de QA humana.
+- [ ] Recorrer los criterios de aceptación del plan ítem por ítem.
+- [ ] Cerrar formalmente O2 con autorización; O3 no se inicia sin ella.
+
+Riesgos residuales a registrar al cierre: H14 opción C (entrega autenticada de
+webhooks, requisito antes del primer endpoint real), O2T-03 (opcional), O2T-08
+(vigilar), O2T-11 (diferido a O3) y O2T-20 si el consumo sigue cerca del
+límite.
+
 ### Por hacer (tras el reinicio de cupo, 18-dic 21:00 Chile) — orden rev. 3
 
 | #   | Trabajo                                     | Prioridad | Entrega                                                                                                                                    |
