@@ -1,6 +1,6 @@
 # O2-T — Cierre técnico autónomo previo a aceptación funcional
 
-Estado: **revisión 3 (ajustes de continuación aprobados 17-dic); en ejecución, lotes 0–3 cerrados; pasos 0, 1, 3 y 4 hechos (PR #310, #311, #312)**. Fecha: 2026-12-17.
+Estado: **revisión 3 (ajustes de continuación aprobados 17-dic); en ejecución, lotes 0–3 cerrados; pasos 0, 1, 3 y 4 hechos y O2T-06 corregido (PR #310–#315)**. Fecha: 2026-12-17.
 
 ## Objetivo
 
@@ -462,6 +462,10 @@ Drive: pestaña «O2-T estado» de la planilla «Iroko · QA local».
 - Pasos 3 y 4: PR #312 (`71a7bb6`) — release de Sentry (O2T-05) y worker de
   webhooks sin POST ocioso (O2T-04); migración aplicada en Cloud y
   verificada; `pnpm supa:test` 1428/1428.
+- O2T-06: PR #314 (`3cfc766`) — `z.config({ jitless: true })`, CSP sin
+  cambios. Docs al día: PR #313 (`440bec7`) y #315 (`9c355cb`).
+- Evidencia pendiente tras el deploy: 1 h sin 429 del worker (O2T-04),
+  eventos de Sentry con release (O2T-05) e IROKO-5 sin eventos (O2T-06).
 
 ### Pendiente de decisión del propietario
 
@@ -476,20 +480,20 @@ Drive: pestaña «O2-T estado» de la planilla «Iroko · QA local».
 
 ### Por hacer (tras el reinicio de cupo, 18-dic 21:00 Chile) — orden rev. 3
 
-| #   | Trabajo                                     | Prioridad | Entrega                                                                                                                          |
-| --- | ------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| 0   | PR de `docs/o2t-cierre-tecnico` a `main`    | Alta      | **Hecho**: PR #310 mergeado (`1df6206`)                                                                                          |
-| 1   | Vite ≥ 8.1.7 y alerta Dependabot (O2T-02)   | Crítica   | **Hecho**: PR #311 (`2c54b83`); alerta #157 `fixed`                                                                              |
-| 2   | Lote 4: seguridad y CSP (O2T-06, O2T-15)    | Alta      | **Parcial 17-dic**: causa del `eval` = sonda de Zod 4 (fix `jitless` en PR B); faltan headers de Production, cookies y PostgREST |
-| 3   | H14/B09 opción A (O2T-04)                   | Alta      | **Hecho**: PR #312 (`71a7bb6`); migración aplicada en Cloud                                                                      |
-| 4   | Sentry release/SHA (O2T-05)                 | Alta      | **Hecho**: PR #312 (`71a7bb6`)                                                                                                   |
-| 5   | Auth y correo: O2T-19, FIX-11 (O2T-10)      | Alta      | PR B (producto)                                                                                                                  |
-| 6   | PostHog: separar Development/QA (O2T-07)    | Media     | PR B                                                                                                                             |
-| 7   | Lote 5: Lighthouse «después» y CLS (O2T-16) | Media     | 3 corridas, mediana vs baseline del 17-dic                                                                                       |
-| 8   | Lote 6: QA automatizada (Playwright + axe)  | Alta      | Incluye comprobación visual de Preview                                                                                           |
-| 9   | Integración, CI y Preview                   | Alta      | `staging` sincronizada                                                                                                           |
-| 10  | Documentación y cierre técnico              | Alta      | `current-state.md`, Drive, Linear, guion                                                                                         |
-| 11  | QA humana consolidada                       | Final     | Una sola pasada                                                                                                                  |
+| #   | Trabajo                                     | Prioridad | Entrega                                                                                                                                    |
+| --- | ------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0   | PR de `docs/o2t-cierre-tecnico` a `main`    | Alta      | **Hecho**: PR #310 mergeado (`1df6206`)                                                                                                    |
+| 1   | Vite ≥ 8.1.7 y alerta Dependabot (O2T-02)   | Crítica   | **Hecho**: PR #311 (`2c54b83`); alerta #157 `fixed`                                                                                        |
+| 2   | Lote 4: seguridad y CSP (O2T-06, O2T-15)    | Alta      | **Parcial 17-dic**: causa del `eval` = sonda de Zod 4 (corregido en PR #314, `3cfc766`); faltan headers de Production, cookies y PostgREST |
+| 3   | H14/B09 opción A (O2T-04)                   | Alta      | **Hecho**: PR #312 (`71a7bb6`); migración aplicada en Cloud                                                                                |
+| 4   | Sentry release/SHA (O2T-05)                 | Alta      | **Hecho**: PR #312 (`71a7bb6`)                                                                                                             |
+| 5   | Auth y correo: O2T-19, FIX-11 (O2T-10)      | Alta      | PR B (producto)                                                                                                                            |
+| 6   | PostHog: separar Development/QA (O2T-07)    | Media     | PR B                                                                                                                                       |
+| 7   | Lote 5: Lighthouse «después» y CLS (O2T-16) | Media     | 3 corridas, mediana vs baseline del 17-dic                                                                                                 |
+| 8   | Lote 6: QA automatizada (Playwright + axe)  | Alta      | Incluye comprobación visual de Preview                                                                                                     |
+| 9   | Integración, CI y Preview                   | Alta      | `staging` sincronizada                                                                                                                     |
+| 10  | Documentación y cierre técnico              | Alta      | `current-state.md`, Drive, Linear, guion                                                                                                   |
+| 11  | QA humana consolidada                       | Final     | Una sola pasada                                                                                                                            |
 
 Cupo: asegurar 0–6; 7–11 con lo que quede; corte duro al 3 % semanal.
 
