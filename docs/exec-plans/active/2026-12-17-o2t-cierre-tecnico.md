@@ -502,6 +502,10 @@ criterios de aceptación de este plan, que se recorre ítem por ítem al final.
       (`supabase migration list --linked`) y `staging` sincronizada.
 - [ ] Documentación: repo (`current-state.md`, auditoría, consumo por lote,
       riesgos residuales), Drive y Linear (con autorización).
+- [ ] Reset de Supabase Cloud antes de la QA humana (pedido por el
+      propietario el 18-dic, tras el reinicio de cupo; motivo por confirmar):
+      `docs/runbooks/supabase-cloud-restore.md`, bootstrap, paridad de
+      migraciones y prueba de humo de login.
 - [ ] Una única pasada de QA humana.
 - [ ] Recorrer los criterios de aceptación del plan ítem por ítem.
 - [ ] Cerrar formalmente O2 con autorización; O3 no se inicia sin ella.
