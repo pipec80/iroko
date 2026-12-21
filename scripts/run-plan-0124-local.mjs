@@ -263,6 +263,9 @@ export function makeLocalEnv(status, parent, boundedP1 = false) {
     POSTHOG_HOST: 'http://127.0.0.1:1',
     NEXT_PUBLIC_POSTHOG_HOST: '/ingest',
     NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: 'phc_local_synthetic',
+    // O2T-07: analytics stays off outside Vercel unless opted in; the E2E
+    // analytics scenarios need capture against the local /ingest sink.
+    NEXT_PUBLIC_ANALYTICS_LOCAL_CAPTURE: 'true',
     NEXT_PUBLIC_SENTRY_DSN: 'http://synthetic@127.0.0.1:1/1',
     E2E_SUPABASE_URL: status.API_URL,
     E2E_SUPABASE_PROJECT_ID: 'saas-boilerplate',

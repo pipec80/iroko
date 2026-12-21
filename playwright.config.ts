@@ -89,6 +89,10 @@ export default defineConfig({
         env: {
           MOCK_BILLING_FIXTURE: 'true',
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: '',
+          // O2T-07: builds run outside Vercel (environment=local) and send no
+          // analytics unless opted in; analytics.spec.ts intercepts /ingest and
+          // posthog-js drops headless traffic, so nothing reaches PostHog.
+          NEXT_PUBLIC_ANALYTICS_LOCAL_CAPTURE: 'true',
           HOSTNAME: 'localhost',
           PORT: '3000',
         },

@@ -130,6 +130,9 @@ export const env = createEnv({
     // Same-origin reverse proxy path (see next.config.ts rewrites) — never
     // the raw PostHog host, so events aren't blocked by tracker blockers.
     NEXT_PUBLIC_POSTHOG_HOST: z.string().default('/ingest'),
+    // O2T-07: runs outside Vercel (`local`) send no browser analytics unless
+    // opted in. Only CI E2E sets it; Playwright intercepts its /ingest traffic.
+    NEXT_PUBLIC_ANALYTICS_LOCAL_CAPTURE: z.enum(['true', 'false']).optional(),
   },
   runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
@@ -175,5 +178,6 @@ export const env = createEnv({
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
     NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN,
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST ?? '/ingest',
+    NEXT_PUBLIC_ANALYTICS_LOCAL_CAPTURE: process.env.NEXT_PUBLIC_ANALYTICS_LOCAL_CAPTURE,
   },
 });
