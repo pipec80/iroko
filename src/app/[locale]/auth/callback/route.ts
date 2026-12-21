@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { appConfig } from '@/config/app.config';
 import { env } from '@/env';
+import { supabaseCookieOptions } from '@/lib/supabase/cookie-options';
 import { getRecentIdentitySession, verifyLinkIntent } from '@/lib/auth/identity-linking';
 import { getIdentityLinkingConfig } from '@/lib/auth/identity-linking-server';
 import { hasSamlProvider, isSamlProvider, samlInvitation } from '@/lib/auth/saml-entry';
@@ -17,6 +18,7 @@ function createCallbackClient(request: NextRequest) {
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      cookieOptions: supabaseCookieOptions,
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (next) => {
