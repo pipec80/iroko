@@ -93,7 +93,7 @@ export async function GET(
     return response;
   }
 
-  if (type === 'signup' && data.user) scheduleWelcomeEmail(data.user);
+  if (type === 'signup' && data.user) await scheduleWelcomeEmail(supabase, data.user);
 
   return response;
 }

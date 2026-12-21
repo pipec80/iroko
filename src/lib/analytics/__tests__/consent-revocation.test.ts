@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   register: vi.fn(),
 }));
 
+vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', 'production');
 vi.mock('@/config/app.config', () => ({ appConfig: { features: { analytics: true } } }));
 vi.mock('@/env', () => ({
   env: { NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: 'phc_synthetic', NEXT_PUBLIC_POSTHOG_HOST: '/ingest' },

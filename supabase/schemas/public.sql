@@ -1802,6 +1802,7 @@ CREATE TABLE IF NOT EXISTS "public"."profiles" (
     "pending_deletion" boolean DEFAULT false NOT NULL,
     "analytics_consent" boolean,
     "active_account_id" "uuid",
+    "welcome_email_sent_at" timestamp with time zone,
     CONSTRAINT "profiles_bio_check" CHECK (("char_length"("bio") <= 500)),
     CONSTRAINT "profiles_company_check" CHECK (("char_length"("company") <= 100)),
     CONSTRAINT "profiles_website_url_check" CHECK (("char_length"("website_url") <= 255))
@@ -5223,3 +5224,37 @@ REVOKE ALL ON FUNCTION public.saml_provider_for_organization(text) FROM PUBLIC, 
 GRANT EXECUTE ON FUNCTION public.saml_provider_for_organization(text) TO service_role;
 REVOKE ALL ON FUNCTION public.saml_admission_status(text) FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.saml_admission_status(text) TO authenticated;
+
+-- O2T-19: welcome email claim (mirror of 20261221120000_welcome_email_claim.sql).
+COMMENT ON COLUMN public.profiles.welcome_email_sent_at IS
+  'When the welcome email was claimed for this account (O2T-19). Set once by public.claim_welcome_email(); not updatable by authenticated (column grants).';
+
+CREATE OR REPLACE FUNCTION public.claim_welcome_email()
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_uid uuid := (SELECT auth.uid());
+BEGIN
+  IF v_uid IS NULL THEN
+    RETURN false;
+  END IF;
+
+  UPDATE public.profiles
+  SET welcome_email_sent_at = now()
+  WHERE id = v_uid
+    AND deleted_at IS NULL
+    AND welcome_email_sent_at IS NULL;
+
+  RETURN FOUND;
+END;
+$$;
+
+ALTER FUNCTION public.claim_welcome_email() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.claim_welcome_email() FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.claim_welcome_email() TO authenticated;
+
+COMMENT ON FUNCTION public.claim_welcome_email() IS
+  'O2T-19: atomically claims the welcome email for the calling user. Returns true exactly once per account; false on recurring logins, retries or without a session. SECURITY DEFINER.';

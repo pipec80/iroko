@@ -14,6 +14,7 @@ import {
   type AnalyticsEventName,
   type AnalyticsEventProperties,
 } from './events';
+import { analyticsEnvironment, canCaptureOnServer } from './environment';
 
 let warnedMissingToken = false;
 
@@ -80,7 +81,7 @@ export type CaptureServerInput<TName extends AnalyticsEventName> = {
 export async function captureServer<TName extends AnalyticsEventName>(
   input: CaptureServerInput<TName>,
 ): Promise<void> {
-  if (!appConfig.features.analytics) return;
+  if (!appConfig.features.analytics || !canCaptureOnServer()) return;
   if (!env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN) {
     warnMissingTokenOnce();
     return;
@@ -89,7 +90,8 @@ export async function captureServer<TName extends AnalyticsEventName>(
   if (!(await hasAnalyticsConsent(input.distinctId))) return;
 
   const validated = parseAnalyticsEvent(input.event, input.properties);
-  const properties = input.insertId ? { ...validated, $insert_id: input.insertId } : validated;
+  const tagged = { ...validated, environment: analyticsEnvironment() };
+  const properties = input.insertId ? { ...tagged, $insert_id: input.insertId } : tagged;
 
   const client = new PostHog(env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN, {
     host: env.POSTHOG_HOST,

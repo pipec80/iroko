@@ -8,6 +8,7 @@ import { getRecentIdentitySession, verifyLinkIntent } from '@/lib/auth/identity-
 import { getIdentityLinkingConfig } from '@/lib/auth/identity-linking-server';
 import { hasSamlProvider, isSamlProvider, samlInvitation } from '@/lib/auth/saml-entry';
 import { safeRedirectPath } from '@/lib/auth/safe-redirect';
+import { scheduleWelcomeEmail } from '@/lib/auth/welcome-email';
 import { logger } from '@/lib/logger';
 import type { Database } from '@/types/database';
 
@@ -138,8 +139,11 @@ export async function GET(
       return samlDenied();
 
     const destination = new URL(invitation?.path ?? `/${locale}/dashboard`, env.SITE_URL);
+    if (data.user) await scheduleWelcomeEmail(supabase, data.user);
     return withSession(NextResponse.redirect(destination));
   }
 
+  // First OAuth sign-in creates the account; the DB claim keeps later logins silent (O2T-19).
+  if (data.user) await scheduleWelcomeEmail(supabase, data.user);
   return withSession(NextResponse.redirect(`${origin}${next}`));
 }
