@@ -2,6 +2,7 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies, headers } from 'next/headers';
 
 import { env } from '@/env';
+import { supabaseCookieOptions } from '@/lib/supabase/cookie-options';
 import type { Database } from '@/types/database';
 
 type AuthCookie = { name: string; value: string; options: CookieOptions };
@@ -14,6 +15,7 @@ export async function createClient(authFetch?: typeof fetch, stagedCookies?: Aut
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      cookieOptions: supabaseCookieOptions,
       global: {
         ...(authFetch ? { fetch: authFetch } : {}),
         ...(userAgent ? { headers: { 'User-Agent': userAgent } } : {}),
