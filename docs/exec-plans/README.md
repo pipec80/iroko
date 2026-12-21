@@ -2,7 +2,7 @@
 
 [O2-T — cierre técnico previo a aceptación funcional, 17 dic](active/2026-12-17-o2t-cierre-tecnico.md).
 Único plan de O2-T: lotes con punto de control, solo lectura sobre Cloud salvo
-autorización. No inicia O3. Revisión 3 en ejecución; lotes 0–3 cerrados; pasos 0, 1, 3 y 4 hechos y O2T-06 corregido (PR #310–#315).
+autorización. No inicia O3. Revisión 3: lotes técnicos 0–6 cerrados e integrados el 21-dic (PR #310–#329); faltan reset de Cloud, QA humana y cierre formal.
 
 [Remediación PostgreSQL y Supabase del 27 de noviembre](active/2026-11-27-remediacion-postgresql-supabase.md).
 Correcciones entregadas en local y Cloud. El plan conserva la cobertura residual

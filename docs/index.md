@@ -4,7 +4,7 @@
 reúne los perfiles de contraseña, MFA, OTP y enlace por correo, y el recorrido local de SAML.
 
 [Plan O2-T: cierre técnico previo a aceptación funcional](exec-plans/active/2026-12-17-o2t-cierre-tecnico.md)
-(aprobado con modificaciones el 17 de diciembre; revisión 3, en ejecución; lotes 0–3 cerrados; pasos 0, 1, 3 y 4 hechos y O2T-06 corregido (PR #310–#315)).
+(aprobado con modificaciones el 17 de diciembre; revisión 3; lotes técnicos 0–6 cerrados e integrados el 21 de diciembre (PR #310–#329); faltan reset de Cloud, QA humana y cierre formal).
 
 [Plan del entorno QA en preview.chelipe.com](exec-plans/active/2026-12-01-entorno-qa-preview.md) (propuesta pendiente de aprobación).
 
