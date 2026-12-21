@@ -821,7 +821,10 @@ describe('email OTP verification', () => {
       token: code,
       type: 'signup',
     });
-    expect(mocks.scheduleWelcomeEmail).toHaveBeenCalledExactlyOnceWith(user);
+    expect(mocks.scheduleWelcomeEmail).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ rpc: mocks.rpc }),
+      user,
+    );
   });
 
   it('verifies login for confirmed accounts using the native login type without a welcome email', async () => {

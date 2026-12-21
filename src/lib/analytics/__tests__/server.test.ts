@@ -50,6 +50,7 @@ describe('captureServer', () => {
     vi.resetModules();
     config.features.analytics = true;
     envMock.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN = 'phc_test_token';
+    vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', 'production');
     // Default: consented via cookie, matching every pre-existing test below
     // that isn't specifically exercising the consent gate.
     cookieGetMock.mockReturnValue({ value: consentCookieValue(true) });
@@ -66,6 +67,20 @@ describe('captureServer', () => {
     expect(maybeSingleMock).not.toHaveBeenCalled();
     expect(PostHogMock).not.toHaveBeenCalled();
     expect(captureMock).not.toHaveBeenCalled();
+  });
+
+  it('should never send from a run outside Vercel, even with a token (O2T-07)', async () => {
+    vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', undefined);
+    const { captureServer } = await import('../server');
+
+    await captureServer({
+      event: 'mfa_challenge_completed',
+      properties: {},
+      distinctId: 'user-uuid',
+    });
+
+    expect(cookieGetMock).not.toHaveBeenCalled();
+    expect(PostHogMock).not.toHaveBeenCalled();
   });
 
   it('is a no-op when the project token is missing', async () => {
@@ -99,7 +114,7 @@ describe('captureServer', () => {
     expect(captureMock).toHaveBeenCalledWith({
       distinctId: 'user-uuid',
       event: 'project_created',
-      properties: { type: 'docs', tone: 'iron' },
+      properties: { type: 'docs', tone: 'iron', environment: 'production' },
       groups: { account: 'account-uuid' },
     });
     expect(shutdownMock).toHaveBeenCalledOnce();
@@ -117,7 +132,7 @@ describe('captureServer', () => {
     expect(captureMock).toHaveBeenCalledWith({
       distinctId: 'user-uuid',
       event: 'mfa_challenge_completed',
-      properties: {},
+      properties: { environment: 'production' },
       groups: undefined,
     });
   });
