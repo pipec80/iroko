@@ -512,12 +512,14 @@ criterios de aceptación de este plan, que se recorre ítem por ítem al final.
       riesgos residuales), Drive y Linear (con autorización). 21-dic: auditoría,
       matriz de capacidades de auth (`system-overview.md`) y hoja de Drive
       actualizadas; Linear sin issues de O2.
-- [ ] Reset de Supabase Cloud antes de la QA humana (pedido por el
-      propietario el 18-dic; motivo confirmado el 21-dic: pasada limpia en Vercel y
-      Supabase Cloud, incluida la compra sandbox de Mercado Pago; ejecución
-      pendiente de autorización):
-      `docs/runbooks/supabase-cloud-restore.md`, bootstrap, paridad de
-      migraciones y prueba de humo de login.
+- [x] Reset de Supabase Cloud antes de la QA humana (pedido por el
+      propietario el 18-dic; motivo confirmado y ejecución autorizada el 21-dic:
+      pasada limpia en Vercel y Supabase Cloud, incluida la compra sandbox de
+      Mercado Pago). Hecho el 21-dic con
+      `docs/runbooks/supabase-cloud-restore.md`: 205 migraciones con paridad,
+      0 usuarios, 4 buckets, 10 cron, 6 secretos de Vault, 5 planes y
+      `config diff` vacío. La prueba de humo de login queda dentro de la pasada
+      humana (Turnstile impide el alta automatizada).
 - [ ] Una única pasada de QA humana.
 - [ ] Recorrer los criterios de aceptación del plan ítem por ítem.
 - [ ] Cerrar formalmente O2 con autorización; O3 no se inicia sin ella.

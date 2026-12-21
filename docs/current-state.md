@@ -20,12 +20,14 @@ Evidencia: PR #323 a #329. `pnpm lint` no deja advertencias. La
 por lote. La [matriz de capacidades de auth](architecture/system-overview.md#authentication-capability-profiles)
 separa el perfil local del de Cloud Free.
 
+El 21-dic se reseteó Supabase Cloud desde cero: 205 migraciones con paridad,
+0 usuarios y `config diff` vacío. Para Mercado Pago sandbox se usa la app
+`1941001846461879`, el webhook de Production apunta a `www.chelipe.com` y el
+worker de reconciliación queda apagado para la prueba.
+
 Pendiente antes de cerrar O2:
 
-- reset de Supabase Cloud, con motivo confirmado y ejecución pendiente de
-  autorización;
-- preparación de Mercado Pago sandbox: app, webhook y decisión sobre el worker
-  de reconciliación;
+- cambiar el webhook en el panel de Mercado Pago (propietario);
 - decisiones O2T-14 y O2T-20;
 - la pasada única de QA humana y el cierre formal.
 
