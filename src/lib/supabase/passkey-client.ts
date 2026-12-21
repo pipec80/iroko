@@ -4,6 +4,7 @@ import { createBrowserClient } from '@supabase/ssr';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { env } from '@/env';
+import { supabaseCookieOptions } from '@/lib/supabase/cookie-options';
 import type { Database } from '@/types/database';
 
 let passkeyClient: SupabaseClient<Database> | undefined;
@@ -13,7 +14,11 @@ export function getPasskeyClient() {
   passkeyClient ??= createBrowserClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-    { isSingleton: false, auth: { experimental: { passkey: true } } },
+    {
+      isSingleton: false,
+      cookieOptions: supabaseCookieOptions,
+      auth: { experimental: { passkey: true } },
+    },
   );
   return passkeyClient;
 }
