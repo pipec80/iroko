@@ -84,8 +84,8 @@
                     color: #0e1117;
                     line-height: 1.3;
                   ">
-                  {{ if eq .SendingTo .NewEmail }}Confirma tu nuevo correo{{ else }}Confirma que quieres dejar
-                  este correo{{ end }}
+                  {{ if eq .SendingTo .NewEmail }}Confirma tu nuevo correo{{ else }}Confirma que
+                  quieres dejar este correo{{ end }}
                 </h1>
                 <p style="margin: 0 0 16px; font-size: 15px; color: #52525b; line-height: 1.65">
                   Recibimos una solicitud para cambiar el correo de tu cuenta de
@@ -94,11 +94,11 @@
                 </p>
                 <p style="margin: 0 0 32px; font-size: 15px; color: #52525b; line-height: 1.65">
                   {{ if eq .SendingTo .NewEmail }}Este correo llegó a tu nueva dirección. Confírmala
-                  para empezar a usarla en tu cuenta. También enviamos un aviso a
-                  {{ .Email }}: el cambio se completa cuando ambas direcciones lo confirman.{{ else }}Este
-                  correo llegó a tu dirección actual. Confirma que autorizas que tu cuenta deje de usarla
-                  y pase a {{ .NewEmail }}. También enviamos un aviso a la nueva dirección: el cambio se
-                  completa cuando ambas lo confirman.{{ end }}
+                  para empezar a usarla en tu cuenta. También enviamos un aviso a {{ .Email }}: el
+                  cambio se completa cuando ambas direcciones lo confirman.{{ else }}Este correo
+                  llegó a tu dirección actual. Confirma que autorizas que tu cuenta deje de usarla y
+                  pase a {{ .NewEmail }}. También enviamos un aviso a la nueva dirección: el cambio
+                  se completa cuando ambas lo confirman.{{ end }}
                 </p>
 
                 <!-- CTA -->
@@ -120,8 +120,8 @@
                           text-decoration: none;
                           letter-spacing: 0.02em;
                         ">
-                        {{ if eq .SendingTo .NewEmail }}Confirmar mi nuevo correo{{ else }}Autorizar el
-                        cambio{{ end }}
+                        {{ if eq .SendingTo .NewEmail }}Confirmar mi nuevo correo{{ else }}Autorizar
+                        el cambio{{ end }}
                       </a>
                     </td>
                   </tr>
