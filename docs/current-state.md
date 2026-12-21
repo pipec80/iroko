@@ -1,5 +1,37 @@
 # Current State
 
+## Cierre técnico O2-T — 2026-12-21
+
+`main` está en `7040ed0` con Next.js 16.5.3. Los lotes técnicos 0–6 del
+[plan O2-T](exec-plans/active/2026-12-17-o2t-cierre-tecnico.md) están cerrados
+y `staging` quedó sincronizada con `main`. Supabase Cloud tiene las mismas
+migraciones que el repo, hasta `20261221120000`. Se publicaron en Cloud la
+plantilla de cambio de email y el correo OTP solo con código. Se corrigieron:
+
+- O2T-07: analytics apagado fuera de Vercel;
+- O2T-10: textos del correo de cambio de email;
+- O2T-19: bienvenida idempotente;
+- O2T-21: rutas desconocidas responden 404;
+- O2T-22: cookies de sesión `Secure` en Vercel;
+- O2T-23: el correo OTP ya no trae un enlace roto.
+
+Evidencia: PR #323 a #329. `pnpm lint` no deja advertencias. La
+[auditoría O2-T](audits/2026-12-17-o2t-cierre-tecnico.md) recoge la evidencia
+por lote. La [matriz de capacidades de auth](architecture/system-overview.md#authentication-capability-profiles)
+separa el perfil local del de Cloud Free.
+
+Pendiente antes de cerrar O2:
+
+- reset de Supabase Cloud, con motivo confirmado y ejecución pendiente de
+  autorización;
+- preparación de Mercado Pago sandbox: app, webhook y decisión sobre el worker
+  de reconciliación;
+- decisiones O2T-14 y O2T-20;
+- la pasada única de QA humana y el cierre formal.
+
+`Secure` en Production y los eventos de Sentry con release (O2T-05) siguen
+`[NO VERIFICADO]`.
+
 ## Storage en QA local — 2026-12-14
 
 O1.2 comprobó ACL y ownership, validación y reemplazo de avatar y logo, y
