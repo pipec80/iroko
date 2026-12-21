@@ -475,8 +475,8 @@ Drive: pestaña «O2-T estado» de la planilla «Iroko · QA local».
   Active CPU (75 % del plan Hobby).
 - Confirmación visual de O2T-13: `preview.chelipe.com/es/login` debe mostrar
   solo correo + «Continuar».
-- Verificación humana de O2T-09: OTP y Google con el mismo correo llegan a la
-  misma cuenta.
+- O2T-09 verificado por el propietario (21-dic): Google entra a la cuenta
+  existente. Decidido: se acepta el alta implícita al usar Google en `/login`.
 
 ### Checklist de cierre O2 (acordado 18-dic)
 
@@ -485,7 +485,7 @@ criterios de aceptación de este plan, que se recorre ítem por ítem al final.
 
 - [ ] Revisar consumo de Vercel por ruta (O2T-20): el propietario lo consulta
       en el dashboard (MCP 403); el agente interpreta y corrige la ruta.
-- [ ] Verificar O2T-04, O2T-05 y O2T-06 después del deploy. 18-dic: O2T-04
+- [ ] Parcial. Verificar O2T-04, O2T-05 y O2T-06 después del deploy. 18-dic: O2T-04
       verificado (6 h, 360 × 200, 0 × 429). O2T-05 sin evento de Vercel aún
       (el único en 24 h es `ci-smoke`, build local sin SHA, esperado).
       O2T-06 verificado: `staging` sincronizada (`86664be`) y visita real a
@@ -493,17 +493,29 @@ criterios de aceptación de este plan, que se recorre ítem por ítem al final.
       verificado por el propietario: el login de Preview muestra solo correo
       y «Continuar».
 - [ ] O2T-14: comprobar dependencias, decisión del propietario y ejecución.
-- [ ] PR B: bienvenida Google (O2T-19), FIX-11 (O2T-10) y PostHog (O2T-07).
-- [ ] Lote 4: PostgREST (O2T-15), headers de Production y cookies.
-- [ ] Lote 5: Lighthouse contra el baseline, CLS (O2T-16) y SEO (O2T-17).
-- [ ] Lote 6: Playwright, axe, revisión visual de Preview y formulario OTP
-      (O2T-13).
-- [ ] Integrar: CI verde, migraciones con paridad local/Cloud
-      (`supabase migration list --linked`) y `staging` sincronizada.
-- [ ] Documentación: repo (`current-state.md`, auditoría, consumo por lote,
-      riesgos residuales), Drive y Linear (con autorización).
+- [x] PR B: bienvenida Google (O2T-19), FIX-11 (O2T-10) y PostHog (O2T-07).
+      PR #325 mergeado 21-dic; migración `20261221120000` y plantilla de
+      cambio de email publicadas en Cloud (`db push` y `config push` autorizados).
+- [x] Lote 4: PostgREST (O2T-15), headers de Production y cookies. O2T-15
+      benigno; soft-404 corregido (#326, O2T-21); cookies `Secure` en Vercel
+      (#327, O2T-22; falta ver el flag en Production con sesión real).
+- [x] Lote 5: Lighthouse contra el baseline, CLS (O2T-16) y SEO (O2T-17).
+      CLS no se reproduce; SEO 63 intencional; LCP móvil del banner → O3.
+- [x] Lote 6: Playwright, axe, revisión visual de Preview y formulario OTP
+      (O2T-13). CI E2E/axe en verde y barrido local de 192 cargas sin hallazgos.
+- [x] Integrar: CI verde, migraciones con paridad local/Cloud
+      (`supabase migration list --linked`) y `staging` sincronizada. 21-dic:
+      `main` `7040ed0` (Next 16.5.3, #323–#329), paridad completa hasta
+      `20261221120000`, `staging` sincronizada con `main`. Correo OTP solo con
+      código (#328, O2T-23) y lint sin advertencias (#329).
+- [ ] Parcial. Documentación: repo (`current-state.md`, auditoría, consumo por lote,
+      riesgos residuales), Drive y Linear (con autorización). 21-dic: auditoría,
+      matriz de capacidades de auth (`system-overview.md`) y hoja de Drive
+      actualizadas; Linear sin issues de O2.
 - [ ] Reset de Supabase Cloud antes de la QA humana (pedido por el
-      propietario el 18-dic, tras el reinicio de cupo; motivo por confirmar):
+      propietario el 18-dic; motivo confirmado el 21-dic: pasada limpia en Vercel y
+      Supabase Cloud, incluida la compra sandbox de Mercado Pago; ejecución
+      pendiente de autorización):
       `docs/runbooks/supabase-cloud-restore.md`, bootstrap, paridad de
       migraciones y prueba de humo de login.
 - [ ] Una única pasada de QA humana.
