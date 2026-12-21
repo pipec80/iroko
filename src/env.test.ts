@@ -1,5 +1,6 @@
 import type { ZodType } from 'zod';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { must } from '@/test/must';
 
 type EnvDefinition = {
   server: {
@@ -46,7 +47,7 @@ describe('billing environment validation', () => {
     config.features.billing = false;
     vi.stubEnv('MAILPIT_URL', 'http://localhost:54324');
     await import('./env');
-    const schema = createEnv.mock.calls.at(-1)![0].server;
+    const schema = must(createEnv.mock.calls.at(-1))[0].server;
     expect(schema.BILLING_DEFAULT_PROVIDER.safeParse('mock').success).toBe(true);
     expect(schema.MOCK_BILLING_SECRET.safeParse(absent).success).toBe(true);
     expect(schema.RESEND_API_KEY.safeParse(absent).success).toBe(true);
@@ -57,9 +58,9 @@ describe('billing environment validation', () => {
     const absent: unknown = undefined;
     vi.stubEnv('MAILPIT_URL', '');
     await import('./env');
-    expect(createEnv.mock.calls.at(-1)![0].server.RESEND_API_KEY.safeParse(absent).success).toBe(
-      false,
-    );
+    expect(
+      must(createEnv.mock.calls.at(-1))[0].server.RESEND_API_KEY.safeParse(absent).success,
+    ).toBe(false);
   });
 
   it('accepts mock billing in production when explicitly allowed', async () => {

@@ -25,11 +25,12 @@ export default async function DashboardRouteLayout({
   // (e.g. token revoked server-side). Always re-check in Server Components.
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) {
-    redirect({ href: '/login', locale });
+  const claims = data?.claims;
+  if (!claims) {
+    return redirect({ href: '/login', locale });
   }
 
-  const impersonatedBy = data?.claims.app_metadata?.impersonated_by as string | undefined;
+  const impersonatedBy = claims.app_metadata?.impersonated_by as string | undefined;
 
   // Approximate city for Mi cuenta → Sesiones; no-op outside Vercel. Skipped
   // while impersonating so the operator's location never lands on the user.
@@ -38,7 +39,7 @@ export default async function DashboardRouteLayout({
   const geo = impersonatedBy ? null : readVercelGeo(await headers());
   if (geo) after(() => recordSessionLocation(supabase, geo));
 
-  const expiresAt = data?.claims.app_metadata?.impersonation_expires_at as string | undefined;
+  const expiresAt = claims.app_metadata?.impersonation_expires_at as string | undefined;
 
   let banner: React.ReactNode = null;
   if (impersonatedBy && expiresAt) {
@@ -56,8 +57,8 @@ export default async function DashboardRouteLayout({
     );
   }
 
-  const userId = data!.claims.sub;
-  const accountId = (data!.claims.app_metadata?.account_id as string | undefined) ?? null;
+  const userId = claims.sub;
+  const accountId = (claims.app_metadata?.account_id as string | undefined) ?? null;
   const scope = { userId, accountId: accountId ?? '', impersonatedBy: impersonatedBy ?? null };
   return (
     <IdentityScopeProvider scope={scope}>

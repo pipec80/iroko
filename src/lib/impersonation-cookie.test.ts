@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { must } from '@/test/must';
 
 const settings = vi.hoisted(() => ({
   IMPERSONATION_COOKIE_SECRET: 'ab'.repeat(32),
@@ -41,7 +42,9 @@ afterEach(() => vi.useRealTimers());
 describe('impersonation return cookie v2', () => {
   it('signs a server-timed envelope with exact lifetime and returns only the bound payload', () => {
     const cookie = signImpersonationCookie(PAYLOAD);
-    const envelope = JSON.parse(Buffer.from(cookie.split('.')[0]!, 'base64url').toString('utf8'));
+    const envelope = JSON.parse(
+      Buffer.from(must(cookie.split('.')[0]), 'base64url').toString('utf8'),
+    );
     expect(envelope).toEqual({
       ...PAYLOAD,
       version: 2,
@@ -55,7 +58,7 @@ describe('impersonation return cookie v2', () => {
     const cookie = signImpersonationCookie(PAYLOAD);
     const [body, signature] = cookie.split('.');
     expect(signature).not.toBe(
-      createHmac('sha256', settings.SUPABASE_SECRET_KEY).update(body!).digest('hex'),
+      createHmac('sha256', settings.SUPABASE_SECRET_KEY).update(must(body)).digest('hex'),
     );
     settings.IMPERSONATION_COOKIE_SECRET = 'cd'.repeat(32);
     expect(verifyImpersonationCookie(cookie)).toBeNull();
@@ -87,7 +90,7 @@ describe('impersonation return cookie v2', () => {
       '',
       'broken',
       `${token}.extra`,
-      `${body}.${sig!.toUpperCase()}`,
+      `${body}.${must(sig).toUpperCase()}`,
       `${body}.${sig}zz`,
       `${body}=.${sig}`,
       `${body}.00`,

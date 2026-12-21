@@ -57,6 +57,7 @@ vi.mock('@/env', () => ({
   },
 }));
 import { signImpersonationCookie } from '@/lib/impersonation-cookie';
+import { must } from '@/test/must';
 import { endImpersonation, startImpersonation } from '../impersonation-actions';
 const ADMIN = '11111111-1111-4111-8111-111111111111';
 const TARGET = '22222222-2222-4222-8222-222222222222';
@@ -209,7 +210,7 @@ describe('startImpersonation', () => {
       (call) => call[0] === 'end_impersonation_session',
     );
     expect(mocks.setSession.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.rpc.mock.invocationCallOrder[endCall]!,
+      must(mocks.rpc.mock.invocationCallOrder[endCall]),
     );
   });
   it('signs out and requires recovery instead of closing as the target when admin restore fails', async () => {
@@ -244,10 +245,10 @@ describe('endImpersonation', () => {
       p_reason: 'manual',
     });
     expect(mocks.setSession.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.getUser.mock.invocationCallOrder[1]!,
+      must(mocks.getUser.mock.invocationCallOrder[1]),
     );
     expect(mocks.getUser.mock.invocationCallOrder[1]).toBeLessThan(
-      mocks.rpc.mock.invocationCallOrder[0]!,
+      must(mocks.rpc.mock.invocationCallOrder[0]),
     );
     expect(mocks.redirect).toHaveBeenCalled();
   });

@@ -1,6 +1,7 @@
 import { localE2eBudget } from '../local-e2e-target';
 import { expect, test } from '@playwright/test';
 import { requireUserUuid } from '../local-auth-cleanup';
+import { must } from '../must';
 import {
   createConfirmedUser,
   createTeamViaUi,
@@ -43,7 +44,7 @@ test('warm account caches and notifications follow account switch and logout/log
     execSqlAsPostgres(
       `UPDATE public.profiles SET onboarding_completed=true, organization_entry_state='legacy' WHERE id IN ('${a}','${b}'); INSERT INTO public.notifications(user_id,type,title) VALUES ('${a}','info','NOTICE_A_${suffix}'),('${b}','info','NOTICE_B_${suffix}'); INSERT INTO public.api_keys(account_id,name,key_prefix,key_hash,created_by) VALUES ('${a}','CACHE_A_${suffix}','test','hash-a-${suffix}','${a}');`,
     );
-    await loginViaUi(page, emails[0]!, password);
+    await loginViaUi(page, must(emails[0]), password);
     await page.evaluate(() => {
       Object.assign(window, { identityDocumentMarker: 'same-document' });
     });
@@ -90,7 +91,7 @@ test('warm account caches and notifications follow account switch and logout/log
         `Logout did not reach login: path=${pathname}, failedToast=${failedToast}, authLogoutStatuses=${logoutStatuses.join(',')}`,
       );
     }
-    await page.locator('input[name="email"][type="email"]').fill(emails[1]!);
+    await page.locator('input[name="email"][type="email"]').fill(must(emails[1]));
     await page.locator('input[name="password"]').fill(password);
     await page.getByRole('button', { name: /iniciar sesión/i }).click();
     await expect(page.getByRole('button', { name: /^notificaciones$/i })).toBeVisible({

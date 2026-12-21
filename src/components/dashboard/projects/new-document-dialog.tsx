@@ -44,7 +44,9 @@ export function NewDocumentDialog({ projectId, projectSlug, variant }: NewDocume
         setOpen(false);
         // pathname es next-intl aware (sin prefijo de locale); construyo la URL completa
         const locale = window.location.pathname.split('/')[1] ?? 'es';
-        window.location.href = `/${locale}/dashboard/projects/${projectSlug}/doc/${result.docId}`;
+        // Hard navigation on purpose (full reload into the new document); absolute URL keeps that behaviour.
+        const documentPath = `/${locale}/dashboard/projects/${projectSlug}/doc/${result.docId}`;
+        window.location.assign(new URL(documentPath, window.location.origin).href);
       }
       return result;
     },

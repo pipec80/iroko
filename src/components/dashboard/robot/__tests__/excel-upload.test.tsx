@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MAX_UPLOAD_BYTES } from '@/lib/validation/upload-limits';
+import { must } from '@/test/must';
 
 const mocks = vi.hoisted(() => ({ upload: vi.fn(), refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
@@ -19,7 +20,9 @@ function selectedFile(size: number, name = 'data.xlsx', type = XLSX_MIME) {
 }
 
 function choose(file: File) {
-  fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+  fireEvent.change(must(document.querySelector('input[type="file"]')), {
+    target: { files: [file] },
+  });
 }
 
 describe('Robot Excel selection', () => {
