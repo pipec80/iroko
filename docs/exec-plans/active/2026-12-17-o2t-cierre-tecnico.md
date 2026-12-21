@@ -475,8 +475,8 @@ Drive: pestaña «O2-T estado» de la planilla «Iroko · QA local».
   Active CPU (75 % del plan Hobby).
 - Confirmación visual de O2T-13: `preview.chelipe.com/es/login` debe mostrar
   solo correo + «Continuar».
-- Verificación humana de O2T-09: OTP y Google con el mismo correo llegan a la
-  misma cuenta.
+- O2T-09 verificado por el propietario (21-dic): Google entra a la cuenta
+  existente. Decidido: se acepta el alta implícita al usar Google en `/login`.
 
 ### Checklist de cierre O2 (acordado 18-dic)
 
