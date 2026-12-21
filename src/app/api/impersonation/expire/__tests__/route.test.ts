@@ -15,6 +15,7 @@ vi.mock('@/i18n/routing', () => ({
   routing: { locales: ['es', 'en', 'pt', 'fr'], defaultLocale: 'es' },
 }));
 import { GET } from '../route';
+import { must } from '@/test/must';
 const ADMIN = '11111111-1111-4111-8111-111111111111';
 const TARGET = '22222222-2222-4222-8222-222222222222';
 const SESSION = '33333333-3333-4333-8333-333333333333';
@@ -109,16 +110,16 @@ describe('expired impersonation route', () => {
     });
     expect(mocks.signOut).toHaveBeenCalledWith({ scope: 'local' });
     expect(mocks.rpc.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.signOut.mock.invocationCallOrder[0]!,
+      must(mocks.signOut.mock.invocationCallOrder[0]),
     );
-    const url = new URL(response.headers.get('location')!);
+    const url = new URL(must(response.headers.get('location')));
     expect(url.pathname).toBe('/en/login');
     expect(url.searchParams.get('next')).toBe('/en/dashboard/billing');
     expect(url.searchParams.get('impersonation')).toBe('expired');
     cleared(response);
   });
   it('uses a localized dashboard fallback', async () => {
-    const url = new URL((await GET(request())).headers.get('location')!);
+    const url = new URL(must((await GET(request())).headers.get('location')));
     expect(url.pathname).toBe('/es/login');
     expect(url.searchParams.get('next')).toBe('/es/dashboard');
   });
@@ -133,13 +134,13 @@ describe('expired impersonation route', () => {
     const response = await GET(
       request(`/api/impersonation/expire?returnTo=${encodeURIComponent(next)}`),
     );
-    expect(new URL(response.headers.get('location')!).searchParams.get('next')).toBe(
+    expect(new URL(must(response.headers.get('location'))).searchParams.get('next')).toBe(
       '/es/dashboard',
     );
   });
   it('normalizes a legacy internal dashboard target', async () => {
     const response = await GET(request('/api/impersonation/expire?returnTo=/dashboard/billing'));
-    expect(new URL(response.headers.get('location')!).searchParams.get('next')).toBe(
+    expect(new URL(must(response.headers.get('location'))).searchParams.get('next')).toBe(
       '/es/dashboard/billing',
     );
   });

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FullConfig } from '@playwright/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { must } from '@/test/must';
 import {
   cloudCapturePolicy,
   cloudProtectionStatePath,
@@ -137,7 +138,7 @@ describe('Cloud acceptance protection', () => {
       cookies: [],
       origins: [],
     });
-    await cleanup!();
+    await must(cleanup)();
   });
 
   it.each(['https://vercel.com/login', 'https://evil.example/es', '/es/login'])(

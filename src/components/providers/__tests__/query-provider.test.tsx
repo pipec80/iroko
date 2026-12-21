@@ -25,6 +25,7 @@ vi.mock('@/lib/supabase/client', () => ({
   }),
 }));
 import { IdentityScopeProvider, useIdentityQueryKey } from '../query-provider';
+import { must } from '@/test/must';
 
 describe('protected identity cache', () => {
   beforeEach(() => {
@@ -40,7 +41,7 @@ describe('protected identity cache', () => {
       const { data } = useQuery({
         queryKey,
         enabled: !!scope,
-        queryFn: () => fetch(scope!.accountId),
+        queryFn: () => fetch(must(scope).accountId),
       });
       return <div>{scope ? (data ?? 'empty') : 'empty'}</div>;
     }

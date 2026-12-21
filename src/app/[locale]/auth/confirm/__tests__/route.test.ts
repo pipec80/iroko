@@ -21,6 +21,7 @@ vi.mock('@/lib/auth/email-otp-context', () => ({ emailOtpEnabled }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn() } }));
 
 import { GET } from '../route';
+import { must } from '@/test/must';
 
 const params = { params: Promise.resolve({ locale: 'es' }) };
 
@@ -43,7 +44,7 @@ describe('signup links when numeric confirmation is available', () => {
       `http://localhost:3000/es/auth/confirm?type=${type}&token_hash=test&next=${encodeURIComponent(invitation)}`,
     );
     const response = await GET(request, params);
-    const destination = new URL(response.headers.get('location')!);
+    const destination = new URL(must(response.headers.get('location')));
 
     expect(destination.pathname).toBe('/es/login');
     expect(destination.searchParams.get('error')).toBe('signup_code_required');

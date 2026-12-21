@@ -1,5 +1,6 @@
 import { expect, request as apiRequest, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { must } from '../must';
 
 import {
   assertCanonicalCloudAcceptanceUrl,
@@ -52,13 +53,18 @@ async function signInTestAccountThroughOtp(page: Page) {
   // bypass header configured for requests to the application itself.
   const adminRequest = await apiRequest.newContext({
     baseURL: process.env.NEXT_PUBLIC_SUPABASE_URL,
-    extraHTTPHeaders: supabaseAdminHeaders(process.env.SUPABASE_SECRET_KEY!),
+    extraHTTPHeaders: supabaseAdminHeaders(
+      must(process.env.SUPABASE_SECRET_KEY, 'SUPABASE_SECRET_KEY is required'),
+    ),
   });
   let body: unknown;
   try {
     const response = await adminRequest.post('/auth/v1/admin/generate_link', {
       maxRedirects: 0,
-      data: { type: 'magiclink', email: process.env.IROKO_E2E_TEST_USER_EMAIL! },
+      data: {
+        type: 'magiclink',
+        email: must(process.env.IROKO_E2E_TEST_USER_EMAIL, 'IROKO_E2E_TEST_USER_EMAIL is required'),
+      },
     });
     assertSupabaseGenerateLinkStatus(response.status());
     body = await response.json();
