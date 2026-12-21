@@ -8,10 +8,12 @@ import {
   type AnalyticsEventName,
   type AnalyticsEventProperties,
 } from './events';
+import { analyticsEnvironment, canCaptureInBrowser } from './environment';
 import { sanitizeAnalyticsProperties } from './sanitize';
 
 let posthogInstance: PostHog | null = null;
 let warnedMissingToken = false;
+let warnedLocalSkip = false;
 let initEpoch = 0;
 let pendingInit: Promise<void> | null = null;
 
@@ -76,6 +78,17 @@ function warnMissingTokenOnce(): void {
   );
 }
 
+// O2T-07: same dev-only signal for the deliberate local skip, so a developer
+// knows why no events reach PostHog from `pnpm dev`.
+function warnLocalSkipOnce(): void {
+  if (warnedLocalSkip || process.env.NODE_ENV === 'production') return;
+  warnedLocalSkip = true;
+  console.warn(
+    'Analytics disabled outside Vercel deployments: local events stay out of the shared ' +
+      'PostHog project. Set NEXT_PUBLIC_ANALYTICS_LOCAL_CAPTURE=true only with intercepted ingest.',
+  );
+}
+
 /**
  * Loads and configures posthog-js. Only ever called after analytics consent
  * is granted — never on page load. No-op if the analytics feature is off or
@@ -87,6 +100,10 @@ export function initAnalytics(): Promise<void> {
   const token = env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
   if (!token) {
     warnMissingTokenOnce();
+    return Promise.resolve();
+  }
+  if (!canCaptureInBrowser()) {
+    warnLocalSkipOnce();
     return Promise.resolve();
   }
 
@@ -139,9 +156,7 @@ export function initAnalytics(): Promise<void> {
         return event;
       },
     });
-    // NEXT_PUBLIC_VERCEL_ENV is injected by Vercel, not part of the app's env
-    // schema — same pattern as instrumentation-client.ts (Sentry).
-    posthog.register({ environment: process.env.NEXT_PUBLIC_VERCEL_ENV ?? 'local' });
+    posthog.register({ environment: analyticsEnvironment() });
     posthogInstance = posthog;
   };
   const current = initialize();

@@ -3,10 +3,12 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { appConfig } from '@/config/app.config';
 import { env } from '@/env';
+import { supabaseCookieOptions } from '@/lib/supabase/cookie-options';
 import { getRecentIdentitySession, verifyLinkIntent } from '@/lib/auth/identity-linking';
 import { getIdentityLinkingConfig } from '@/lib/auth/identity-linking-server';
 import { hasSamlProvider, isSamlProvider, samlInvitation } from '@/lib/auth/saml-entry';
 import { safeRedirectPath } from '@/lib/auth/safe-redirect';
+import { scheduleWelcomeEmail } from '@/lib/auth/welcome-email';
 import { logger } from '@/lib/logger';
 import type { Database } from '@/types/database';
 
@@ -17,6 +19,7 @@ function createCallbackClient(request: NextRequest) {
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      cookieOptions: supabaseCookieOptions,
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (next) => {
@@ -136,8 +139,11 @@ export async function GET(
       return samlDenied();
 
     const destination = new URL(invitation?.path ?? `/${locale}/dashboard`, env.SITE_URL);
+    if (data.user) await scheduleWelcomeEmail(supabase, data.user);
     return withSession(NextResponse.redirect(destination));
   }
 
+  // First OAuth sign-in creates the account; the DB claim keeps later logins silent (O2T-19).
+  if (data.user) await scheduleWelcomeEmail(supabase, data.user);
   return withSession(NextResponse.redirect(`${origin}${next}`));
 }

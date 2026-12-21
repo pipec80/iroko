@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { env } from '@/env';
+import { supabaseCookieOptions } from '@/lib/supabase/cookie-options';
 import { captureServer } from '@/lib/analytics/server';
 import { logger } from '@/lib/logger';
 import { notify } from '@/lib/notifications';
@@ -52,6 +53,7 @@ export async function GET(
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      cookieOptions: supabaseCookieOptions,
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (cookiesToSet) => {

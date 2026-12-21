@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { appConfig } from '@/config/app.config';
 import { env } from '@/env';
+import { supabaseCookieOptions } from '@/lib/supabase/cookie-options';
 import { routing } from '@/i18n/routing';
 import { invitationReturn } from '@/lib/auth/invitation-return';
 import { hasSamlProvider } from '@/lib/auth/saml-entry';
@@ -104,6 +105,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      cookieOptions: supabaseCookieOptions,
       ...(userAgent ? { global: { headers: { 'User-Agent': userAgent } } } : {}),
       cookies: {
         getAll() {

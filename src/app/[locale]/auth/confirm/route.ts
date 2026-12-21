@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { env } from '@/env';
+import { supabaseCookieOptions } from '@/lib/supabase/cookie-options';
 import { emailOtpEnabled } from '@/lib/auth/email-otp-context';
 import { invitationReturn } from '@/lib/auth/invitation-return';
 import { safeRedirectPath } from '@/lib/auth/safe-redirect';
@@ -60,6 +61,7 @@ export async function GET(
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      cookieOptions: supabaseCookieOptions,
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (cookiesToSet) => {
@@ -91,7 +93,7 @@ export async function GET(
     return response;
   }
 
-  if (type === 'signup' && data.user) scheduleWelcomeEmail(data.user);
+  if (type === 'signup' && data.user) await scheduleWelcomeEmail(supabase, data.user);
 
   return response;
 }
