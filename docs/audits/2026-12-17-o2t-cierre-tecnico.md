@@ -90,6 +90,23 @@ pedida en las 24 corridas.
 - Best Practices sube de 96 a 100 en todas las rutas; TBT de Home baja a
   204 ms (móvil) y 84 ms (desktop).
 
+## Lote 6 — Calidad frontend automatizada (21-dic)
+
+- **CI:** E2E en verde en los PRs del cierre (axe en auth, settings, billing y
+  activity; hidratación; CSP; nuevo `localized-404.spec.ts`). Nightly de
+  smoke contra Production en verde 19, 20 y 21-dic.
+- **Barrido local** (build de producción de `main` `aa3a230`, Supabase
+  Docker, Chrome): 4 idiomas × 8 rutas públicas/auth × 3 viewports (375, 768, 1440) × claro/oscuro = 192 cargas. Sin overflow horizontal, `lang` correcto,
+  un `h1` y `<main>` por página, sin errores de consola ni recursos propios
+  4xx/5xx. **Sin hallazgos.**
+- Preview no fue necesario (orden CI → local → Preview).
+- **Lote 4 relacionado:** soft-404 corregido (#326: rutas desconocidas y
+  rutas diferidas por flag responden 404; causa: `Suspense` del layout de
+  `[locale]` y `loading.tsx` global) y cookie de sesión con `Secure` en
+  Vercel (#327, defaults de `@supabase/ssr` sin `Secure`). Headers de
+  Production sin hallazgos. O2T-15 benigno (keep-alive de funciones
+  congeladas cortado por warp; 5811/5811 requests REST 200 en 24 h).
+
 ## Lote 3 — Auth y correo (17-dic)
 
 - **Resend**: dominio `chelipe.com` verificado (us-east-1, envío activo,
