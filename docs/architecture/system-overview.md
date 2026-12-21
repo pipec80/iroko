@@ -97,6 +97,36 @@ that every tenant boundary outside that explicit scope is remediated.
   [deferred Plan 011 evidence](../exec-plans/deferred/011-billing/README.md),
   not assumed from provider-specific code alone.
 
+## Authentication capability profiles
+
+Iroko keeps two auth profiles. The local profile (Supabase in Docker) can
+exercise every method, so it doubles as the reference for a future
+self-hosted install. The Cloud profile (`[remotes.iroko]` in
+`supabase/config.toml` plus Vercel flags) enables only what the Supabase Free
+plan offers as generally available. Anything else stays off at the route and
+action boundary, not only in documentation
+([ADR 0005](../adr/0005-replicable-saas-mvp-and-bounded-acceptance.md)).
+
+| Method           | Local / self-hosted    | Cloud Free     | Why off in Cloud                   | Switch                                                        |
+| ---------------- | ---------------------- | -------------- | ---------------------------------- | ------------------------------------------------------------- |
+| Email + password | On                     | On             | —                                  | `[auth.email]`                                                |
+| Email OTP        | On                     | On (primary)   | —                                  | `AUTH_EMAIL_OTP_ENABLED` + `otp/` templates                   |
+| Google OAuth     | On                     | On             | —                                  | `[auth.external.google]`                                      |
+| TOTP MFA         | On                     | On             | —                                  | `[auth.mfa.totp]`                                             |
+| Magic link       | On                     | Off            | Product choice: OTP replaces it    | `AUTH_MAGIC_LINK_ENABLED`                                     |
+| Passkeys         | On (`rp_id` localhost) | Off            | Beta in Cloud                      | `[auth.passkey]`, `NEXT_PUBLIC_AUTH_PASSKEYS_ENABLED`         |
+| OAuth Server     | To be tested           | Off            | Beta in Cloud                      | `[auth.oauth_server]` (commented)                             |
+| SMS MFA          | On (test receiver)     | Off            | Pro plan                           | `[auth.mfa.phone]`, `NEXT_PUBLIC_AUTH_PHONE_MFA_ENABLED`      |
+| Phone OTP        | On (test receiver)     | Off            | Needs a paid SMS provider (Twilio) | `[auth.sms]`                                                  |
+| SAML SSO         | On (Keycloak)          | Off            | Pro plan `[NO VERIFICADO]`         | `NEXT_PUBLIC_AUTH_SAML_ENABLED` (`/sso` answers 404 when off) |
+| Web3 wallet      | To be confirmed        | Not configured | `[NO VERIFICADO]`                  | —                                                             |
+
+Email templates map one-to-one to the enabled methods. In Cloud the
+`otp/confirmation.html` and `otp/magic_link.html` variants send only the code;
+the base templates (link flow) serve the local profile. Recovery, email change
+and invitations use links in both profiles. Per-method evidence lives in the
+`docs/audits/2026-12-01-iroko-auth-0*` audits.
+
 ## Key runtime flows
 
 1. `src/proxy.ts` establishes locale and security headers before route
