@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useRef, useState } from 'react';
+import { useActionState, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AlertTriangle, Copy, Download, KeyRound, Loader2, Smartphone } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -93,15 +93,19 @@ export function MfaSetup() {
     resetEnrollState();
   };
 
+  const compensateOnUnmount = useEffectEvent(() => {
+    const attempt = currentAttempt.current;
+    if (attempt && !attempt.verified) {
+      attempt.cancelled = true;
+      void compensate(attempt);
+    }
+  });
+
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      const attempt = currentAttempt.current;
-      if (attempt && !attempt.verified) {
-        attempt.cancelled = true;
-        void compensate(attempt);
-      }
+      compensateOnUnmount();
     };
   }, []);
 

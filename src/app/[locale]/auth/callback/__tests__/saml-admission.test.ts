@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   client: vi.fn(),
   exchange: vi.fn(),
   rpc: vi.fn(),
+  welcome: vi.fn(),
 }));
 
 vi.mock('@supabase/ssr', () => ({ createServerClient: mocks.client }));
@@ -21,6 +22,7 @@ vi.mock('@/config/app.config', () => ({
 vi.mock('@/i18n/routing', () => ({ routing: { locales: ['es', 'en', 'pt', 'fr'] } }));
 vi.mock('@/lib/auth/identity-linking-server', () => ({ getIdentityLinkingConfig: () => null }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn() } }));
+vi.mock('@/lib/auth/welcome-email', () => ({ scheduleWelcomeEmail: mocks.welcome }));
 vi.mock('@/env', () => ({
   env: {
     SITE_URL: 'http://localhost:3000',
@@ -79,6 +81,7 @@ describe('SAML callback admission', () => {
     expect(mocks.rpc).toHaveBeenCalledWith('saml_admission_status', { p_invitation_token: token });
     expect(response.headers.get('location')).toBe(`http://localhost:3000${invitation}`);
     expect(response.cookies.get('fixture-session')?.value).toBe('new-session');
+    expect(mocks.welcome).toHaveBeenCalledOnce();
   });
 
   it('rejects an uninvited user, another provider and a generic callback without setting cookies', async () => {
@@ -96,6 +99,7 @@ describe('SAML callback admission', () => {
     expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith('saml_admission_status', {
       p_invitation_token: '',
     });
+    expect(mocks.welcome).not.toHaveBeenCalled();
   });
 
   it('blocks direct callbacks with the flag off and preserves ordinary OAuth redirects', async () => {
@@ -112,6 +116,11 @@ describe('SAML callback admission', () => {
     expect(ordinary.headers.get('location')).toBe('http://localhost:3000/es/dashboard/account');
     expect(ordinary.cookies.get('fixture-session')?.value).toBe('new-session');
     expect(mocks.rpc).not.toHaveBeenCalled();
+    // The DB claim inside scheduleWelcomeEmail decides whether this is the first sign-in.
+    expect(mocks.welcome).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ rpc: mocks.rpc }),
+      expect.objectContaining({ identities: [{ provider: 'google' }] }),
+    );
   });
 
   it('denies sign-in without publishing cookies when the admission service is unreachable', async () => {

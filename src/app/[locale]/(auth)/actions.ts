@@ -451,7 +451,7 @@ async function verifyEmailOtp(
   if (error || !data.user || !data.session) return { error: 'invalid_email_otp' };
 
   await clearEmailOtpContext(surface);
-  if (type === 'signup') scheduleWelcomeEmail(data.user);
+  if (type === 'signup') await scheduleWelcomeEmail(supabase, data.user);
   const next = safeRedirectPath(context.next, context.locale);
   const { data: factors } = await supabase.auth.mfa.listFactors();
   const factor = factors?.all.find((item) => item.status === 'verified');

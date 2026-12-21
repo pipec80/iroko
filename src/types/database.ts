@@ -619,14 +619,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "active_account_id": string | null,"analytics_consent": boolean | null,"avatar_url": string | null,"bio": string | null,"birth_date": string | null,"company": string | null,"created_at": string | null,"deleted_at": string | null,"display_name": string | null,"family_name": string | null,"given_name": string | null,"id": string,"locale": string | null,"metadata": Json | null,"onboarding_completed": boolean | null,"organization_entry_state": string,"pending_deletion": boolean,"phone_number": string | null,"timezone": string | null,"updated_at": string | null,"website_url": string | null
+                    "active_account_id": string | null,"analytics_consent": boolean | null,"avatar_url": string | null,"bio": string | null,"birth_date": string | null,"company": string | null,"created_at": string | null,"deleted_at": string | null,"display_name": string | null,"family_name": string | null,"given_name": string | null,"id": string,"locale": string | null,"metadata": Json | null,"onboarding_completed": boolean | null,"organization_entry_state": string,"pending_deletion": boolean,"phone_number": string | null,"timezone": string | null,"updated_at": string | null,"website_url": string | null,"welcome_email_sent_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active_account_id"?: string | null,"analytics_consent"?: boolean | null,"avatar_url"?: string | null,"bio"?: string | null,"birth_date"?: string | null,"company"?: string | null,"created_at"?: string | null,"deleted_at"?: string | null,"display_name"?: never,"family_name"?: string | null,"given_name"?: string | null,"id": string,"locale"?: string | null,"metadata"?: Json | null,"onboarding_completed"?: boolean | null,"organization_entry_state"?: string,"pending_deletion"?: boolean,"phone_number"?: string | null,"timezone"?: string | null,"updated_at"?: string | null,"website_url"?: string | null
+                    "active_account_id"?: string | null,"analytics_consent"?: boolean | null,"avatar_url"?: string | null,"bio"?: string | null,"birth_date"?: string | null,"company"?: string | null,"created_at"?: string | null,"deleted_at"?: string | null,"display_name"?: never,"family_name"?: string | null,"given_name"?: string | null,"id": string,"locale"?: string | null,"metadata"?: Json | null,"onboarding_completed"?: boolean | null,"organization_entry_state"?: string,"pending_deletion"?: boolean,"phone_number"?: string | null,"timezone"?: string | null,"updated_at"?: string | null,"website_url"?: string | null,"welcome_email_sent_at"?: string | null
                   }
                   Update: {
-                    "active_account_id"?: string | null,"analytics_consent"?: boolean | null,"avatar_url"?: string | null,"bio"?: string | null,"birth_date"?: string | null,"company"?: string | null,"created_at"?: string | null,"deleted_at"?: string | null,"display_name"?: never,"family_name"?: string | null,"given_name"?: string | null,"id"?: string,"locale"?: string | null,"metadata"?: Json | null,"onboarding_completed"?: boolean | null,"organization_entry_state"?: string,"pending_deletion"?: boolean,"phone_number"?: string | null,"timezone"?: string | null,"updated_at"?: string | null,"website_url"?: string | null
+                    "active_account_id"?: string | null,"analytics_consent"?: boolean | null,"avatar_url"?: string | null,"bio"?: string | null,"birth_date"?: string | null,"company"?: string | null,"created_at"?: string | null,"deleted_at"?: string | null,"display_name"?: never,"family_name"?: string | null,"given_name"?: string | null,"id"?: string,"locale"?: string | null,"metadata"?: Json | null,"onboarding_completed"?: boolean | null,"organization_entry_state"?: string,"pending_deletion"?: boolean,"phone_number"?: string | null,"timezone"?: string | null,"updated_at"?: string | null,"website_url"?: string | null,"welcome_email_sent_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -866,6 +866,9 @@ isOneToOne: false
 { Args: { "p_batch_size": number,"p_visibility_seconds": number,"p_worker_id": string }; Returns: {
               "attempt": number,"body_text": string,"canonical_url": string,"delivery_id": string,"endpoint_version": number,"headers": Json,"lease_token": string
             }[]
+                           },
+"claim_welcome_email":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "complete_billing_reconciliation_candidate":
 { Args: { "p_error_code": string,"p_next_cursor": string,"p_outcome": string,"p_provider_watermark": string,"p_subscription_id": string,"p_worker_id": string }; Returns: string
@@ -1180,7 +1183,8 @@ isOneToOne: false
 "phone_number": string | null,
 "timezone": string | null,
 "updated_at": string | null,
-"website_url": string | null
+"website_url": string | null,
+"welcome_email_sent_at": string | null
             }
                           SetofOptions: {
         from: "*"

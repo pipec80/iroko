@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { must } from '@/test/must';
 
 const harness = vi.hoisted(() => ({
   scenario: undefined as undefined | ((args: { page: unknown }) => Promise<void>),
@@ -51,7 +52,7 @@ describe('Cloud acceptance credential containment', () => {
       new Error('apikey: sb_secret_fixture_canary token_hash=canary'),
     );
     try {
-      await expect(harness.scenario!({ page: {} })).rejects.toThrow(
+      await expect(must(harness.scenario)({ page: {} })).rejects.toThrow(
         /^mercadopago_cloud_acceptance_scenario_failed$/,
       );
       expect(harness.dispose).toHaveBeenCalledOnce();

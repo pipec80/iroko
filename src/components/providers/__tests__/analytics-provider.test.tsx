@@ -1,5 +1,6 @@
 import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { must } from '@/test/must';
 
 const mocks = vi.hoisted(() => ({
   claims: { sub: 'user-A', app_metadata: { account_id: 'account-A' } },
@@ -65,7 +66,7 @@ describe('analytics identity groups', () => {
     expect(mocks.reset).toHaveBeenCalledTimes(1);
     expect(mocks.identify).toHaveBeenLastCalledWith('user-B');
     expect(mocks.reset.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.identify.mock.invocationCallOrder[1]!,
+      must(mocks.identify.mock.invocationCallOrder[1]),
     );
   });
   it('rechecks account claims after a same-path Server Action transition without an Auth event', async () => {
