@@ -1,5 +1,11 @@
 # Seguimiento de correcciones del QA de Iroko
 
+**Actualización 2026-12-22:** el estado vigente de cada FIX y TEST está en la
+[planilla Iroko · QA local](https://docs.google.com/spreadsheets/d/16_eHqYwc3Ugp9SNLop35Id1Rt_LC4KXXiEK0cW8St-Q/edit),
+pestaña «Plan de correcciones». FIX-11 se cerró con el PR #325 y TEST-04 suma la compra
+sandbox del 21-dic. FIX-06 y FIX-09 siguen esperando decisión. Lo que sigue conserva el
+corte del 24 de noviembre.
+
 **Corte:** 2026-11-24, America/Santiago. **Estado:** documentación preparada para acordar el primer lote. Base de la corroboración: `main` en `66bc3f7`, con cambios locales en curso.
 
 Este registro ordena los identificadores del QA consolidado. La [bitácora manual](manual-qa-register.md) conserva los resultados observados y el [handoff](manual-qa-handoff.md) describe cómo repetirlos. El [plan del 20 de noviembre](../exec-plans/active/2026-11-20-organizacion-inicial-e-invitaciones.md) conserva la ejecución de organización, Auth, invitaciones y sus cambios de permisos. El [índice de ADR](../adr/README.md) reserva ese formato para decisiones duraderas. Si el contrato de cupos o autoridad financiera cambia sustancialmente tras su aprobación, evaluar entonces si merece un ADR.

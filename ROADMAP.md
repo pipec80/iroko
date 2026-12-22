@@ -1,5 +1,12 @@
 # Iroko MVP Freeze Roadmap
 
+## Estado — 2026-12-22
+
+O2-T está cerrado en lo técnico y el propietario cerró la QA humana general. Faltan
+O2T-14, O2T-20 y el cierre formal de O2; el paso a O3 está autorizado. En Mercado
+Pago están publicadas la compra sandbox y la gestión de la suscripción. El detalle y
+lo que falta probar están en el [estado actual](docs/current-state.md).
+
 ## Entrega y próximos seguimientos — 2026-11-30
 
 El [plan de remediación de base de datos](docs/exec-plans/active/2026-11-27-remediacion-postgresql-supabase.md)

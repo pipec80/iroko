@@ -1,5 +1,14 @@
 # Registro de QA humano
 
+## Cierre de la QA general en la nube · 22 de diciembre de 2026
+
+El propietario dio por cerrada la QA humana general en `www.chelipe.com`: contraseña,
+correo, invitaciones, roles y compra sandbox de Mercado Pago. No entregó resultado por
+escenario, así que los que no tienen evidencia propia quedan señalados en la
+[planilla Iroko · QA local](https://docs.google.com/spreadsheets/d/16_eHqYwc3Ugp9SNLop35Id1Rt_LC4KXXiEK0cW8St-Q/edit),
+pestaña «Nube · Pasada limpia». Sigue por probar con Mercado Pago real la gestión de
+la suscripción (O2.8-20b).
+
 ## Seguimiento local de Auth RC2 y módulos · 8 de diciembre de 2026
 
 El [registro operativo 02](https://docs.google.com/document/d/15nZUzq73BvCsMylpj2uGmYcg7MWQ1quVtyRv19sZXzY/edit)

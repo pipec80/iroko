@@ -2,7 +2,7 @@
 
 [O2-T — cierre técnico previo a aceptación funcional, 17 dic](active/2026-12-17-o2t-cierre-tecnico.md).
 Único plan de O2-T: lotes con punto de control, solo lectura sobre Cloud salvo
-autorización. No inicia O3. Revisión 3: lotes técnicos 0–6 cerrados e integrados el 21-dic (PR #310–#329); faltan reset de Cloud, QA humana y cierre formal.
+autorización. No inicia O3. Revisión 3: lotes técnicos cerrados e integrados el 21-dic; reset de Cloud hecho y QA humana general cerrada por el propietario el 22-dic; falta el cierre formal.
 
 [Remediación PostgreSQL y Supabase del 27 de noviembre](active/2026-11-27-remediacion-postgresql-supabase.md).
 Correcciones entregadas en local y Cloud. El plan conserva la cobertura residual
@@ -21,25 +21,25 @@ cierra016 por el núcleo técnico. No queda otro plan de implementación activo
 por defecto. Las carpetas contienen también referencias históricas y documentos
 de una misma familia; un archivo en active/ no equivale a una tarea abierta.
 
-| Familia                         | Estado vigente                           | Alcance / siguiente condición                                              |
-| ------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------- |
-| 001 — deriva Supabase           | Completado                               | Mantenimiento ante cambios/regresión de migraciones                        |
-| 002 — worker Cloud              | Completado                               | Operaciones ante incidentes o cambios                                      |
-| 003 — Sentry                    | Completado acotado                       | Observabilidad ante regresión; no certificación global                     |
-| 004 — alineación Next           | Completado                               | Plataforma en próximas actualizaciones                                     |
-| 005 — calidad                   | Completado acotado                       | QA/operaciones conservan seguimientos registrados                          |
-| 006 — PostHog                   | Completado acotado                       | Analítica ante cambios de contrato                                         |
-| 007 — túnel Sentry Cloud        | Completado acotado                       | Observabilidad ante fallos del túnel                                       |
-| 008 — salud email               | Completado acotado                       | Operaciones ante alarmas/incidentes                                        |
-| 009 — RBAC/miembros             | Completado                               | Backend ante regresión de autorización                                     |
-| 010 — aislamiento tenant        | Completado                               | Backend ante regresión/ampliación                                          |
-| 011 — pasarelas                 | Pendiente/diferido, frente independiente | Billing/propietario; sesión visual, sandbox/cuentas y escenario autorizado |
-| 012 — hardening/pricing         | Completado por entregables               | Hijos012.2/.3/.4/.5 conservan límites; RL-F según retorno                  |
-| 013 — preparación comercial     | Diferido                                 | Propietario decide vender/distribuir boilerplate; no activación automática |
-| 014 — superficies de referencia | Completado local acotado                 | QA ante cambios que invaliden evidencia                                    |
-| 015 — base reutilizable         | Completado local acotado                 | Plataforma/QA ante nueva adaptación o evidencia invalidada                 |
-| 016 — revisión integrada        | Completado, alcance enmendado            | Núcleo técnico; aceptación PSP transferida a011, billing sigue habilitado  |
-| 017 — remediación               | Padre completado acotado                 | Sólo los dos lotes aprobados; cada pendiente conserva su dueño             |
+| Familia                         | Estado vigente                           | Alcance / siguiente condición                                                                              |
+| ------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 001 — deriva Supabase           | Completado                               | Mantenimiento ante cambios/regresión de migraciones                                                        |
+| 002 — worker Cloud              | Completado                               | Operaciones ante incidentes o cambios                                                                      |
+| 003 — Sentry                    | Completado acotado                       | Observabilidad ante regresión; no certificación global                                                     |
+| 004 — alineación Next           | Completado                               | Plataforma en próximas actualizaciones                                                                     |
+| 005 — calidad                   | Completado acotado                       | QA/operaciones conservan seguimientos registrados                                                          |
+| 006 — PostHog                   | Completado acotado                       | Analítica ante cambios de contrato                                                                         |
+| 007 — túnel Sentry Cloud        | Completado acotado                       | Observabilidad ante fallos del túnel                                                                       |
+| 008 — salud email               | Completado acotado                       | Operaciones ante alarmas/incidentes                                                                        |
+| 009 — RBAC/miembros             | Completado                               | Backend ante regresión de autorización                                                                     |
+| 010 — aislamiento tenant        | Completado                               | Backend ante regresión/ampliación                                                                          |
+| 011 — pasarelas                 | Pendiente/diferido, frente independiente | Compra sandbox confirmada el 2026-12-21; escenarios restantes con Mercado Pago real según la matriz de 011 |
+| 012 — hardening/pricing         | Completado por entregables               | Hijos012.2/.3/.4/.5 conservan límites; RL-F según retorno                                                  |
+| 013 — preparación comercial     | Diferido                                 | Propietario decide vender/distribuir boilerplate; no activación automática                                 |
+| 014 — superficies de referencia | Completado local acotado                 | QA ante cambios que invaliden evidencia                                                                    |
+| 015 — base reutilizable         | Completado local acotado                 | Plataforma/QA ante nueva adaptación o evidencia invalidada                                                 |
+| 016 — revisión integrada        | Completado, alcance enmendado            | Núcleo técnico; aceptación PSP transferida a011, billing sigue habilitado                                  |
+| 017 — remediación               | Padre completado acotado                 | Sólo los dos lotes aprobados; cada pendiente conserva su dueño                                             |
 
 ### Referencias y auxiliares que no crean otra cola
 

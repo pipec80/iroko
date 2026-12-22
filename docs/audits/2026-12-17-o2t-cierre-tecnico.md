@@ -134,10 +134,15 @@ Mercado Pago para la QA humana:
 - `MERCADOPAGO_WEBHOOK_URL` de Production pasó a
   `https://www.chelipe.com/api/webhooks/mercadopago` y se redesplegó
   Production. La variable estaba compartida con Preview; Preview conserva el
-  valor anterior en una variable propia. Falta el cambio equivalente en el
-  panel de Mercado Pago (propietario).
+  valor anterior en una variable propia. El propietario cambió la URL
+  del panel de Mercado Pago el 21-dic. La variable se eliminó de Vercel el 22-dic,
+  cuando el código dejó de usarla (#332).
 - Worker de reconciliación: apagado para esta prueba por decisión del
   propietario; un pago pendiente solo cambia de estado al llegar el webhook.
+
+Resultado: la compra sandbox quedó confirmada el 21-dic y el propietario cerró la QA
+humana general el 22-dic, sin resultado por escenario. Lo publicado después está en
+[current-state](../current-state.md#mercado-pago--2026-12-22).
 
 Riesgo residual post-O2: `webhook_worker_url` y `billing_worker_url` de Vault
 apuntan a `project-a89lv.vercel.app` (mismo Production). Moverlos a
