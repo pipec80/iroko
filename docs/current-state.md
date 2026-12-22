@@ -53,7 +53,12 @@ pruebas en la migración `20261222190000_billing_audit_closeout.sql` y su códig
   puede leer nunca equivale a "sin límite";
 - se retiraron `get_plan_provider_id` y `get_account_id_by_external_subscription`,
   sin consumidores, y el permiso de ejecutar la función del disparador de precios;
+- el servidor ya puede leer el titular y su consentimiento de analítica
+  (`20261222200000_billing_activation_reader_grants.sql`): la nube negaba esas
+  lecturas y las activaciones de Mercado Pago no llegaban a PostHog;
 - los siete correos de seguridad de Supabase usan español neutro.
+
+La protección de contraseñas filtradas de Supabase sigue apagada: exige el plan Pro.
 
 El reemplazo de una compra abandonada está probado con simulaciones, no con
 Mercado Pago real `[NO VERIFICADO]`.

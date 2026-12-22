@@ -34,11 +34,17 @@ async function hasAnalyticsConsent(distinctId: string): Promise<boolean> {
   if (cookieConsent) return cookieConsent.analytics;
 
   const admin = createAdminClient();
-  const { data } = await admin
+  const { data, error } = await admin
     .from('profiles')
     .select('analytics_consent')
     .eq('id', distinctId)
     .maybeSingle();
+  if (error) {
+    logger.error(
+      { action: 'analytics.consent_read_failed', userId: distinctId },
+      `analytics_consent_read_failed:${error.code}`,
+    );
+  }
   return data?.analytics_consent ?? false;
 }
 

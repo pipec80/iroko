@@ -2593,7 +2593,7 @@ GRANT ALL ON FUNCTION "public"."revoke_my_session"("p_session_id" "uuid") TO "se
 
 GRANT MAINTAIN ON TABLE "public"."profiles" TO "anon";
 GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."profiles" TO "authenticated";
-GRANT ALL ON TABLE "public"."profiles" TO "service_role";
+GRANT SELECT ("id", "analytics_consent") ON TABLE "public"."profiles" TO "service_role";
 
 
 
@@ -2608,7 +2608,7 @@ GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."accounts" TO "auth
 
 
 GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."accounts_memberships" TO "authenticated";
-GRANT ALL ON TABLE "public"."accounts_memberships" TO "service_role";
+GRANT SELECT ("account_id", "user_id", "role") ON TABLE "public"."accounts_memberships" TO "service_role";
 GRANT SELECT ON TABLE "public"."accounts_memberships" TO "supabase_auth_admin";
 
 
