@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const sentry = vi.hoisted(() => ({
   init: vi.fn(),
   replayIntegration: vi.fn(),
+  pinoIntegration: vi.fn((options: unknown) => ({ name: 'Pino', options })),
   captureRouterTransitionStart: vi.fn(),
 }));
 vi.mock('@sentry/nextjs', () => sentry);
@@ -47,5 +48,21 @@ describe('Sentry release tagging (O2T-05)', () => {
     vi.stubEnv('VERCEL_GIT_COMMIT_SHA', absentEnvironmentValue);
     await import('../../../sentry.server.config');
     expect(initOptions().release).toBeUndefined();
+  });
+});
+
+describe('Sentry billing logs', () => {
+  it('forwards pino logs from the server through the billing-only filter', async () => {
+    const { selectServerLog } = await import('../sentry-filters');
+    await import('../../../sentry.server.config');
+
+    const options = sentry.init.mock.calls[0]?.[0] as {
+      integrations: { name: string }[];
+      beforeSendLog: unknown;
+    };
+    expect(options.integrations).toEqual([
+      { name: 'Pino', options: { log: { levels: ['info', 'warn', 'error', 'fatal'] } } },
+    ]);
+    expect(options.beforeSendLog).toBe(selectServerLog);
   });
 });

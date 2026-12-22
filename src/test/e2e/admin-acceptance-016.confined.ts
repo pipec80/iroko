@@ -99,7 +99,7 @@ test('shows a generic admin error for an unknown database failure and recovers a
     await page.goto('/es/dashboard/admin/announcements');
     const form = page.locator('form').filter({ has: page.locator('#announcement-title') });
     await form.getByRole('button', { name: /publicar/i }).click();
-    await expect(form.getByRole('alert')).toHaveText('Revisá los datos del formulario.');
+    await expect(form.getByRole('alert')).toHaveText('Revisa los datos del formulario.');
 
     // Only this UUID-marked fixture fails; existing announcements and other
     // callers retain their normal behavior. Creation is atomic and ownership
@@ -120,8 +120,8 @@ test('shows a generic admin error for an unknown database failure and recovers a
     ownsTrigger = true;
     await page.locator('#announcement-title').fill(title);
     await form.getByRole('button', { name: /publicar/i }).click();
-    await expect(form.getByRole('alert')).toHaveText('Ocurrió un error. Intentá de nuevo.');
-    await expect(form.getByRole('alert')).not.toContainText('No tenés acceso');
+    await expect(form.getByRole('alert')).toHaveText('Ocurrió un error. Inténtalo de nuevo.');
+    await expect(form.getByRole('alert')).not.toContainText('No tienes acceso');
     expect(
       querySqlAsPostgres(
         `SELECT count(*) FROM public.announcements WHERE title='${title}' AND created_by='${adminId}'`,

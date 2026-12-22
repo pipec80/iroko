@@ -9,7 +9,12 @@ import { captureServer } from '@/lib/analytics/server';
 import { readBillingCatalog } from '@/lib/billing/public-catalog';
 import { getPaymentProvider } from '@/lib/billing/registry';
 import { mapBillingPaymentHealth, type BillingPaymentHealth } from '@/lib/billing/payment-health';
-import { cancelBillingSubscription, startBillingCheckout } from '@/lib/billing/service';
+import {
+  cancelBillingSubscription,
+  changeBillingPlan,
+  getBillingPaymentMethodUrl,
+  startBillingCheckout,
+} from '@/lib/billing/service';
 import { signMockPayload, verifyMockPayload } from '@/lib/billing/signing';
 import { mockCheckoutSchema } from '@/lib/billing/mock-schemas';
 import { isMockBillingAllowed } from '@/lib/billing/mock-policy';
@@ -55,6 +60,9 @@ export interface BillingOverview {
   trialEnd: string | null;
   provider: string;
   externalSubscriptionId: string | null;
+  /** Plan that starts with the next charge; null when no change is scheduled. */
+  pendingPlanSlug: string | null;
+  pendingPlanName: string | null;
   capabilities: ProviderCapabilities;
 }
 
@@ -85,6 +93,8 @@ export interface Invoice {
   hostedUrl: string | null;
   pdfUrl: string | null;
   createdAt: string;
+  /** Provider's number for the successful payment; null while nothing was paid. */
+  paymentReference: string | null;
 }
 
 export interface InvoicesPage {
@@ -101,6 +111,8 @@ const checkoutSchema = z.object({
   planSlug: z.enum(['pro', 'scale']),
   interval: z.enum(['month', 'year']),
 });
+
+const planChangeSchema = checkoutSchema.pick({ planSlug: true });
 
 const checkoutConfirmationSchema = z.object({
   externalSubscriptionId: z.string().trim().min(1).max(255),
@@ -214,6 +226,11 @@ export const confirmMockCheckout = withServerAction(async function confirmMockCh
   return { data: { redirectUrl: token.successUrl } };
 });
 
+/** Keeps database details out of the browser. */
+function publicReadError(error: { message: string }): 'not_authorized' | 'fetch_failed' {
+  return error.message === 'not_authorized' ? 'not_authorized' : 'fetch_failed';
+}
+
 /** Cancela inmediatamente o al cierre del período, según la capacidad del proveedor. */
 export const cancelSubscription = withServerAction(async function cancelSubscription(
   input: { timing?: 'immediate' | 'period_end' } = {},
@@ -235,7 +252,7 @@ export const cancelSubscription = withServerAction(async function cancelSubscrip
   const { data: overview, error } = await supabase.rpc('get_billing_overview', {
     p_account_id: accountId,
   });
-  if (error) return { data: null, error: error.message ?? 'fetch_failed' };
+  if (error) return { data: null, error: publicReadError(error) };
   const current = overview?.[0];
   if (!current) return { data: null, error: 'no_subscription' };
 
@@ -303,6 +320,54 @@ export const cancelSubscription = withServerAction(async function cancelSubscrip
   return { data: true };
 });
 
+/** Runs an owner operation on the active subscription and hides provider error details. */
+async function manageSubscription<T>(
+  action: string,
+  run: (accountId: string) => Promise<T>,
+): Promise<ActionResult<T>> {
+  if (!appConfig.features.billing) return { data: null, error: 'module_disabled' };
+  const accountId = await getActiveAccountId();
+  if (!accountId) return { data: null, error: 'no_account' };
+
+  try {
+    return { data: await run(accountId) };
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : 'operation_failed';
+    if (message === 'not_authorized') return { data: null, error: message };
+    if (message === 'billing_subscription_not_found') {
+      return { data: null, error: 'no_subscription' };
+    }
+    if (message === 'billing_subscription_not_active') {
+      return { data: null, error: 'subscription_not_active' };
+    }
+    if (message.startsWith('billing_capability_not_supported:')) {
+      return { data: null, error: 'not_supported' };
+    }
+    logger.error({ action, accountId }, message);
+    return { data: null, error: 'operation_failed' };
+  }
+}
+
+/** Devuelve la página del proveedor donde el titular cambia la tarjeta. */
+export const startPaymentMethodUpdate = withServerAction(
+  async function startPaymentMethodUpdate(): Promise<ActionResult<{ url: string }>> {
+    return manageSubscription('billing.payment_method_update', async (accountId) => ({
+      url: await getBillingPaymentMethodUrl({ accountId }),
+    }));
+  },
+);
+
+/** Programa el plan elegido para el próximo cobro; con el plan actual, deshace el cambio. */
+export const changePlan = withServerAction(async function changePlan(input: {
+  planSlug: string;
+}): Promise<ActionResult<'scheduled' | 'kept'>> {
+  const parsed = planChangeSchema.safeParse(input);
+  if (!parsed.success) return { data: null, error: 'validation_error' };
+  return manageSubscription('billing.plan_change', (accountId) =>
+    changeBillingPlan({ accountId, planSlug: parsed.data.planSlug }),
+  );
+});
+
 /** Planes activos + suscripción vigente (overview null si no es owner/admin). */
 export const getBillingData = withServerAction(async function getBillingData(): Promise<
   ActionResult<{
@@ -354,6 +419,8 @@ export const getBillingData = withServerAction(async function getBillingData(): 
         trialEnd: o.trial_end,
         provider: o.provider,
         externalSubscriptionId: o.external_subscription_id,
+        pendingPlanSlug: o.pending_plan_slug ?? null,
+        pendingPlanName: o.pending_plan_name ?? null,
         capabilities: getProviderCapabilities(o.provider),
       }
     : null;
@@ -425,7 +492,7 @@ export const listInvoices = withServerAction(async function listInvoices(input: 
     p_cursor_created_at: cursor?.createdAt ?? undefined,
     p_cursor_id: cursor?.id ?? undefined,
   });
-  if (error) return { data: null, error: error.message ?? 'fetch_failed' };
+  if (error) return { data: null, error: publicReadError(error) };
 
   const entries: Invoice[] = (data ?? []).map((row) => ({
     id: row.id,
@@ -437,6 +504,7 @@ export const listInvoices = withServerAction(async function listInvoices(input: 
     hostedUrl: row.hosted_url,
     pdfUrl: row.pdf_url,
     createdAt: row.created_at,
+    paymentReference: row.payment_reference ?? null,
   }));
   const last = entries.at(-1);
   const nextCursor =

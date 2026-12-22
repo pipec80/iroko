@@ -74,8 +74,8 @@ SELECT results_eq(
     '00000000-0000-0000-0000-000000003610',
     (SELECT id FROM billing.plans WHERE slug = 'scale' AND "interval" = 'month'),
     'mercadopago') $$,
-  $$ VALUES ('needs_review'::text) $$,
-  'a different plan never replaces the open intent'
+  $$ VALUES ('processing'::text) $$,
+  'a different plan waits while the open intent is being created'
 );
 
 SELECT lives_ok(
@@ -248,7 +248,7 @@ SELECT results_eq(
     (SELECT id FROM billing.plans WHERE slug = 'scale' AND "interval" = 'month'),
     'mercadopago') $$,
   $$ VALUES ('needs_review'::text) $$,
-  'unknown outcome never authorizes another POST'
+  'a recent unknown outcome never authorizes another POST'
 );
 
 INSERT INTO public.accounts (id, type, name, slug, created_by)

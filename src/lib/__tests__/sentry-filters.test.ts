@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import type { ErrorEvent } from '@sentry/nextjs';
+import type { ErrorEvent, Log } from '@sentry/nextjs';
 
-import { shouldFilterClientEvent, shouldFilterServerEvent } from '../sentry-filters';
+import {
+  selectServerLog,
+  shouldFilterClientEvent,
+  shouldFilterServerEvent,
+} from '../sentry-filters';
 
 function eventWithMessage(message: string): ErrorEvent {
   return { exception: { values: [{ value: message }] } } as ErrorEvent;
@@ -58,5 +62,40 @@ describe('shouldFilterServerEvent', () => {
 
   it('does not filter an actionable server error', () => {
     expect(shouldFilterServerEvent(eventWithMessage('Error: RPC connection refused'))).toBe(false);
+  });
+});
+
+describe('selectServerLog', () => {
+  function log(message: string, attributes: Record<string, unknown>): Log {
+    return { level: 'info', message, attributes };
+  }
+
+  it('keeps logs whose action belongs to billing', () => {
+    const entry = log('Billing webhook received', { action: 'billing.webhook.received' });
+    expect(selectServerLog(entry)).toEqual(entry);
+  });
+
+  it.each([{}, { action: 'auth.login' }, { action: 'billingual.import' }])(
+    'drops logs outside billing: %o',
+    (attributes) => {
+      expect(selectServerLog(log('other', attributes))).toBeNull();
+    },
+  );
+
+  it('masks emails in the message and in every text attribute', () => {
+    const selected = selectServerLog(
+      log('rejected for buyer@example.com', {
+        action: 'billing.checkout.rejected',
+        reason: 'mercadopago_post_failed_400:payer buyer@example.com is invalid',
+        status: 400,
+      }),
+    );
+
+    expect(JSON.stringify(selected)).not.toContain('buyer@example.com');
+    expect(selected?.attributes).toEqual({
+      action: 'billing.checkout.rejected',
+      reason: 'mercadopago_post_failed_400:payer [email] is invalid',
+      status: 400,
+    });
   });
 });

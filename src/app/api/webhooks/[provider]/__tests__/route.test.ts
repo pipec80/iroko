@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ handle: vi.fn() }));
+const mocks = vi.hoisted(() => ({ handle: vi.fn(), warn: vi.fn() }));
 
 vi.mock('@/lib/billing/webhook-handler', () => ({ handleProviderWebhook: mocks.handle }));
+
+vi.mock('@/lib/logger', () => ({ logger: { warn: mocks.warn } }));
 
 import { POST } from '../route';
 
@@ -30,5 +32,21 @@ describe('POST /api/webhooks/[provider]', () => {
     mocks.handle.mockResolvedValue({ status: 400, body: { error: 'invalid_signature' } });
     const res = await POST(req('{}'), { params: Promise.resolve({ provider: 'mock' }) });
     expect(res.status).toBe(400);
+  });
+
+  it.each([
+    ['a missing id', '{"type":"payment"}', undefined, 0],
+    ['a usable id', '{"id":123}', '123', 0],
+    ['an id too large to read exactly', '{"id":123456789012345678901}', undefined, 1],
+  ])('tells apart %s', async (_name, body, webhookId, warnings) => {
+    mocks.handle.mockResolvedValue({ status: 200, body: {} });
+    await POST(req(body), { params: Promise.resolve({ provider: 'mercadopago' }) });
+    expect(mocks.handle).toHaveBeenCalledWith(
+      'mercadopago',
+      body,
+      expect.any(String),
+      expect.objectContaining({ webhookId }),
+    );
+    expect(mocks.warn).toHaveBeenCalledTimes(warnings);
   });
 });

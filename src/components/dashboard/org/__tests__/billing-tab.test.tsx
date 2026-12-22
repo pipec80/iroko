@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   getCheckoutConfirmation: vi.fn(),
   startCheckout: vi.fn(),
   cancelSubscription: vi.fn(),
+  changePlan: vi.fn(),
+  startPaymentMethodUpdate: vi.fn(),
   listInvoices: vi.fn(),
   track: vi.fn(),
   searchParams: new URLSearchParams(),
@@ -19,6 +21,8 @@ vi.mock('@/app/[locale]/dashboard/billing/actions', () => ({
   getCheckoutConfirmation: mocks.getCheckoutConfirmation,
   startCheckout: mocks.startCheckout,
   cancelSubscription: mocks.cancelSubscription,
+  changePlan: mocks.changePlan,
+  startPaymentMethodUpdate: mocks.startPaymentMethodUpdate,
   listInvoices: mocks.listInvoices,
 }));
 
@@ -68,6 +72,8 @@ const ACTIVE_PRO_OVERVIEW = {
   trialEnd: null,
   provider: 'mercadopago',
   externalSubscriptionId: 'preapproval_1',
+  pendingPlanSlug: null,
+  pendingPlanName: null,
   capabilities: NO_CAPABILITIES,
 };
 
@@ -157,6 +163,62 @@ describe('BillingTab — role-awareness', () => {
     expect(screen.queryByTestId('cancel-immediately')).toBeNull();
   });
 
+  it.each([
+    {
+      name: 'the payment number when the provider gives no document',
+      invoice: { hostedUrl: null, paymentReference: '196766278456' },
+      text: 'Operación 196766278456',
+      href: null,
+    },
+    {
+      name: 'the document link when the provider gives one',
+      invoice: { hostedUrl: 'https://provider.test/receipt', paymentReference: '196766278456' },
+      text: 'PDF',
+      href: 'https://provider.test/receipt',
+    },
+    {
+      name: 'a dash when there is neither',
+      invoice: { hostedUrl: null, paymentReference: null },
+      text: '—',
+      href: null,
+    },
+  ])('shows $name in the receipt column', async ({ invoice, text, href }) => {
+    mocks.getBillingData.mockResolvedValue({
+      data: { plans: [PLAN_FREE, PLAN_PRO], overview: ACTIVE_PRO_OVERVIEW },
+    });
+    mocks.listInvoices.mockResolvedValue({
+      data: {
+        entries: [
+          {
+            id: 'inv-1',
+            number: null,
+            status: 'paid',
+            currency: 'CLP',
+            total: 19990,
+            amountPaid: 19990,
+            pdfUrl: null,
+            createdAt: '2026-12-22T01:27:17.000Z',
+            ...invoice,
+          },
+        ],
+        nextCursor: null,
+      },
+    });
+    renderBillingTab('owner');
+
+    await screen.findByRole('columnheader', { name: 'Comprobante' });
+    const receipt = screen.getByRole('cell', { name: text });
+    expect(within(receipt).queryByRole('link')?.getAttribute('href') ?? null).toBe(href);
+  });
+
+  it('says before paying that a paid plan is charged every month until canceled', async () => {
+    renderBillingTab('owner');
+    const card = await waitFor(() => screen.getByTestId('plan-card-pro'));
+    expect(within(card).getByText('Se cobra cada mes hasta que canceles.')).toBeDefined();
+    const freeCard = screen.getByTestId('plan-card-free');
+    expect(within(freeCard).queryByText(/Se cobra cada/)).toBeNull();
+  });
+
   it('should disable the subscribe button for a viewer', async () => {
     renderBillingTab('viewer');
     const button = await waitFor(() => screen.getByTestId('subscribe-pro'));
@@ -223,7 +285,7 @@ describe('BillingTab — role-awareness', () => {
     ['processing', 'El checkout ya se está procesando. Vuelve a comprobar en unos instantes.'],
     [
       'needs_review',
-      'No pudimos confirmar si Mercado Pago creó el checkout. No vuelvas a intentarlo; revisaremos el estado.',
+      'No pudimos confirmar si Mercado Pago creó el checkout. No se hará ningún cobro sin tu autorización. Vuelve a intentarlo en 30 minutos.',
     ],
   ] as const)('shows the durable %s checkout state without redirecting', async (kind, message) => {
     mocks.startCheckout.mockResolvedValue({ data: { kind, intentId: 'intent-123' } });
@@ -376,6 +438,7 @@ describe('BillingTab — role-awareness', () => {
     await waitFor(() =>
       expect(screen.getByText('La suscripción no pudo confirmarse.')).toBeDefined(),
     );
+    expect(screen.getByTestId('subscribe-pro')).toHaveProperty('disabled', false);
     expect(mocks.replace).not.toHaveBeenCalled();
   });
 
@@ -396,6 +459,7 @@ describe('BillingTab — role-awareness', () => {
         screen.getByText('No encontramos esta suscripción en la cuenta activa.'),
       ).toBeDefined(),
     );
+    expect(screen.getByTestId('subscribe-pro')).toHaveProperty('disabled', false);
     expect(mocks.replace).not.toHaveBeenCalled();
   });
 
@@ -408,6 +472,126 @@ describe('BillingTab — role-awareness', () => {
 
     const button = await waitFor(() => screen.getByTestId('subscribe-pro'));
     expect(button).toHaveProperty('disabled', true);
+  });
+
+  describe('managing a Mercado Pago subscription', () => {
+    const PLAN_SCALE = { ...PLAN_FREE, slug: 'scale', name: 'Max', price: 9900 };
+    const MANAGEABLE = {
+      ...ACTIVE_PRO_OVERVIEW,
+      capabilities: {
+        ...NO_CAPABILITIES,
+        cancelImmediately: true,
+        updatePaymentMethod: true,
+        changePlan: true,
+      },
+    };
+
+    function showOverview(overview: object) {
+      mocks.getBillingData.mockResolvedValue({
+        data: { plans: [PLAN_FREE, PLAN_PRO, PLAN_SCALE], overview },
+      });
+    }
+
+    it('explains a paused subscription and only lets the owner cancel it', async () => {
+      showOverview({ ...MANAGEABLE, status: 'paused' });
+
+      renderBillingTab('owner');
+
+      const panel = await waitFor(() => screen.getByTestId('current-plan'));
+      expect(within(panel).getByText(/Pausada/)).toBeDefined();
+      expect(within(panel).getByTestId('paused-detail')).toBeDefined();
+      expect(within(panel).queryByText(/Se renueva el/)).toBeNull();
+      expect(within(panel).getByTestId('cancel-immediately')).toBeDefined();
+      expect(within(panel).queryByTestId('update-payment-method')).toBeNull();
+      expect(screen.getByTestId('subscribe-pro')).toHaveProperty('disabled', true);
+      expect(screen.getByTestId('subscribe-scale')).toHaveProperty('disabled', true);
+      expect(screen.getByTestId('plan-badge-free')).toBeDefined();
+      expect(screen.queryByTestId('plan-badge-pro')).toBeNull();
+    });
+
+    it('asks the server for the card page', async () => {
+      showOverview(MANAGEABLE);
+      mocks.startPaymentMethodUpdate.mockResolvedValue({ data: null, error: 'operation_failed' });
+
+      renderBillingTab('owner');
+      fireEvent.click(await waitFor(() => screen.getByTestId('update-payment-method')));
+
+      await waitFor(() =>
+        expect(
+          screen.getByText('No se pudo abrir Mercado Pago. Inténtalo de nuevo.'),
+        ).toBeDefined(),
+      );
+      expect(mocks.startPaymentMethodUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it('changes plan only after the owner confirms the new price', async () => {
+      showOverview(MANAGEABLE);
+      mocks.changePlan.mockResolvedValue({ data: 'scheduled' });
+
+      const { client } = renderBillingTab('owner');
+      const invalidate = vi.spyOn(client, 'invalidateQueries');
+      const button = await waitFor(() => screen.getByTestId('subscribe-scale'));
+      expect(button.textContent).toBe('Cambiar a este plan');
+      fireEvent.click(button);
+
+      const dialog = await waitFor(() => screen.getByRole('dialog'));
+      expect(dialog.textContent).toContain('Max');
+      expect(dialog.textContent).toContain('99');
+      expect(mocks.changePlan).not.toHaveBeenCalled();
+      expect(mocks.startCheckout).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByTestId('plan-change-confirm'));
+      await waitFor(() => expect(mocks.changePlan).toHaveBeenCalledWith({ planSlug: 'scale' }));
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['billing', 'data', 'account-1'] });
+      await waitFor(() => expect(screen.queryByTestId('plan-change-confirm')).toBeNull());
+    });
+
+    it('shows a scheduled change and lets the owner undo it', async () => {
+      showOverview({ ...MANAGEABLE, pendingPlanSlug: 'scale', pendingPlanName: 'Max' });
+      mocks.changePlan.mockResolvedValue({ data: 'kept' });
+
+      renderBillingTab('owner');
+
+      const notice = await waitFor(() => screen.getByTestId('plan-change-scheduled'));
+      expect(notice.textContent).toContain('Max');
+      expect(screen.getByTestId('subscribe-scale')).toHaveProperty('disabled', true);
+      expect(screen.getByTestId('subscribe-scale').textContent).toBe('Cambio programado');
+
+      fireEvent.click(screen.getByTestId('plan-change-undo'));
+      await waitFor(() => expect(mocks.changePlan).toHaveBeenCalledWith({ planSlug: 'pro' }));
+    });
+
+    it('does not offer a second plan change until the scheduled one is undone', async () => {
+      showOverview({ ...MANAGEABLE, pendingPlanSlug: 'starter', pendingPlanName: 'Starter' });
+
+      renderBillingTab('owner');
+
+      const button = await waitFor(() => screen.getByTestId('subscribe-scale'));
+      expect(button).toHaveProperty('disabled', true);
+      expect(button.textContent).toBe('Cambiar a este plan');
+      expect(screen.getByTestId('plan-change-undo')).toBeDefined();
+    });
+
+    it('says when a plan change fails', async () => {
+      showOverview(MANAGEABLE);
+      mocks.changePlan.mockResolvedValue({ data: null, error: 'operation_failed' });
+
+      renderBillingTab('owner');
+      fireEvent.click(await waitFor(() => screen.getByTestId('subscribe-scale')));
+      fireEvent.click(await waitFor(() => screen.getByTestId('plan-change-confirm')));
+
+      await waitFor(() => expect(screen.getByTestId('plan-change-error')).toBeDefined());
+    });
+
+    it('does not let an admin change the plan or the card', async () => {
+      showOverview(MANAGEABLE);
+
+      renderBillingTab('admin');
+
+      const button = await waitFor(() => screen.getByTestId('subscribe-scale'));
+      expect(button).toHaveProperty('disabled', true);
+      expect(screen.queryByTestId('update-payment-method')).toBeNull();
+    });
   });
 
   it('hides unsupported cancellation actions from provider capabilities', async () => {
@@ -465,6 +649,67 @@ describe('BillingTab — role-awareness', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['billing', 'data', 'account-1'] });
     // The dialog closes itself once the mutation confirms.
     await waitFor(() => expect(screen.queryByTestId('cancel-dialog-confirm')).toBeNull());
+  });
+
+  it('reads the plan again when the checkout was already accepted', async () => {
+    mocks.startCheckout.mockResolvedValue({ data: { kind: 'processing', intentId: 'intent-1' } });
+    const { client } = renderBillingTab('owner');
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    fireEvent.click(await waitFor(() => screen.getByTestId('subscribe-pro')));
+
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['billing', 'data', 'account-1'] }),
+    );
+  });
+
+  it('does not ask to fix a payment of a canceled subscription', async () => {
+    const paymentHealth = {
+      state: 'attention_required',
+      lastAttemptAt: '2026-12-22T00:00:00Z',
+      lastFailureCode: null,
+    };
+    const dataFor = (status: string) => ({
+      data: {
+        plans: [PLAN_FREE, PLAN_PRO],
+        overview: { ...ACTIVE_PRO_OVERVIEW, status },
+        paymentHealth,
+      },
+    });
+    mocks.getBillingData.mockResolvedValue(dataFor('active'));
+    const { unmount } = renderBillingTab('owner');
+    await waitFor(() => expect(screen.getByText('El pago requiere atención')).toBeDefined());
+    unmount();
+
+    mocks.getBillingData.mockResolvedValue(dataFor('canceled'));
+    renderBillingTab('owner');
+    await waitFor(() => expect(screen.getByTestId('current-plan')).toBeDefined());
+    expect(screen.queryByText('El pago requiere atención')).toBeNull();
+  });
+
+  it('explains inside the dialog that the cancellation failed', async () => {
+    mocks.getBillingData.mockResolvedValue({
+      data: {
+        plans: [PLAN_FREE, PLAN_PRO],
+        overview: {
+          ...ACTIVE_PRO_OVERVIEW,
+          capabilities: { ...NO_CAPABILITIES, cancelImmediately: true },
+        },
+      },
+    });
+    mocks.cancelSubscription.mockResolvedValue({ data: null, error: 'cancel_failed' });
+
+    renderBillingTab('owner');
+
+    fireEvent.click(await waitFor(() => screen.getByTestId('cancel-immediately')));
+    fireEvent.click(await waitFor(() => screen.getByTestId('cancel-dialog-confirm')));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('cancel-error').textContent).toBe(
+        'No pudimos confirmar la cancelación. Revisa el estado de tu suscripción antes de intentarlo de nuevo.',
+      ),
+    );
+    expect(screen.getByTestId('cancel-dialog-confirm')).toBeDefined();
   });
 
   it('shows a loading state on the confirm dialog while the cancellation is in flight', async () => {

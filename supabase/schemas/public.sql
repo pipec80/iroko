@@ -485,7 +485,7 @@ BEGIN
           AND s.current_period_end > now()
         )
       )
-    ORDER BY s.created_at DESC
+    ORDER BY (s.status = 'canceled'), s.created_at DESC
     LIMIT 1;
 END;
 $$;
@@ -537,7 +537,7 @@ ALTER FUNCTION "public"."get_account_entitlements"("p_account_id" "uuid") OWNER 
 COMMENT ON FUNCTION "public"."get_account_entitlements"("p_account_id" "uuid") IS 'Features+limits del plan efectivo de la cuenta (F2-2A-core). Fallback a Free sin suscripción. Callable por cualquier miembro: gobierna uso, no administración. Delega en private.get_account_plan_row (3H-1.5).';
 
 
-CREATE OR REPLACE FUNCTION "public"."get_billing_overview"("p_account_id" "uuid") RETURNS TABLE("plan_slug" "text", "plan_name" "text", "plan_interval" "billing"."plan_interval", "status" "billing"."subscription_status", "current_period_end" timestamp with time zone, "cancel_at_period_end" boolean, "trial_end" timestamp with time zone, "provider" "text", "external_subscription_id" "text")
+CREATE OR REPLACE FUNCTION "public"."get_billing_overview"("p_account_id" "uuid") RETURNS TABLE("plan_slug" "text", "plan_name" "text", "plan_interval" "billing"."plan_interval", "status" "billing"."subscription_status", "current_period_end" timestamp with time zone, "cancel_at_period_end" boolean, "trial_end" timestamp with time zone, "provider" "text", "external_subscription_id" "text", "pending_plan_slug" "text", "pending_plan_name" "text")
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
@@ -545,20 +545,29 @@ BEGIN
   PERFORM private.assert_account_admin(p_account_id);
   RETURN QUERY
   SELECT p.slug, p.name, p."interval", s.status, s.current_period_end,
-         s.cancel_at_period_end, s.trial_end, s.provider, s.external_subscription_id
+         s.cancel_at_period_end, s.trial_end, s.provider, s.external_subscription_id,
+         pending.slug, pending.name
   FROM billing.subscriptions s
   JOIN billing.customers c ON c.id = s.customer_id
   JOIN billing.plans p ON p.id = s.plan_id
+  LEFT JOIN billing.plans pending ON pending.id = s.pending_plan_id
   WHERE c.account_id = p_account_id
     AND (
-      s.status IN ('active', 'trialing')
+      s.status IN ('active', 'trialing', 'past_due', 'paused')
       OR (
         s.status = 'canceled'
         AND s.current_period_end IS NOT NULL
         AND s.current_period_end > now()
       )
     )
-  ORDER BY s.created_at DESC
+  -- Paid access first, then subscriptions that can still charge, then canceled ones.
+  ORDER BY
+    CASE
+      WHEN s.status IN ('active', 'trialing') THEN 0
+      WHEN s.status IN ('past_due', 'paused') THEN 1
+      ELSE 2
+    END,
+    s.created_at DESC
   LIMIT 1;
 END;
 $$;
@@ -567,7 +576,7 @@ $$;
 ALTER FUNCTION "public"."get_billing_overview"("p_account_id" "uuid") OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "public"."get_billing_overview"("p_account_id" "uuid") IS 'Owner/admin billing summary, including provider identity and canceled access through a verified future period end.';
+COMMENT ON FUNCTION "public"."get_billing_overview"("p_account_id" "uuid") IS 'Owner/admin billing summary: provider identity, scheduled plan change, canceled access through a verified future period end, and past_due/paused subscriptions, which grant no access but can still charge.';
 
 
 CREATE OR REPLACE FUNCTION "public"."get_billing_payment_health"("p_account_id" "uuid") RETURNS TABLE("state" "text", "last_attempt_at" timestamp with time zone, "last_failure_code" "text")
@@ -585,7 +594,17 @@ BEGIN
     WHERE customer.account_id = p_account_id
       AND customer.provider = 'mercadopago'
       AND subscription.provider = 'mercadopago'
-    ORDER BY subscription.created_at DESC,
+      -- The same subscription that get_billing_overview() shows.
+      AND (
+        subscription.status IN ('active', 'trialing', 'past_due', 'paused')
+        OR (subscription.status = 'canceled' AND subscription.current_period_end > now())
+      )
+    ORDER BY CASE
+               WHEN subscription.status IN ('active', 'trialing') THEN 0
+               WHEN subscription.status IN ('past_due', 'paused') THEN 1
+               ELSE 2
+             END,
+             subscription.created_at DESC,
              subscription.updated_at DESC,
              subscription.id DESC
     LIMIT 1
@@ -628,52 +647,6 @@ ALTER FUNCTION "public"."get_billing_payment_health"("p_account_id" "uuid") OWNE
 
 
 COMMENT ON FUNCTION "public"."get_billing_payment_health"("p_account_id" "uuid") IS 'Owner/admin payment-health signal derived from the latest Mercado Pago attempt. Returns exactly one bounded row and never exposes provider metadata or messages.';
-
-
-CREATE OR REPLACE FUNCTION "public"."get_plan_provider_id"("p_slug" "text", "p_interval" "billing"."plan_interval", "p_provider" "text") RETURNS "text"
-    LANGUAGE "sql" STABLE SECURITY DEFINER
-    SET "search_path" TO ''
-    AS $$
-  SELECT provider_ids->>p_provider
-  FROM billing.plans
-  WHERE slug = p_slug AND "interval" = p_interval
-  LIMIT 1;
-$$;
-
-
-ALTER FUNCTION "public"."get_plan_provider_id"("p_slug" "text", "p_interval" "billing"."plan_interval", "p_provider" "text") OWNER TO "postgres";
-
-
-COMMENT ON FUNCTION "public"."get_plan_provider_id"("p_slug" "text", "p_interval" "billing"."plan_interval", "p_provider" "text") IS 'Resuelve el ID específico del proveedor (price_id de Stripe, preapproval_plan_id de MercadoPago) para un plan+interval. Lectura pública de metadata de planes (F2-2A-providers).';
-
-
-CREATE OR REPLACE FUNCTION "public"."get_account_id_by_external_subscription"("p_external_subscription_id" "text") RETURNS "uuid"
-    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
-    SET "search_path" TO ''
-    AS $$
-DECLARE
-  v_account_id uuid;
-BEGIN
-  SELECT c.account_id INTO v_account_id
-  FROM billing.subscriptions s
-  JOIN billing.customers c ON c.id = s.customer_id
-  WHERE s.external_subscription_id = p_external_subscription_id
-  LIMIT 1;
-
-  IF v_account_id IS NULL THEN
-    RETURN NULL;
-  END IF;
-
-  PERFORM private.assert_account_admin(v_account_id);
-  RETURN v_account_id;
-END;
-$$;
-
-
-ALTER FUNCTION "public"."get_account_id_by_external_subscription"("p_external_subscription_id" "text") OWNER TO "postgres";
-
-
-COMMENT ON FUNCTION "public"."get_account_id_by_external_subscription"("p_external_subscription_id" "text") IS 'Resuelve accountId a partir del id de suscripción del proveedor para cancelación diferida. Solo owner/admin de la cuenta; NULL si no hay match.';
 
 
 CREATE OR REPLACE FUNCTION "public"."broadcast_alert_email"("p_subject" "text", "p_body" "text") RETURNS integer
@@ -719,7 +692,7 @@ ALTER FUNCTION "public"."broadcast_alert_email"("p_subject" "text", "p_body" "te
 COMMENT ON FUNCTION "public"."broadcast_alert_email"("p_subject" "text", "p_body" "text") IS 'Encola un email de alerta en pgmq.email_queue para cada owner de cuenta (F2-2F). Gateado a platform_admin (F3-C6).';
 
 
-CREATE OR REPLACE FUNCTION "public"."list_account_invoices"("p_account_id" "uuid", "p_limit" integer DEFAULT 10, "p_cursor_created_at" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_cursor_id" "uuid" DEFAULT NULL::"uuid") RETURNS TABLE("id" "uuid", "number" "text", "status" "billing"."invoice_status", "currency" character, "total" integer, "amount_paid" integer, "hosted_url" "text", "pdf_url" "text", "created_at" timestamp with time zone)
+CREATE OR REPLACE FUNCTION "public"."list_account_invoices"("p_account_id" "uuid", "p_limit" integer DEFAULT 10, "p_cursor_created_at" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_cursor_id" "uuid" DEFAULT NULL::"uuid") RETURNS TABLE("id" "uuid", "number" "text", "status" "billing"."invoice_status", "currency" character, "total" integer, "amount_paid" integer, "hosted_url" "text", "pdf_url" "text", "created_at" timestamp with time zone, "payment_reference" "text")
     LANGUAGE "plpgsql" VOLATILE SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
@@ -730,7 +703,16 @@ BEGIN
   PERFORM private.assert_account_admin(p_account_id);
   RETURN QUERY
   SELECT i.id, i.number, i.status, i.currency, i.total, i.amount_paid,
-         i.hosted_url, i.pdf_url, i.created_at
+         i.hosted_url, i.pdf_url, i.created_at,
+         (
+           SELECT attempt.external_payment_id
+           FROM billing.payment_attempts AS attempt
+           WHERE attempt.invoice_id = i.id
+             AND attempt.status IN ('paid', 'recovered')
+             AND attempt.external_payment_id IS NOT NULL
+           ORDER BY attempt.attempted_at DESC, attempt.id DESC
+           LIMIT 1
+         )
   FROM billing.invoices i
   JOIN billing.customers c ON c.id = i.customer_id
   WHERE c.account_id = p_account_id
@@ -748,7 +730,7 @@ $$;
 ALTER FUNCTION "public"."list_account_invoices"("p_account_id" "uuid", "p_limit" integer, "p_cursor_created_at" timestamp with time zone, "p_cursor_id" "uuid") OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "public"."list_account_invoices"("p_account_id" "uuid", "p_limit" integer, "p_cursor_created_at" timestamp with time zone, "p_cursor_id" "uuid") IS 'Facturas de la cuenta paginadas por keyset (owner/admin).';
+COMMENT ON FUNCTION "public"."list_account_invoices"("p_account_id" "uuid", "p_limit" integer, "p_cursor_created_at" timestamp with time zone, "p_cursor_id" "uuid") IS 'Facturas de la cuenta paginadas por keyset, con el número del pago aprobado (owner/admin).';
 
 
 CREATE OR REPLACE FUNCTION public.apply_subscription_created(
@@ -2505,13 +2487,9 @@ GRANT ALL ON FUNCTION "public"."get_billing_payment_health"("p_account_id" "uuid
 
 
 
-REVOKE ALL ON FUNCTION "public"."get_plan_provider_id"("p_slug" "text", "p_interval" "billing"."plan_interval", "p_provider" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."get_plan_provider_id"("p_slug" "text", "p_interval" "billing"."plan_interval", "p_provider" "text") TO "authenticated";
 
 
 
-REVOKE ALL ON FUNCTION "public"."get_account_id_by_external_subscription"("p_external_subscription_id" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."get_account_id_by_external_subscription"("p_external_subscription_id" "text") TO "authenticated";
 
 
 
@@ -2615,7 +2593,7 @@ GRANT ALL ON FUNCTION "public"."revoke_my_session"("p_session_id" "uuid") TO "se
 
 GRANT MAINTAIN ON TABLE "public"."profiles" TO "anon";
 GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."profiles" TO "authenticated";
-GRANT ALL ON TABLE "public"."profiles" TO "service_role";
+GRANT SELECT ("id", "analytics_consent") ON TABLE "public"."profiles" TO "service_role";
 
 
 
@@ -2630,7 +2608,7 @@ GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."accounts" TO "auth
 
 
 GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."accounts_memberships" TO "authenticated";
-GRANT ALL ON TABLE "public"."accounts_memberships" TO "service_role";
+GRANT SELECT ("account_id", "user_id", "role") ON TABLE "public"."accounts_memberships" TO "service_role";
 GRANT SELECT ON TABLE "public"."accounts_memberships" TO "supabase_auth_admin";
 
 
@@ -3486,7 +3464,8 @@ RETURNS TABLE(
   provider text,
   external_price_id text,
   amount integer,
-  currency char(3)
+  currency char(3),
+  plan_name text
 )
 LANGUAGE sql
 STABLE
@@ -3501,7 +3480,8 @@ AS $$
     provider_price.provider,
     provider_price.external_price_id,
     provider_price.amount,
-    provider_price.currency
+    provider_price.currency,
+    plan.name
   FROM billing.provider_prices AS provider_price
   INNER JOIN billing.plans AS plan ON plan.id = provider_price.plan_id
   WHERE plan.slug = p_plan_slug
@@ -3523,7 +3503,8 @@ CREATE OR REPLACE FUNCTION public.resolve_billing_plan_by_external_price(
 RETURNS TABLE(
   plan_id uuid,
   plan_slug text,
-  "interval" billing.plan_interval
+  "interval" billing.plan_interval,
+  plan_name text
 )
 LANGUAGE sql
 STABLE
@@ -3533,7 +3514,8 @@ AS $$
   SELECT
     provider_price.plan_id,
     plan.slug,
-    plan."interval"
+    plan."interval",
+    plan.name
   FROM billing.provider_prices AS provider_price
   INNER JOIN billing.plans AS plan ON plan.id = provider_price.plan_id
   WHERE provider_price.provider = p_provider
@@ -3877,7 +3859,17 @@ BEGIN
 
   UPDATE billing.subscriptions AS subscription
   SET plan_id = COALESCE(p_plan_id, plan_id),
-      status = p_status,
+      -- Notices can arrive late or together: a canceled subscription never comes back,
+      -- and a pending notice never undoes an authorization.
+      status = CASE
+        WHEN subscription.status = 'canceled' THEN subscription.status
+        WHEN p_status = 'incomplete' THEN subscription.status
+        ELSE p_status
+      END,
+      canceled_at = CASE
+        WHEN p_status = 'canceled' THEN COALESCE(subscription.canceled_at, now())
+        ELSE subscription.canceled_at
+      END,
       current_period_start = CASE
         WHEN p_current_period_start IS NOT NULL
           AND p_current_period_end IS NOT NULL
@@ -3957,7 +3949,7 @@ BEGIN
 
   UPDATE billing.subscriptions AS subscription
   SET status = 'canceled',
-      canceled_at = COALESCE(p_canceled_at, now()),
+      canceled_at = COALESCE(p_canceled_at, subscription.canceled_at, now()),
       current_period_end = CASE
         WHEN p_access_until IS NOT NULL
           AND (
@@ -4294,11 +4286,14 @@ GRANT EXECUTE ON FUNCTION public.get_billing_checkout_confirmation(uuid, text)
 -- Service-only durable checkout coordination.
 CREATE OR REPLACE FUNCTION public.reserve_billing_checkout(
   p_account_id uuid, p_plan_id uuid, p_provider text
-) RETURNS TABLE(action text, intent_id uuid, url text)
+) RETURNS TABLE(action text, intent_id uuid, url text, external_subscription_id text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_intent billing.checkout_intents%ROWTYPE;
   v_provider text := NULLIF(btrim(p_provider), '');
+  -- Mercado Pago cancels pending subscriptions after three months.
+  v_resume_window CONSTANT interval := interval '30 days';
+  v_unknown_outcome_window CONSTANT interval := interval '30 minutes';
 BEGIN
   IF v_provider IS NULL THEN RAISE EXCEPTION 'billing_provider_missing'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.accounts WHERE id = p_account_id) THEN
@@ -4308,35 +4303,117 @@ BEGIN
     RAISE EXCEPTION 'billing_plan_not_found';
   END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended(p_account_id::text || ':' || v_provider, 0));
-  SELECT * INTO v_intent FROM billing.checkout_intents
-  WHERE account_id = p_account_id AND provider = v_provider
-    AND status IN ('reserved', 'pending', 'needs_review')
-  ORDER BY created_at DESC LIMIT 1 FOR UPDATE;
+  -- A paused subscription grants no access but can resume charging.
+  IF EXISTS (
+    SELECT 1
+    FROM billing.subscriptions AS subscription
+    INNER JOIN billing.customers AS customer ON customer.id = subscription.customer_id
+    INNER JOIN billing.plans AS plan ON plan.id = subscription.plan_id
+    WHERE customer.account_id = p_account_id
+      AND plan.slug <> 'free'
+      AND subscription.status IN ('active', 'trialing', 'past_due', 'paused')
+  ) THEN
+    RAISE EXCEPTION 'active_paid_subscription_exists';
+  END IF;
+  SELECT * INTO v_intent FROM billing.checkout_intents AS intent
+  WHERE intent.account_id = p_account_id AND intent.provider = v_provider
+    AND intent.status IN ('reserved', 'pending', 'needs_review')
+  ORDER BY intent.created_at DESC LIMIT 1 FOR UPDATE;
   IF FOUND THEN
-    IF v_intent.plan_id <> p_plan_id THEN
-      RETURN QUERY SELECT 'needs_review'::text, v_intent.id, NULL::text;
-    ELSIF v_intent.status = 'pending' AND v_intent.checkout_url IS NOT NULL THEN
-      RETURN QUERY SELECT 'resume'::text, v_intent.id, v_intent.checkout_url;
-    ELSIF v_intent.status = 'reserved' AND v_intent.lease_expires_at IS NOT NULL
-      AND v_intent.lease_expires_at > now() THEN
-      RETURN QUERY SELECT 'processing'::text, v_intent.id, NULL::text;
-    ELSE
-      IF v_intent.status = 'reserved' THEN
-        UPDATE billing.checkout_intents SET status = 'needs_review', lease_expires_at = NULL,
-          failure_code = 'creation_lease_expired' WHERE id = v_intent.id;
+    IF v_intent.external_subscription_id IS NOT NULL THEN
+      IF v_intent.plan_id = p_plan_id AND v_intent.status = 'pending'
+        AND v_intent.checkout_url IS NOT NULL
+        AND v_intent.created_at > now() - v_resume_window THEN
+        RETURN QUERY SELECT 'resume'::text, v_intent.id, v_intent.checkout_url,
+          v_intent.external_subscription_id;
+      ELSE
+        -- The caller must cancel this unpaid subscription before reserving again.
+        RETURN QUERY SELECT 'replace'::text, v_intent.id, NULL::text,
+          v_intent.external_subscription_id;
       END IF;
-      RETURN QUERY SELECT 'needs_review'::text, v_intent.id, NULL::text;
+      RETURN;
     END IF;
-    RETURN;
+    IF v_intent.status = 'reserved' AND v_intent.lease_expires_at > now() THEN
+      RETURN QUERY SELECT 'processing'::text, v_intent.id, NULL::text, NULL::text;
+      RETURN;
+    END IF;
+    IF v_intent.created_at > now() - v_unknown_outcome_window THEN
+      UPDATE billing.checkout_intents AS intent
+      SET status = 'needs_review', lease_expires_at = NULL,
+        failure_code = 'creation_lease_expired'
+      WHERE intent.id = v_intent.id AND intent.status = 'reserved';
+      RETURN QUERY SELECT 'needs_review'::text, v_intent.id, NULL::text, NULL::text;
+      RETURN;
+    END IF;
+    -- Nobody received its payment page, so it can never charge.
+    UPDATE billing.checkout_intents AS intent
+    SET status = 'canceled', lease_expires_at = NULL, failure_code = 'creation_never_confirmed'
+    WHERE intent.id = v_intent.id;
   END IF;
   INSERT INTO billing.checkout_intents (
     account_id, plan_id, provider, status, lease_expires_at
   ) VALUES (
     p_account_id, p_plan_id, v_provider, 'reserved', now() + interval '2 minutes'
   ) RETURNING * INTO v_intent;
-  RETURN QUERY SELECT 'create'::text, v_intent.id, NULL::text;
+  RETURN QUERY SELECT 'create'::text, v_intent.id, NULL::text, NULL::text;
 END;
 $$;
+
+-- Schedules (or, with a null plan, undoes) the plan that starts with the next charge.
+CREATE OR REPLACE FUNCTION public.set_billing_pending_plan(
+  p_account_id uuid, p_provider text, p_external_subscription_id text,
+  p_plan_id uuid DEFAULT NULL, p_amount integer DEFAULT NULL
+) RETURNS text
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_subscription billing.subscriptions%ROWTYPE;
+BEGIN
+  SELECT subscription.* INTO v_subscription
+  FROM billing.subscriptions AS subscription
+  INNER JOIN billing.customers AS customer ON customer.id = subscription.customer_id
+  WHERE customer.account_id = p_account_id
+    AND subscription.provider = p_provider
+    AND subscription.external_subscription_id = p_external_subscription_id
+  FOR UPDATE OF subscription;
+  IF NOT FOUND THEN RAISE EXCEPTION 'billing_subscription_not_found'; END IF;
+
+  IF p_plan_id IS NULL THEN
+    UPDATE billing.subscriptions
+    SET pending_plan_id = NULL, pending_plan_amount = NULL, pending_plan_requested_at = NULL
+    WHERE id = v_subscription.id;
+    RETURN 'cleared';
+  END IF;
+
+  IF v_subscription.status <> 'active' THEN
+    RAISE EXCEPTION 'billing_subscription_not_active';
+  END IF;
+  IF p_amount IS NULL OR p_amount <= 0 THEN
+    RAISE EXCEPTION 'billing_pending_plan_amount_invalid';
+  END IF;
+  IF p_plan_id = v_subscription.plan_id THEN RAISE EXCEPTION 'billing_plan_unchanged'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM billing.plans WHERE id = p_plan_id AND is_active) THEN
+    RAISE EXCEPTION 'billing_plan_not_found';
+  END IF;
+  -- The provider already charges the scheduled price: replacing it here could keep
+  -- a plan that is no longer being paid. It must be undone first.
+  IF v_subscription.pending_plan_id IS NOT NULL THEN
+    IF v_subscription.pending_plan_id = p_plan_id AND v_subscription.pending_plan_amount = p_amount THEN
+      RETURN 'scheduled';
+    END IF;
+    RAISE EXCEPTION 'billing_plan_change_pending';
+  END IF;
+
+  UPDATE billing.subscriptions
+  SET pending_plan_id = p_plan_id, pending_plan_amount = p_amount, pending_plan_requested_at = now()
+  WHERE id = v_subscription.id;
+  RETURN 'scheduled';
+END;
+$$;
+COMMENT ON FUNCTION public.set_billing_pending_plan(uuid, text, text, uuid, integer) IS
+  'Service-only. Stores the plan and price that start with the next paid charge; private.apply_billing_pending_plan() applies them. A null plan undoes the change.';
+REVOKE ALL ON FUNCTION public.set_billing_pending_plan(uuid, text, text, uuid, integer)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.set_billing_pending_plan(uuid, text, text, uuid, integer) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.attach_billing_checkout_remote(
   p_intent_id uuid, p_external_subscription_id text, p_checkout_url text
@@ -4435,7 +4512,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.reserve_billing_checkout(uuid, uuid, text) IS
-  'Service-only atomic claim/resume operation. An expired creation lease becomes needs_review and never authorizes another provider POST.';
+  'Service-only atomic claim. Actions: create, resume, processing, needs_review (unknown outcome, retried after 30 minutes) and replace (the caller must cancel external_subscription_id at the provider first).';
 COMMENT ON FUNCTION public.attach_billing_checkout_remote(uuid, text, text) IS
   'Service-only atomic attachment of provider identity, hosted URL and provisional subscription.';
 COMMENT ON FUNCTION public.mark_billing_checkout_failed(uuid, text, boolean) IS
@@ -4485,7 +4562,7 @@ CREATE OR REPLACE FUNCTION public.upsert_billing_financial_anomaly(
 ) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $$
 DECLARE v_id uuid;
 BEGIN
-  IF p_anomaly_type NOT IN ('refund','partial_refund','chargeback','mediation','status_divergence','unresolved_payment')
+  IF p_anomaly_type NOT IN ('refund','partial_refund','chargeback','mediation','status_divergence','unresolved_payment','claim')
     OR NULLIF(btrim(p_provider),'') IS NULL OR NULLIF(btrim(p_external_resource_id),'') IS NULL
     OR p_original_amount < 0 OR p_affected_amount < 0
     OR (p_original_amount IS NOT NULL AND p_affected_amount IS NOT NULL AND p_affected_amount > p_original_amount)
@@ -4597,7 +4674,7 @@ CREATE OR REPLACE FUNCTION public.apply_billing_reconciliation_snapshot(
 END;$$;
 CREATE OR REPLACE FUNCTION public.record_billing_worker_result(p_mode text,p_request_id text,p_status_code integer,p_summary jsonb)
 RETURNS text LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $$ BEGIN
-  IF p_mode NOT IN ('recovery','reconciliation') OR p_status_code NOT BETWEEN 100 AND 599 OR jsonb_typeof(COALESCE(p_summary,'{}'))<>'object'
+  IF p_mode NOT IN ('recovery','reconciliation','checkout_watch') OR p_status_code NOT BETWEEN 100 AND 599 OR jsonb_typeof(COALESCE(p_summary,'{}'))<>'object'
     THEN RAISE EXCEPTION 'billing_worker_result_invalid'; END IF;
   INSERT INTO private.billing_worker_health(mode,request_id,last_invoked_at,last_completed_at,last_status_code,last_summary)
   VALUES(p_mode,left(p_request_id,100),now(),now(),p_status_code,COALESCE(p_summary,'{}')) ON CONFLICT(mode) DO UPDATE SET
@@ -4608,6 +4685,70 @@ REVOKE ALL ON FUNCTION public.apply_billing_reconciliation_snapshot(text,text,uu
 REVOKE ALL ON FUNCTION public.record_billing_worker_result(text,text,integer,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.apply_billing_reconciliation_snapshot(text,text,uuid,text,uuid,billing.subscription_status,timestamptz,timestamptz,boolean,text,jsonb,timestamptz) TO service_role;
 GRANT EXECUTE ON FUNCTION public.record_billing_worker_result(text,text,integer,jsonb) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.claim_billing_activation_report(
+  p_provider text,
+  p_external_subscription_id text
+)
+RETURNS TABLE(account_id uuid, plan_slug text, plan_interval text)
+LANGUAGE sql
+VOLATILE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  UPDATE billing.checkout_intents AS intent
+  SET activation_reported_at = now()
+  FROM billing.plans AS plan
+  WHERE plan.id = intent.plan_id
+    AND intent.provider = p_provider
+    AND intent.external_subscription_id = p_external_subscription_id
+    AND intent.status = 'confirmed'
+    AND intent.resolved_at IS NULL
+    AND intent.activation_reported_at IS NULL
+  RETURNING intent.account_id, plan.slug, plan."interval"::text;
+$$;
+
+COMMENT ON FUNCTION public.claim_billing_activation_report(text, text) IS
+  'Atomically claims the activation report of a confirmed checkout. Returns one row exactly once per checkout. SECURITY DEFINER, service_role only.';
+
+CREATE OR REPLACE FUNCTION public.get_stalled_billing_checkouts(p_batch_size integer)
+RETURNS TABLE(
+  intent_id uuid,
+  account_id uuid,
+  provider text,
+  external_subscription_id text,
+  created_at timestamptz
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF p_batch_size IS NULL OR p_batch_size NOT BETWEEN 1 AND 20 THEN
+    RAISE EXCEPTION 'billing_stalled_checkouts_batch_invalid';
+  END IF;
+  -- Newest first: abandoned checkouts must not crowd out a fresh incident.
+  RETURN QUERY
+  SELECT intent.id, intent.account_id, intent.provider,
+         intent.external_subscription_id, intent.created_at
+  FROM billing.checkout_intents AS intent
+  WHERE intent.status = 'pending'
+    AND intent.external_subscription_id IS NOT NULL
+    AND intent.created_at <= now() - interval '5 minutes'
+    AND intent.created_at > now() - interval '24 hours'
+  ORDER BY intent.created_at DESC, intent.id
+  LIMIT p_batch_size;
+END;
+$$;
+
+COMMENT ON FUNCTION public.get_stalled_billing_checkouts(integer) IS
+  'Checkouts still pending between 5 minutes and 24 hours after creation, for the checkout_watch worker mode. SECURITY DEFINER, service_role only.';
+
+REVOKE ALL ON FUNCTION public.claim_billing_activation_report(text,text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.get_stalled_billing_checkouts(integer) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_billing_activation_report(text,text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_stalled_billing_checkouts(integer) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.claim_billing_reconciliation_candidates(
   p_batch_size integer,

@@ -6,6 +6,8 @@ vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn().mockResolvedValue({ rpc: mocks.rpc }),
 }));
 
+vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn() } }));
+
 import { getEntitlements, hasFeature, getLimit, withinLimit } from '../entitlements';
 
 interface EntitlementRpcRow {
@@ -83,6 +85,17 @@ describe('entitlements', () => {
     mocks.rpc.mockResolvedValue({ data: entitlementRow(), error: null });
     expect(await withinLimit('a1', 'api_keys_max', 20)).toBe(false);
     expect(await withinLimit('a1', 'api_keys_max', 19)).toBe(true);
+  });
+
+  it('never treats an unreadable plan as unlimited', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: 'XX000' } });
+
+    await expect(getLimit('a1', 'api_keys_max')).rejects.toThrow(
+      'billing_entitlements_unavailable',
+    );
+    await expect(withinLimit('a1', 'api_keys_max', 0)).rejects.toThrow(
+      'billing_entitlements_unavailable',
+    );
   });
 
   it('withinLimit treats a missing limit as unlimited', async () => {

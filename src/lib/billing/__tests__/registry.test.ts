@@ -10,7 +10,6 @@ vi.mock('@/env', () => ({
     STRIPE_WEBHOOK_SECRET: 'whsec_test_x',
     MERCADOPAGO_ACCESS_TOKEN: 'TEST-token',
     MERCADOPAGO_WEBHOOK_SECRET: 'mp_webhook_test',
-    MERCADOPAGO_WEBHOOK_URL: 'https://app.example.com/api/webhooks/mercadopago',
     LOG_LEVEL: 'silent',
   },
 }));
@@ -26,7 +25,6 @@ describe('payment provider registry', () => {
       STRIPE_WEBHOOK_SECRET: undefined,
       MERCADOPAGO_ACCESS_TOKEN: undefined,
       MERCADOPAGO_WEBHOOK_SECRET: undefined,
-      MERCADOPAGO_WEBHOOK_URL: undefined,
     });
     try {
       vi.resetModules();
@@ -107,8 +105,13 @@ describe('payment provider registry', () => {
     expect(
       hasProviderCredentials('mercadopago', {
         MERCADOPAGO_ACCESS_TOKEN: 'TEST-token',
-        MERCADOPAGO_WEBHOOK_SECRET: 'mp_webhook_test',
       }),
     ).toBe(false);
+    expect(
+      hasProviderCredentials('mercadopago', {
+        MERCADOPAGO_ACCESS_TOKEN: 'TEST-token',
+        MERCADOPAGO_WEBHOOK_SECRET: 'mp_webhook_test',
+      }),
+    ).toBe(true);
   });
 });

@@ -107,6 +107,43 @@ pedida en las 24 corridas.
   Production sin hallazgos. O2T-15 benigno (keep-alive de funciones
   congeladas cortado por warp; 5811/5811 requests REST 200 en 24 h).
 
+## Reset de Supabase Cloud y preparación de Mercado Pago (21-dic)
+
+Autorizado por el propietario con `main` en `e721197` y sin PRs abiertos.
+
+- Antes, solo lectura: 1 usuario, 2 cuentas, 0 objetos de Storage, 10 cron y
+  6 secretos de Vault. El vaciado de buckets se omitió por no haber objetos.
+- `scripts/supabase-cloud-reset.sql` (agente) dejó 0 usuarios y 0 tablas en
+  `public`. El bootstrap `--steps=db,buckets` lo corrió el propietario en su
+  shell con los tres secretos de Vault copiados del Dashboard (el agente no
+  vio los valores): 205 migraciones aplicadas y buckets sembrados.
+- Después: `migration list` 205/205 con par, 0 usuarios, 0 cuentas, 4 buckets,
+  10 cron activos, 6 secretos de Vault, 5 planes y `config diff` sin cambios
+  (4 credenciales enmascaradas por la API no comparables). Los workers
+  responden `200` cada minuto desde las 19:45 UTC; durante la escritura de
+  Vault hubo un error de resolución (19:43) y un `429` (19:44), sin repetición.
+- Auth, la Edge Function y sus secretos viven fuera de la base: el reset no
+  los toca y no hizo falta `config push` ni el paso `secrets`.
+- `private.email_worker_health()` no es legible con el rol de solo lectura
+  `[NO VERIFICADO]`; el primer correo de alta lo confirma en la QA humana.
+
+Mercado Pago para la QA humana:
+
+- Aplicación elegida por el propietario: `1941001846461879` (la del token de
+  Vercel).
+- `MERCADOPAGO_WEBHOOK_URL` de Production pasó a
+  `https://www.chelipe.com/api/webhooks/mercadopago` y se redesplegó
+  Production. La variable estaba compartida con Preview; Preview conserva el
+  valor anterior en una variable propia. Falta el cambio equivalente en el
+  panel de Mercado Pago (propietario).
+- Worker de reconciliación: apagado para esta prueba por decisión del
+  propietario; un pago pendiente solo cambia de estado al llegar el webhook.
+
+Riesgo residual post-O2: `webhook_worker_url` y `billing_worker_url` de Vault
+apuntan a `project-a89lv.vercel.app` (mismo Production). Moverlos a
+`www.chelipe.com` exige comprobar antes que el Security Checkpoint de Vercel no
+bloquee las llamadas de `pg_net`.
+
 ## Lote 3 — Auth y correo (17-dic)
 
 - **Resend**: dominio `chelipe.com` verificado (us-east-1, envío activo,

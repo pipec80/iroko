@@ -20,6 +20,8 @@ export type AdminAccountEntry = {
   ownerId: string | null;
   ownerEmail: string | null;
   planSlug: string | null;
+  /** Catalog name shown to the customer; falls back to the slug of a retired plan. */
+  planName: string | null;
   subscriptionStatus: Database['billing']['Enums']['subscription_status'] | null;
   memberCount: number;
   createdAt: string;
@@ -32,8 +34,22 @@ export type AdminAccountsPage = {
 
 type ActionResult = { data: AdminAccountsPage | null; error?: string };
 type AdminAccountRow = Database['public']['Functions']['admin_list_accounts']['Returns'][number];
+type PlanNames = ReadonlyMap<string, string>;
 
-function toEntry(row: AdminAccountRow): AdminAccountEntry {
+async function readPlanNames(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+): Promise<PlanNames> {
+  const { data, error } = await supabase.rpc('get_active_plans');
+  if (error) {
+    logger.warn(
+      { action: 'admin.accounts.plan_names', code: error.code },
+      'Plan names unavailable',
+    );
+  }
+  return new Map((data ?? []).map((plan) => [plan.slug, plan.name]));
+}
+
+function toEntry(row: AdminAccountRow, planNames: PlanNames): AdminAccountEntry {
   return {
     accountId: row.account_id,
     name: row.name,
@@ -42,6 +58,7 @@ function toEntry(row: AdminAccountRow): AdminAccountEntry {
     ownerId: row.owner_id,
     ownerEmail: row.owner_email,
     planSlug: row.plan_slug,
+    planName: planNames.get(row.plan_slug) ?? row.plan_slug,
     subscriptionStatus: row.subscription_status,
     memberCount: row.member_count,
     createdAt: row.created_at,
@@ -59,7 +76,8 @@ export const getAdminAccount = withServerAction(async function getAdminAccount(
     logger.warn({ action: 'admin.accounts.get', code: error.code }, 'get_admin_account failed');
     return { data: null, error: error.message ?? 'fetch_failed' };
   }
-  return { data: data?.[0] ? toEntry(data[0]) : null };
+  const account = data?.[0];
+  return { data: account ? toEntry(account, await readPlanNames(supabase)) : null };
 });
 
 /**
@@ -93,7 +111,8 @@ export const getAdminAccounts = withServerAction(async function getAdminAccounts
     return { data: null, error: error.message ?? 'fetch_failed' };
   }
 
-  const entries: AdminAccountEntry[] = (data ?? []).map(toEntry);
+  const planNames = await readPlanNames(supabase);
+  const entries: AdminAccountEntry[] = (data ?? []).map((row) => toEntry(row, planNames));
 
   const last = entries.at(-1);
   const nextCursor: AdminAccountsCursor | null =

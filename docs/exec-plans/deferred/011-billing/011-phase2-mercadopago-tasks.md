@@ -172,7 +172,8 @@ The 2026-09-01 sandbox attempt proved that checkout persists the selected
 local `incomplete` row, but it did not reach activation: the preapproval
 request lacked its required subscription `notification_url`, and the
 Preview token could not read the resource created for the test seller.
-The adapter now requires and sends `MERCADOPAGO_WEBHOOK_URL`; repeat the
+_Corrected 2026-12-22:_ Subscriptions has no such field. The application
+panel sets the URL and the adapter no longer sends it. Repeat the
 lifecycle with token, signature secret, seller, application and webhook
 coherent for the selected test environment. Do not copy real-seller
 production credentials to Preview as a generic fix. That attempt alone

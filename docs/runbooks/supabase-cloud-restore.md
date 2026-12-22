@@ -83,6 +83,26 @@ y `BILLING_RECONCILIATION_SECRET` de Vercel (ver
 [webhook-safe-delivery.md](webhook-safe-delivery.md) y
 [billing-reconciliation.md](billing-reconciliation.md)).
 
+De dónde salen los tres secretos de Vault: no los emite ningún proveedor; son
+valores aleatorios propios. Cada uno tiene un par que debe coincidir:
+
+| Variable de la shell                       | Vault                           | Par                                       |
+| ------------------------------------------ | ------------------------------- | ----------------------------------------- |
+| `IROKO_PROD_EMAIL_WORKER_SECRET`           | `email_worker_secret`           | `CRON_SECRET` de `process-email-queue`    |
+| `IROKO_PROD_WEBHOOK_WORKER_SECRET`         | `webhook_worker_secret`         | `WEBHOOK_WORKER_SECRET` en Vercel         |
+| `IROKO_PROD_BILLING_RECONCILIATION_SECRET` | `billing_reconciliation_secret` | `BILLING_RECONCILIATION_SECRET` en Vercel |
+
+Antes de un reset, copiarlos desde Dashboard → Integrations → Vault: el reset
+borra la base y Vercel los guarda como sensibles, sin lectura posterior. Si se
+pierden, generar valores nuevos con
+`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` y
+escribirlos en los dos lugares de su fila (la función, con el paso `secrets`).
+
+Un reset solo de la base no borra Auth, la Edge Function ni sus secretos: basta
+`--steps=db,buckets` con esas tres variables. Las URL de Vault salen de
+`[remotes.iroko.db.vault]`; editarlas en el Dashboard no sirve, porque el
+siguiente `db push` las reescribe.
+
 ### 3. Ejecutar el script
 
 ```powershell
@@ -136,7 +156,9 @@ supabase migration list --remote=<ref>
 supabase config diff --remote=<ref>
 ```
 
-El `config diff` final debe quedar vacío.
+El `config diff` final debe quedar vacío. No basta para los correos: la CLI 3.6
+compara el asunto, pero no el HTML (medido el 2026-12-22), y no avisa ni cuando
+falta el archivo. Revisar el contenido en Authentication → Emails.
 
 Diferencias intencionales que el primer push de producción cambia
 (2026-12-15): asuntos de plantillas con tildes, `enable_manual_linking` de

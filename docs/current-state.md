@@ -1,5 +1,79 @@
 # Current State
 
+## Mercado Pago — 2026-12-22
+
+El circuito de compra sandbox funciona en `www.chelipe.com`: pago aprobado,
+webhook recibido y suscripción confirmada en pantalla. La primera prueba del 2026-12-21
+quedó sin confirmar porque la URL del panel de Mercado Pago no tenía `www`; el
+propietario la corrigió.
+
+**Publicado el 2026-12-22** en `www.chelipe.com` con el
+[PR 332](https://github.com/pipec80/iroko/pull/332) (`3b15c46`):
+
+- registros de checkout y de webhooks rechazados, y logs de billing en Sentry;
+- alerta `checkout_watch` de pagos autorizados que Iroko no confirmó;
+- evento de activación de Mercado Pago en PostHog;
+- columna "Comprobante" con el número de operación, porque Mercado Pago no
+  entrega boleta en los pagos leídos;
+- nombre del plan tomado de la base: el cliente lee "Iroko Plus" en Mercado Pago
+  y no "Iroko pro subscription". El panel de administración usa el mismo nombre.
+
+La misma publicación incluye la
+[gestión de la suscripción](architecture/mercadopago-reliability-design.md#managing-an-active-subscription-2026-12-22):
+una suscripción pausada se ve y bloquea una segunda compra, el titular puede
+cambiar la tarjeta y programar un cambio de plan, y los reclamos quedan
+registrados. Con un cambio programado no se acepta otro hasta deshacerlo. Falta
+probarla con Mercado Pago real.
+
+Cloud tiene aplicadas las cuatro migraciones de esta entrega (`20261221230000` a
+`20261222120000`). Tras publicar se comprobó la página de precios, que facturación
+exija sesión y que el receptor rechace un aviso sin firma (`400`).
+`MERCADOPAGO_WEBHOOK_URL` se eliminó de Vercel: ya no se usa.
+
+En Supabase Cloud **no hay tareas programadas de billing** desde el reinicio de
+diciembre de 2026. El 2026-12-22 se invocaron a mano y ambas respondieron `200`:
+recuperación (0 pendientes) y conciliación (2 revisadas, 0 fallas). No se
+programan mientras Iroko siga como MVP de prueba. Lo pendiente está en las
+[observaciones acumuladas](exec-plans/deferred/011-billing/011-mercadopago-v1-chile-acceptance.md#observaciones-acumuladas--2026-12-22).
+
+La [guía de webhooks](runbooks/mercadopago-webhooks.md) recoge la simulación local
+con avisos firmados.
+
+### Auditoría de suscripciones — 2026-12-22
+
+**Publicada** con el [PR 335](https://github.com/pipec80/iroko/pull/335). Cloud tiene
+aplicadas `20261222190000` y `20261222200000`: las funciones coinciden con las
+probadas en local y las dos suscripciones activas no cambiaron.
+
+Revisión del código, la base y la nube del circuito de suscripción. Corregido con
+pruebas en la migración `20261222190000_billing_audit_closeout.sql` y su código:
+
+- una compra abandonada ya no bloquea a la cuenta: se
+  [retoma o se reemplaza](architecture/mercadopago-reliability-design.md#delivery-e--abandoned-and-ambiguous-checkout-resolution);
+- un aviso tardío no reactiva una suscripción cancelada ni quita un acceso pagado;
+- la cancelación se ve al instante, sin esperar el aviso, y si falla se explica en pantalla;
+- los permisos siguen a la suscripción activa, no a una cancelada más reciente;
+- los errores internos de la base ya no llegan al navegador, y un plan que no se
+  puede leer nunca equivale a "sin límite";
+- se retiraron `get_plan_provider_id` y `get_account_id_by_external_subscription`,
+  sin consumidores, y el permiso de ejecutar la función del disparador de precios;
+- el servidor ya puede leer el titular y su consentimiento de analítica
+  (`20261222200000_billing_activation_reader_grants.sql`): la nube negaba esas
+  lecturas y las activaciones de Mercado Pago no llegaban a PostHog;
+- las siete plantillas de correos de seguridad del repositorio usan español neutro.
+  El contenido que envía Cloud está `[NO VERIFICADO]`: `supabase config diff` no lo
+  compara y hay que revisarlo en el Dashboard.
+
+La protección de contraseñas filtradas de Supabase sigue apagada: exige el plan Pro.
+
+El reemplazo de una compra abandonada está probado con simulaciones, no con
+Mercado Pago real `[NO VERIFICADO]`.
+
+Cuando se programen las tareas, incluir el [cron de `checkout_watch`](runbooks/billing-reconciliation.md#authorized-configuration-and-schedule).
+La [fuente única de los datos visibles](architecture/mercadopago-reliability-design.md#customer-visible-data-one-source-2026-12-21)
+define qué se muestra y de dónde sale. Siguen `[NO VERIFICADO]` la pantalla de
+facturación publicada con una sesión real, la cancelación en `www`, la renovación y los cobros reales.
+
 ## Cierre técnico O2-T — 2026-12-21
 
 `main` está en `7040ed0` con Next.js 16.5.3. Los lotes técnicos 0–6 del
@@ -20,12 +94,13 @@ Evidencia: PR #323 a #329. `pnpm lint` no deja advertencias. La
 por lote. La [matriz de capacidades de auth](architecture/system-overview.md#authentication-capability-profiles)
 separa el perfil local del de Cloud Free.
 
+El 21-dic se reseteó Supabase Cloud desde cero: 205 migraciones con paridad,
+0 usuarios y `config diff` vacío. Para Mercado Pago sandbox se usa la app
+`1941001846461879`, el webhook de Production apunta a `www.chelipe.com` y el
+worker de reconciliación queda apagado para la prueba.
+
 Pendiente antes de cerrar O2:
 
-- reset de Supabase Cloud, con motivo confirmado y ejecución pendiente de
-  autorización;
-- preparación de Mercado Pago sandbox: app, webhook y decisión sobre el worker
-  de reconciliación;
 - decisiones O2T-14 y O2T-20;
 - la pasada única de QA humana y el cierre formal.
 

@@ -4,7 +4,6 @@ vi.mock('@/env', () => ({
   env: {
     MERCADOPAGO_ACCESS_TOKEN: 'TEST-token',
     MERCADOPAGO_WEBHOOK_SECRET: 'test-mp-secret',
-    MERCADOPAGO_WEBHOOK_URL: 'https://app.example.com/api/webhooks/mercadopago',
   },
 }));
 
@@ -197,6 +196,39 @@ describe('mercadopagoProvider.verifyWebhook', () => {
     await expect(
       mercadopagoProvider.verifyWebhook(body, `ts=${ts},v1=${v1}`, { dataId }),
     ).resolves.toEqual(expect.objectContaining({ externalSubscriptionId: dataId }));
+  });
+
+  it('gives each subscription change its own event id when the notice has no usable id', async () => {
+    const dataId = 'pa_reactivated';
+    const requestId = 'req_reactivated';
+    const ts = '1720000000';
+    const v1 = await sign('test-mp-secret', requestId, dataId, ts);
+    const body = JSON.stringify({ type: 'subscription_preapproval', data: { id: dataId } });
+    const deliver = async (status: string, lastModified?: string) => {
+      fetchMock.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: dataId,
+          status,
+          external_reference: 'acc_1',
+          ...(lastModified ? { last_modified: lastModified } : {}),
+        }),
+      });
+      const event = await mercadopagoProvider.verifyWebhook(
+        body,
+        `ts=${ts},v1=${v1};x-request-id=${requestId}`,
+        { dataId },
+      );
+      return event?.externalEventId;
+    };
+
+    const activated = await deliver('authorized', '2026-12-21T20:25:54.338-04:00');
+    const redelivered = await deliver('authorized', '2026-12-21T20:25:54.338-04:00');
+    const reactivated = await deliver('authorized', '2027-01-25T10:00:00.000-04:00');
+
+    expect(redelivered).toBe(activated);
+    expect(reactivated).not.toBe(activated);
+    await expect(deliver('authorized')).resolves.toBe('pa_reactivated_authorized');
   });
 
   it('omits data.id from the signature manifest when Mercado Pago omits it from the URL', async () => {
@@ -625,6 +657,32 @@ describe('mercadopagoProvider.verifyWebhook', () => {
         payment: { id: paymentId, status: 'approved' },
       },
     });
+  });
+
+  it('ignores the refunded card validation charge instead of queueing a recovery', async () => {
+    const paymentId = 'payment_validation';
+    const requestId = 'req_payment_validation';
+    const ts = '1720000000';
+    const v1 = await sign('test-mp-secret', requestId, paymentId, ts);
+    const body = JSON.stringify({ type: 'payment', data: { id: paymentId } });
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: paymentId,
+          status: 'refunded',
+          description: 'Recurring payment validation',
+        }),
+      })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ results: [] }) });
+
+    await expect(
+      mercadopagoProvider.verifyWebhook(body, `ts=${ts},v1=${v1};x-request-id=${requestId}`, {
+        dataId: paymentId,
+      }),
+    ).resolves.toEqual(
+      expect.objectContaining({ type: 'webhook_acknowledged', reason: 'unrelated_resource' }),
+    );
   });
 
   it('keeps an ordinary linked payment status divergence on its non-financial path', async () => {
@@ -1416,6 +1474,29 @@ describe('mercadopagoProvider.recoverResource', () => {
   });
 });
 
+describe('mercadopagoProvider.recoverResource card validation', () => {
+  it('closes a card validation charge without reporting a refund', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        id: 'pay_validation',
+        status: 'refunded',
+        description: 'Recurring payment validation',
+        currency_id: 'CLP',
+        transaction_amount: 50,
+        transaction_amount_refunded: 50,
+      }),
+    });
+
+    await expect(
+      mercadopagoProvider.recoverResource?.({
+        resourceType: 'payment',
+        resourceId: 'pay_validation',
+      }),
+    ).resolves.toEqual({ kind: 'unrelated' });
+  });
+});
+
 describe('mercadopagoProvider.createCheckout', () => {
   it('rejects non-monthly intervals before resolving a catalog price', async () => {
     await expect(
@@ -1433,7 +1514,12 @@ describe('mercadopagoProvider.createCheckout', () => {
   });
 
   it('creates a pending CLP preapproval without an associated plan from the resolved provider price', async () => {
-    getProviderPrice.mockResolvedValue({ amount: 29_900, currency: 'CLP', externalPriceId: null });
+    getProviderPrice.mockResolvedValue({
+      planName: 'Plus',
+      amount: 29_900,
+      currency: 'CLP',
+      externalPriceId: null,
+    });
     fetchMock.mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -1461,11 +1547,10 @@ describe('mercadopagoProvider.createCheckout', () => {
     const request = fetchMock.mock.calls[0]?.[1] as RequestInit;
     expect(request.signal).toBeInstanceOf(AbortSignal);
     expect(JSON.parse(request.body as string)).toEqual({
-      reason: 'Iroko pro subscription',
+      reason: 'Iroko Plus',
       external_reference: 'intent_123',
       payer_email: 'owner@example.com',
       back_url: 'https://app/ok',
-      notification_url: 'https://app.example.com/api/webhooks/mercadopago',
       status: 'pending',
       auto_recurring: {
         frequency: 1,
@@ -1481,7 +1566,12 @@ describe('mercadopagoProvider.createCheckout', () => {
   });
 
   it('strips the query string from back_url so the provider return URL stays well formed', async () => {
-    getProviderPrice.mockResolvedValue({ amount: 19_990, currency: 'CLP', externalPriceId: null });
+    getProviderPrice.mockResolvedValue({
+      planName: 'Plus',
+      amount: 19_990,
+      currency: 'CLP',
+      externalPriceId: null,
+    });
     fetchMock.mockResolvedValue({
       ok: true,
       json: async () => ({ id: 'pa_back', init_point: 'https://mp/checkout' }),
@@ -1503,7 +1593,12 @@ describe('mercadopagoProvider.createCheckout', () => {
   });
 
   it('converts USD catalog minor units while preserving CLP zero-decimal amounts', async () => {
-    getProviderPrice.mockResolvedValue({ amount: 2_999, currency: 'USD', externalPriceId: null });
+    getProviderPrice.mockResolvedValue({
+      planName: 'Plus',
+      amount: 2_999,
+      currency: 'USD',
+      externalPriceId: null,
+    });
     fetchMock.mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -1530,6 +1625,30 @@ describe('mercadopagoProvider.createCheckout', () => {
     });
   });
 
+  it.each([undefined, '', '   '])(
+    'does not open a checkout the customer would see without a plan name (%j)',
+    async (planName) => {
+      getProviderPrice.mockResolvedValueOnce({
+        planName,
+        amount: 19_990,
+        currency: 'CLP',
+        externalPriceId: null,
+      });
+
+      await expect(
+        mercadopagoProvider.createCheckout({
+          accountId: 'acc_1',
+          customerEmail: 'owner@example.com',
+          planSlug: 'pro',
+          interval: 'month',
+          successUrl: 'https://app/ok',
+          cancelUrl: 'https://app/no',
+        }),
+      ).rejects.toThrow('provider_plan_name_missing');
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
   it('does not issue an HTTP request when the active catalog price is missing', async () => {
     getProviderPrice.mockRejectedValueOnce(new Error('plan_provider_price_not_configured'));
 
@@ -1547,7 +1666,12 @@ describe('mercadopagoProvider.createCheckout', () => {
   });
 
   it('surfaces the provider rejection reason so a failed checkout is diagnosable', async () => {
-    getProviderPrice.mockResolvedValue({ amount: 19_990, currency: 'CLP', externalPriceId: null });
+    getProviderPrice.mockResolvedValue({
+      planName: 'Plus',
+      amount: 19_990,
+      currency: 'CLP',
+      externalPriceId: null,
+    });
     fetchMock.mockResolvedValue({
       ok: false,
       status: 400,
@@ -1571,7 +1695,12 @@ describe('mercadopagoProvider.createCheckout', () => {
   });
 
   it('rejects an invalid catalog price before it reaches Mercado Pago', async () => {
-    getProviderPrice.mockResolvedValueOnce({ amount: -1, currency: 'CLP', externalPriceId: null });
+    getProviderPrice.mockResolvedValueOnce({
+      planName: 'Plus',
+      amount: -1,
+      currency: 'CLP',
+      externalPriceId: null,
+    });
 
     await expect(
       mercadopagoProvider.createCheckout({
@@ -1632,6 +1761,40 @@ describe('mercadopagoProvider.cancelSubscription', () => {
       }),
     ).rejects.toThrow('mercadopago_cancellation_not_confirmed');
   });
+
+  const alreadyCanceled = {
+    ok: false,
+    status: 400,
+    json: async () => ({ message: 'You can not modify a cancelled preapproval.' }),
+  };
+
+  it('accepts a subscription that was already canceled at Mercado Pago', async () => {
+    fetchMock.mockResolvedValueOnce(alreadyCanceled).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ id: 'pa_1', status: 'cancelled' }),
+    });
+
+    await expect(
+      mercadopagoProvider.cancelSubscription?.({
+        externalSubscriptionId: 'pa_1',
+        timing: 'immediate',
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('reports a rejected cancellation while the subscription is still alive', async () => {
+    fetchMock.mockResolvedValueOnce(alreadyCanceled).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ id: 'pa_1', status: 'authorized' }),
+    });
+
+    await expect(
+      mercadopagoProvider.cancelSubscription?.({
+        externalSubscriptionId: 'pa_1',
+        timing: 'immediate',
+      }),
+    ).rejects.toThrow('mercadopago_put_failed_400');
+  });
 });
 
 describe('mercadopagoProvider.capabilities', () => {
@@ -1640,9 +1803,236 @@ describe('mercadopagoProvider.capabilities', () => {
       customerPortal: false,
       cancelImmediately: true,
       cancelAtPeriodEnd: false,
+      updatePaymentMethod: true,
+      changePlan: true,
       pauseSubscription: false,
     });
     expect(mercadopagoProvider.createPortalSession).toBeUndefined();
+  });
+});
+
+describe('mercadopagoProvider.getPaymentMethodUpdateUrl', () => {
+  it('returns the Mercado Pago page of the exact subscription', async () => {
+    const url = 'https://www.mercadopago.cl/subscriptions/checkout?preapproval_id=pa_1';
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 'pa_1', status: 'authorized', init_point: url }),
+    });
+
+    await expect(mercadopagoProvider.getPaymentMethodUpdateUrl?.('pa_1')).resolves.toBe(url);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.mercadopago.com/preapproval/pa_1',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
+
+  it.each([
+    undefined,
+    'not a url',
+    'http://www.mercadopago.cl/subscriptions/checkout',
+    'https://mercadopago.cl.example.com/checkout',
+    'https://www.mercadopago.example/checkout',
+  ])('refuses to redirect the owner to %s', async (initPoint) => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 'pa_1', status: 'authorized', init_point: initPoint }),
+    });
+
+    await expect(mercadopagoProvider.getPaymentMethodUpdateUrl?.('pa_1')).rejects.toThrow(
+      'mercadopago_payment_method_url_invalid',
+    );
+  });
+});
+
+describe('mercadopagoProvider rate limits', () => {
+  const rateLimited = {
+    ok: false,
+    status: 429,
+    json: async () => ({ message: 'local_rate_limited' }),
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  it('retries a read once after a short wait', async () => {
+    const url = 'https://www.mercadopago.cl/subscriptions/checkout?preapproval_id=pa_1';
+    fetchMock
+      .mockResolvedValueOnce(rateLimited)
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'pa_1', init_point: url }) });
+
+    const result = mercadopagoProvider.getPaymentMethodUpdateUrl?.('pa_1');
+    await vi.runAllTimersAsync();
+
+    await expect(result).resolves.toBe(url);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up after the second limited read', async () => {
+    fetchMock.mockResolvedValue(rateLimited);
+
+    const result = mercadopagoProvider.getPaymentMethodUpdateUrl?.('pa_1');
+    const assertion = expect(result).rejects.toThrow('mercadopago_fetch_failed_429');
+    await vi.runAllTimersAsync();
+
+    await assertion;
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('never repeats a write', async () => {
+    fetchMock.mockResolvedValue(rateLimited);
+
+    await expect(
+      mercadopagoProvider.cancelSubscription?.({
+        externalSubscriptionId: 'pa_1',
+        timing: 'immediate',
+      }),
+    ).rejects.toThrow('mercadopago_put_failed_429');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('mercadopagoProvider.changePlan', () => {
+  const change = {
+    externalSubscriptionId: 'pa_1',
+    planName: 'Pro',
+    amount: 102_990,
+    currency: 'CLP',
+  };
+
+  it('updates the price and the text the subscriber reads', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 'pa_1', auto_recurring: { transaction_amount: 102_990 } }),
+    });
+
+    await mercadopagoProvider.changePlan?.(change);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api.mercadopago.com/preapproval/pa_1');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(String(init.body))).toEqual({
+      reason: 'Iroko Pro',
+      auto_recurring: { transaction_amount: 102_990, currency_id: 'CLP' },
+    });
+  });
+
+  it('fails when Mercado Pago does not confirm the new price', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 'pa_1', auto_recurring: { transaction_amount: 19_990 } }),
+    });
+
+    await expect(mercadopagoProvider.changePlan?.(change)).rejects.toThrow(
+      'mercadopago_plan_change_not_confirmed',
+    );
+  });
+
+  it('never sends an invalid price', async () => {
+    await expect(mercadopagoProvider.changePlan?.({ ...change, amount: 0 })).rejects.toThrow(
+      'provider_price_invalid',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('mercadopagoProvider claim notifications', () => {
+  const claimId = '5298178312';
+  const claim = {
+    id: 5_298_178_312,
+    resource: 'payment',
+    resource_id: 196_766_278_456,
+    status: 'opened',
+    stage: 'claim',
+  };
+  const invoice = {
+    id: 'invoice_1',
+    preapproval_id: 'pa_1',
+    external_reference: '00000000-0000-0000-0000-00000000a111',
+    payment: { id: 196_766_278_456, status: 'approved' },
+  };
+
+  async function notify(type: string) {
+    const v1 = await sign('test-mp-secret', 'req_claim', claimId, '1720000000');
+    return mercadopagoProvider.verifyWebhook(
+      JSON.stringify({ type, data: { id: claimId } }),
+      `ts=1720000000,v1=${v1};x-request-id=req_claim`,
+    );
+  }
+
+  function respond(responses: Record<string, unknown>) {
+    fetchMock.mockImplementation(async (url: string) => {
+      const match = Object.entries(responses).find(([path]) => url.includes(path));
+      if (typeof match?.[1] === 'number') {
+        return { ok: false, status: match[1], json: async () => ({}) };
+      }
+      return { ok: true, json: async () => match?.[1] };
+    });
+  }
+
+  it.each(['claim', 'topic_claims_integration_wh'])(
+    'ties a "%s" notification to its subscription',
+    async (type) => {
+      respond({ '/claims/': claim, '/authorized_payments/search': { results: [invoice] } });
+
+      await expect(notify(type)).resolves.toMatchObject({
+        type: 'financial_anomaly_observed',
+        accountReference: '00000000-0000-0000-0000-00000000a111',
+        externalSubscriptionId: 'pa_1',
+        observation: {
+          anomalyType: 'claim',
+          externalResourceId: claimId,
+          observedStatus: 'opened:claim',
+        },
+      });
+    },
+  );
+
+  it.each([
+    [
+      'a payment without a subscription',
+      { '/claims/': claim, '/authorized_payments/': { results: [] } },
+    ],
+    ['another resource', { '/claims/': { ...claim, resource: 'order' } }],
+  ])('keeps a claim about %s without an account', async (_name, responses) => {
+    respond(responses);
+
+    await expect(notify('claim')).resolves.toMatchObject({
+      type: 'financial_anomaly_observed',
+      accountReference: null,
+      externalSubscriptionId: null,
+      observation: { anomalyType: 'claim', externalResourceId: claimId },
+    });
+  });
+
+  it('keeps the claim number when the credential cannot read claims', async () => {
+    respond({ '/claims/': 403 });
+
+    await expect(notify('claim')).resolves.toMatchObject({
+      type: 'financial_anomaly_observed',
+      accountReference: null,
+      observation: {
+        anomalyType: 'claim',
+        externalResourceId: claimId,
+        observedStatus: 'details_unavailable',
+      },
+    });
+  });
+
+  it('lets Mercado Pago retry while the claim service is down', async () => {
+    respond({ '/claims/': 503 });
+
+    await expect(notify('claim')).rejects.toThrow('mercadopago_fetch_failed_503');
+  });
+
+  it('rejects a claim notification with a wrong signature', async () => {
+    await expect(
+      mercadopagoProvider.verifyWebhook(
+        JSON.stringify({ type: 'claim', data: { id: claimId } }),
+        'ts=1720000000,v1=bad;x-request-id=req_claim',
+      ),
+    ).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

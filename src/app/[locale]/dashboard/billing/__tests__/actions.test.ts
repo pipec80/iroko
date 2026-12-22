@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   createCheckout: vi.fn(),
   cancelSubscription: vi.fn(),
   cancelBillingSubscription: vi.fn(),
+  changeBillingPlan: vi.fn(),
+  getBillingPaymentMethodUrl: vi.fn(),
   getPaymentProvider: vi.fn(),
   handle: vi.fn(),
   verify: vi.fn(),
@@ -31,6 +33,8 @@ vi.mock('@/lib/billing/catalog', () => ({ getProviderPrice: mocks.getProviderPri
 vi.mock('@/lib/billing/service', () => ({
   startBillingCheckout: mocks.createCheckout,
   cancelBillingSubscription: mocks.cancelBillingSubscription,
+  changeBillingPlan: mocks.changeBillingPlan,
+  getBillingPaymentMethodUrl: mocks.getBillingPaymentMethodUrl,
 }));
 vi.mock('@/lib/billing/webhook-handler', () => ({ handleProviderWebhook: mocks.handle }));
 vi.mock('@/lib/billing/signing', () => ({
@@ -59,9 +63,11 @@ import {
   startCheckout,
   confirmMockCheckout,
   cancelSubscription,
+  changePlan,
   getCheckoutConfirmation,
   getBillingData,
   listInvoices,
+  startPaymentMethodUpdate,
 } from '../actions';
 
 describe('billing actions', () => {
@@ -355,7 +361,7 @@ describe('billing actions', () => {
   it('cancelSubscription returns fetch_failed when the overview RPC errors', async () => {
     mocks.rpc.mockResolvedValue({ data: null, error: { message: 'db_down' } });
     const res = await cancelSubscription();
-    expect(res.error).toBe('db_down');
+    expect(res.error).toBe('fetch_failed');
     expect(mocks.handle).not.toHaveBeenCalled();
   });
 
@@ -418,6 +424,47 @@ describe('billing actions', () => {
     expect(res.data).toBeNull();
     expect(res.error).toBe('cancel_failed');
     expect(mocks.captureServer).not.toHaveBeenCalled();
+  });
+
+  it('startPaymentMethodUpdate returns the provider page', async () => {
+    mocks.getBillingPaymentMethodUrl.mockResolvedValue('https://www.mercadopago.cl/card');
+
+    await expect(startPaymentMethodUpdate()).resolves.toEqual({
+      data: { url: 'https://www.mercadopago.cl/card' },
+    });
+    expect(mocks.getBillingPaymentMethodUrl).toHaveBeenCalledWith({ accountId: 'a1' });
+  });
+
+  it('changePlan schedules the chosen plan for the active account', async () => {
+    mocks.changeBillingPlan.mockResolvedValue('scheduled');
+
+    await expect(changePlan({ planSlug: 'scale' })).resolves.toEqual({ data: 'scheduled' });
+    expect(mocks.changeBillingPlan).toHaveBeenCalledWith({ accountId: 'a1', planSlug: 'scale' });
+  });
+
+  it('changePlan rejects a plan that is not for sale', async () => {
+    await expect(changePlan({ planSlug: 'free' })).resolves.toEqual({
+      data: null,
+      error: 'validation_error',
+    });
+    expect(mocks.changeBillingPlan).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['not_authorized', 'not_authorized'],
+    ['billing_subscription_not_found', 'no_subscription'],
+    ['billing_subscription_not_active', 'subscription_not_active'],
+    ['billing_capability_not_supported:changePlan', 'not_supported'],
+    ['mercadopago_put_failed_400:secret detail', 'operation_failed'],
+  ])('maps the "%s" failure to a safe error', async (message, expected) => {
+    mocks.changeBillingPlan.mockRejectedValue(new Error(message));
+    mocks.getBillingPaymentMethodUrl.mockRejectedValue(new Error(message));
+
+    await expect(changePlan({ planSlug: 'scale' })).resolves.toEqual({
+      data: null,
+      error: expected,
+    });
+    await expect(startPaymentMethodUpdate()).resolves.toEqual({ data: null, error: expected });
   });
 
   it('cancelSubscription calls the real provider adapter when the account uses a non-mock provider', async () => {
@@ -526,6 +573,8 @@ describe('billing actions', () => {
               trial_end: null,
               provider: 'mock',
               external_subscription_id: 'mock_sub_a1',
+              pending_plan_slug: 'scale',
+              pending_plan_name: 'Max',
             },
           ],
           error: null,
@@ -569,6 +618,8 @@ describe('billing actions', () => {
       trialEnd: null,
       provider: 'mock',
       externalSubscriptionId: 'mock_sub_a1',
+      pendingPlanSlug: 'scale',
+      pendingPlanName: 'Max',
       capabilities: {
         customerPortal: false,
         cancelImmediately: true,
@@ -965,6 +1016,7 @@ describe('billing actions', () => {
           amount_paid: 2900,
           hosted_url: 'https://x/inv-1',
           pdf_url: 'https://x/inv-1.pdf',
+          payment_reference: '196766278456',
           created_at: '2026-07-01T00:00:00Z',
         },
       ],
@@ -973,7 +1025,12 @@ describe('billing actions', () => {
     const res = await listInvoices({ limit: 1 });
     expect(res.data?.entries).toHaveLength(1);
     expect(res.data?.entries[0]).toEqual(
-      expect.objectContaining({ id: 'inv-1', amountPaid: 2900, createdAt: '2026-07-01T00:00:00Z' }),
+      expect.objectContaining({
+        id: 'inv-1',
+        amountPaid: 2900,
+        createdAt: '2026-07-01T00:00:00Z',
+        paymentReference: '196766278456',
+      }),
     );
     expect(res.data?.nextCursor).toEqual({ createdAt: '2026-07-01T00:00:00Z', id: 'inv-1' });
   });
@@ -1012,10 +1069,12 @@ describe('billing actions', () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
-  it('listInvoices surfaces the RPC error message on failure', async () => {
-    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'db_down' } });
+  it.each([
+    ['relation "billing.invoices" does not exist', 'fetch_failed'],
+    ['not_authorized', 'not_authorized'],
+  ])('listInvoices never exposes database details (%s)', async (message, expected) => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message } });
     const res = await listInvoices({ limit: 10 });
-    expect(res.data).toBeNull();
-    expect(res.error).toBe('db_down');
+    expect(res).toEqual({ data: null, error: expected });
   });
 });

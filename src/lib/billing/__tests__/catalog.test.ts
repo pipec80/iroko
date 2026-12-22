@@ -24,6 +24,7 @@ describe('billing provider price catalog', () => {
           id: 'provider-price-1',
           plan_id: 'plan-1',
           plan_slug: 'pro',
+          plan_name: 'Plus',
           interval: 'month',
           provider: 'stripe',
           external_price_id: 'price_pro_month',
@@ -45,6 +46,7 @@ describe('billing provider price catalog', () => {
       id: 'provider-price-1',
       planId: 'plan-1',
       planSlug: 'pro',
+      planName: 'Plus',
       interval: 'month',
       provider: 'stripe',
       externalPriceId: 'price_pro_month',
@@ -61,13 +63,13 @@ describe('billing provider price catalog', () => {
 
   it('reverse maps an external price through the server-only catalog RPC', async () => {
     mocks.rpc.mockResolvedValue({
-      data: [{ plan_id: 'plan-1', plan_slug: 'pro', interval: 'year' }],
+      data: [{ plan_id: 'plan-1', plan_slug: 'pro', plan_name: 'Plus', interval: 'year' }],
       error: null,
     });
 
     await expect(
       resolvePlanByExternalPrice({ provider: 'stripe', externalPriceId: 'price_pro_year' }),
-    ).resolves.toEqual({ planId: 'plan-1', planSlug: 'pro', interval: 'year' });
+    ).resolves.toEqual({ planId: 'plan-1', planSlug: 'pro', planName: 'Plus', interval: 'year' });
     expect(mocks.rpc).toHaveBeenCalledWith('resolve_billing_plan_by_external_price', {
       p_external_price_id: 'price_pro_year',
       p_provider: 'stripe',

@@ -204,9 +204,29 @@ evidence leaves the period unknown.
 
 ### Delivery E — abandoned and ambiguous checkout resolution
 
-`reserved`, `pending` and `needs_review` remain blocking states for a new
-provider POST. Time and lease expiry authorize investigation only. Known
-pending remote checkout URLs remain resumable.
+`reserved`, `pending` and `needs_review` are open states: one account never has
+two of them. Since 2026-12-22 an open checkout no longer blocks the buyer
+forever. `public.reserve_billing_checkout()` answers one of these actions:
+
+| Open checkout                                                | Action         | Effect                                                             |
+| ------------------------------------------------------------ | -------------- | ------------------------------------------------------------------ |
+| Same plan, known payment page, under 30 days old             | `resume`       | The buyer returns to the same page                                 |
+| Being created (two-minute lease)                             | `processing`   | The buyer waits                                                    |
+| Known subscription for another plan, or without payment page | `replace`      | The server cancels it at Mercado Pago and then creates the new one |
+| Unknown outcome without remote ID, under 30 minutes old      | `needs_review` | The buyer waits; a notice can still link it                        |
+| Unknown outcome without remote ID, older                     | `create`       | The old row closes as `creation_never_confirmed`                   |
+
+Before `resume` and `replace`, the server reads the real state at Mercado Pago:
+
+- `authorized` or `paused`: it is never canceled. Iroko saves that state at once
+  and shows the plan, so choosing the plan again repairs a lost notice;
+- `cancelled`: Iroko records it and starts a new checkout;
+- `pending`: `resume` returns to the same page and `replace` cancels it first.
+
+If `replace` cannot read, cancel or record it, nothing new is created. A failed
+read never blocks `resume`. Closing an unknown outcome is safe because the buyer never received its
+payment page and only the payer can authorize a `pending` subscription. A late
+notice for it is still linked to its account without reopening the checkout.
 
 Add a privileged, audit-preserving resolution operation for an operator who has
 checked the provider resource. It records a bounded resolution code, resolver
@@ -235,7 +255,8 @@ export interface FinancialAnomalyObservation {
     | 'chargeback'
     | 'mediation'
     | 'status_divergence'
-    | 'unresolved_payment';
+    | 'unresolved_payment'
+    | 'claim';
   externalResourceId: string;
   observedStatus?: string;
   originalAmount?: number;
@@ -360,6 +381,80 @@ union. Rollout depends on all code plans and their full local gates. Internal
 acceptance depends on successful rollout. Plan 012 and other providers remain
 outside these handoffs.
 
+## Customer-visible data: one source (2026-12-21)
+
+Everything a customer reads about a plan comes from the database. Mercado Pago
+receives a copy at checkout; it is never edited in the provider panel.
+
+| What the customer sees              | Source                                    | Where it appears                                                                         |
+| ----------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Plan name                           | `billing.plans.name`                      | Pricing, billing, admin, and Mercado Pago as `reason` (`Iroko <name>`)                   |
+| Description, features, limits       | `billing.plans`                           | Pricing and billing. Not sent: the subscription request Iroko uses only carries `reason` |
+| Price and currency in Chile         | `billing.provider_prices` (`mercadopago`) | Pricing, billing, and `auto_recurring` (`transaction_amount`, `currency_id`)             |
+| Frequency                           | Monthly only, fixed in the adapter        | `auto_recurring.frequency`; yearly plans are hidden while Mercado Pago is the provider   |
+| Trial                               | Not offered with Mercado Pago             | The catalog reports 0 days and no `free_trial` is sent, whatever `trial_days` says       |
+| Amount charged and operation number | The provider's payment, stored by Iroko   | Payment history (`Comprobante` column)                                                   |
+
+Rules:
+
+- `slug` is an internal identifier (`pro` is sold as **Plus**, `scale` as
+  **Pro**). Never show it to a customer or send it as text to a provider.
+- `get_billing_provider_price` returns the name with the price. Without a name
+  the adapter throws `provider_plan_name_missing` and no checkout is opened.
+- Renaming a plan or changing its price affects new checkouts and plan changes.
+  Other existing subscriptions keep their `reason` and amount.
+- Mercado Pago payments carry no invoice or PDF: `external_resource_url` was
+  `null` in both sandbox payments read on 2026-12-21. The history shows the
+  operation number instead. Re-check with the first real sale.
+
+Known gap: plan descriptions are stored in Spanish only, so the `en`, `pt` and
+`fr` pages show them in Spanish.
+
+## Managing an active subscription (2026-12-22)
+
+Only the owner can use these operations, and only the subscription of the active
+account is touched. The database side is in migration
+`20261222120000_billing_subscription_management.sql`.
+
+### Paused subscription
+
+`paused` and `past_due` give no paid access, but the provider can charge them
+again. The billing page therefore shows them, and both the service and
+`reserve_billing_checkout` refuse a second purchase. The owner can cancel and
+then subscribe again. There is no "reactivate" button on purpose: reactivating
+does not collect the overdue charge, so it would give access without a payment.
+
+### Card change
+
+`GET /preapproval/{id}` returns `init_point`, documented as the page to add or
+change the payment method. Iroko reads it on demand, accepts only an `https`
+Mercado Pago address and redirects. No card data passes through Iroko.
+
+### Plan change
+
+Mercado Pago does not prorate a subscription without an associated plan, and a
+new amount applies only to later charges. So the plan changes with the payment:
+
+1. `set_billing_pending_plan` saves the chosen plan, its price and the time.
+2. `PUT /preapproval/{id}` changes `transaction_amount` and `reason`.
+3. The first **paid** charge for exactly that price, dated after the request,
+   applies the plan (`private.apply_billing_pending_plan`).
+
+A provider rejection (`4xx`) removes the scheduled plan. With an unknown outcome
+it stays, and the payment decides. To undo, Iroko restores the current price
+first and then clears the scheduled plan. Known limit: undoing uses today's
+catalog price, which may differ from an older subscription's price.
+
+### Claims
+
+The topics `claim` and `topic_claims_integration_wh` are recorded as a `claim`
+anomaly and logged as `billing.webhook.claim_received` (error) while open. A
+claim that cannot be tied to a subscription, or read with the current
+credential, is kept with its number. Access never changes automatically.
+
+**[NO VERIFICADO]** against the provider: the `PUT` that changes the price, the
+card page used by a real subscriber, and a real claim notification.
+
 ## Verified provider behaviors (2026-09-23)
 
 Behaviors of the Mercado Pago API that the official documentation does not
@@ -377,6 +472,25 @@ one when its code path changes or when the provider announces an API change.
 | Refunds created through the API with the test seller's credentials fail with `ERROR_UNAUTHORIZED: Unauthorized use of live credentials`; the seller panel shows no operation. | `mpcli refunds create` on an approved payment; `refunds list` stayed empty.                            | MP-09/10 need a real account. Iroko never issues refunds; it only ingests them.                                                                                     |
 | Subscriptions are tested with the **production** credentials of a test account.                                                                                               | Official credentials documentation: test credentials exist only for Checkout API and Checkout Bricks.  | The test seller's `APP_USR` token is the only credential; the developer panel of a test user hides "test credentials".                                              |
 | The official quality measurement does not apply to Subscriptions.                                                                                                             | The quality checklist tool answered `Product not homologable`.                                         | No official score exists; the acceptance matrix is internal certification only.                                                                                     |
+
+Measured on 2026-12-22, read-only, with the test seller: `init_point` of both
+active subscriptions is
+`https://www.mercadopago.cl/subscriptions/checkout?preapproval_id=<same id>`;
+`GET /post-purchase/v1/claims/search` answered `403
+PA_UNAUTHORIZED_RESULT_FROM_POLICIES`, so this credential cannot read claims.
+
+Documented by the provider and relevant to operations
+([subscription management](https://www.mercadopago.cl/developers/es/docs/subscriptions/subscription-management),
+read 2026-12-21; not measured by Iroko):
+
+- a `pending` subscription is cancelled automatically after 3 months, and a
+  `paused` one after 90 days;
+- data of subscriptions cancelled or finished more than 18 months ago is
+  deleted without notice, so Iroko's own records are the long-term history;
+- the currency of a subscription cannot change; a new amount applies to charges
+  generated afterwards;
+- the first charge has `operation_type: regular_payment` and later ones
+  `recurring_payment`: filtering by the latter omits the first charge.
 
 ## Acceptance and safety
 

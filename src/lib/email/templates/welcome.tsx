@@ -41,7 +41,7 @@ export function WelcomeEmail({
           <div style={S.content}>
             <Text style={S.h1}>¡Hola, {firstName}! 👋</Text>
             <Text style={S.p}>
-              Tu cuenta en <strong>{appName}</strong> está lista. Explorá tu dashboard y empezá a
+              Tu cuenta en <strong>{appName}</strong> está lista. Explora tu dashboard y empieza a
               usar todas las funcionalidades.
             </Text>
             <Section style={S.section}>
@@ -53,7 +53,7 @@ export function WelcomeEmail({
           <EmailOrnament />
           <div style={S.footerWrap}>
             <Text style={S.footerText}>
-              ¿Tenés alguna duda? Escribinos a{' '}
+              ¿Tienes alguna duda? Escríbenos a{' '}
               <a href={`mailto:${supportEmail}`} style={S.link}>
                 {supportEmail}
               </a>

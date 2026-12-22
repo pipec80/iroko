@@ -110,6 +110,7 @@ describe('handleProviderWebhook', () => {
     mocks.resolvePlanByExternalPrice.mockResolvedValue({
       planId: 'plan-pro-month',
       planSlug: 'pro',
+      planName: 'Plus',
       interval: 'month',
     });
     mocks.adminRpc.mockResolvedValue({
@@ -355,6 +356,86 @@ describe('handleProviderWebhook', () => {
       'Billing webhook reduced',
     );
     expect(JSON.stringify(mocks.logger.info.mock.calls)).not.toContain('never-log-this');
+  });
+
+  describe('claims', () => {
+    const claimEvent = {
+      ...financialAnomalyEvent,
+      observation: {
+        anomalyType: 'claim' as const,
+        externalResourceId: 'claim-1',
+        observedStatus: 'opened:claim',
+      },
+    };
+    const claimRecord = {
+      p_provider: 'mercadopago',
+      p_anomaly_type: 'claim',
+      p_external_resource_id: 'claim-1',
+      p_observed_status: 'opened:claim',
+    };
+
+    it('records a claim and raises an error log so someone answers it', async () => {
+      mocks.verifyWebhook.mockResolvedValue(claimEvent);
+
+      await expect(handleProviderWebhook('mercadopago', '{}', 'sig')).resolves.toEqual({
+        status: 200,
+        body: { result: 'financial_anomaly_observed' },
+      });
+      expect(mocks.adminRpc).toHaveBeenCalledWith(
+        'upsert_billing_financial_anomaly',
+        expect.objectContaining({ ...claimRecord, p_account_id: 'a1', p_subscription_id: 'sub_1' }),
+      );
+      expect(mocks.logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'billing.webhook.claim_received',
+          claimId: 'claim-1',
+          observedStatus: 'opened:claim',
+          accountId: 'a1',
+        }),
+        'Mercado Pago claim needs an answer',
+      );
+      expect(mocks.reduceBillingEvent).not.toHaveBeenCalled();
+    });
+
+    it('records a claim that belongs to no known subscription', async () => {
+      mocks.verifyWebhook.mockResolvedValue({
+        ...claimEvent,
+        accountReference: null,
+        externalSubscriptionId: null,
+      });
+      mocks.adminRpc.mockResolvedValue({ data: 'anomaly-1', error: null });
+
+      await expect(handleProviderWebhook('mercadopago', '{}', 'sig')).resolves.toMatchObject({
+        status: 200,
+      });
+      expect(mocks.adminRpc.mock.calls).toEqual([
+        ['upsert_billing_financial_anomaly', expect.objectContaining(claimRecord)],
+      ]);
+    });
+
+    it('records a claim even when its subscription cannot be resolved', async () => {
+      mocks.verifyWebhook.mockResolvedValue(claimEvent);
+      mocks.adminRpc.mockResolvedValueOnce({ data: [], error: null });
+
+      await expect(handleProviderWebhook('mercadopago', '{}', 'sig')).resolves.toMatchObject({
+        status: 200,
+      });
+      expect(mocks.adminRpc).toHaveBeenCalledWith(
+        'upsert_billing_financial_anomaly',
+        expect.objectContaining(claimRecord),
+      );
+    });
+
+    it('does not raise the alert again for a closed claim', async () => {
+      mocks.verifyWebhook.mockResolvedValue({
+        ...claimEvent,
+        observation: { ...claimEvent.observation, observedStatus: 'closed:claim' },
+      });
+
+      await handleProviderWebhook('mercadopago', '{}', 'sig');
+
+      expect(mocks.logger.error).not.toHaveBeenCalled();
+    });
   });
 
   it('persists a verified Mercado Pago financial anomaly without reducing access', async () => {
@@ -643,7 +724,7 @@ describe('handleProviderWebhook', () => {
     });
     expect(mocks.notify).toHaveBeenCalledWith('owner-1', {
       type: 'success',
-      title: 'Tu plan pro está activo',
+      title: 'Tu plan Plus está activo',
       link: '/dashboard/billing',
       emailDelivery: true,
     });
@@ -703,6 +784,98 @@ describe('handleProviderWebhook', () => {
 
     expect(mocks.captureServer).not.toHaveBeenCalled();
     expect(mocks.notify).not.toHaveBeenCalled();
+  });
+
+  describe('Mercado Pago activation analytics', () => {
+    const subscriptionActive = {
+      provider: 'mercadopago' as const,
+      externalEventId: 'evt_mp_active',
+      type: 'subscription_updated' as const,
+      accountId: 'intent-1',
+      externalSubscriptionId: 'preapproval-1',
+      status: 'active' as const,
+      cancelAtPeriodEnd: false,
+      raw: {},
+    };
+
+    function mockActivationClaim(rows: object[] | null, error: object | null = null) {
+      mocks.adminRpc.mockImplementation((fn: string) =>
+        Promise.resolve(
+          fn === 'claim_billing_activation_report' ?
+            { data: rows, error }
+          : { data: [{ account_id: 'a1' }], error: null },
+        ),
+      );
+    }
+
+    beforeEach(() => {
+      mocks.reduceBillingEvent.mockResolvedValue({ status: 'applied' });
+      mocks.verifyWebhook.mockResolvedValue(subscriptionActive);
+    });
+
+    it('captures the activation when the checkout is confirmed for the first time', async () => {
+      mockActivationClaim([{ account_id: 'a1', plan_slug: 'scale', plan_interval: 'month' }]);
+
+      await handleProviderWebhook('mercadopago', '{}', 'sig');
+
+      expect(mocks.adminRpc).toHaveBeenCalledWith('claim_billing_activation_report', {
+        p_provider: 'mercadopago',
+        p_external_subscription_id: 'preapproval-1',
+      });
+      expect(mocks.captureServer).toHaveBeenCalledWith({
+        event: 'subscription_activated',
+        properties: { plan_slug: 'scale', interval: 'month', provider: 'mercadopago' },
+        distinctId: 'owner-1',
+        accountId: 'a1',
+        insertId: 'subscription_activated:preapproval-1',
+      });
+    });
+
+    it('does not capture again when the activation was already claimed', async () => {
+      mockActivationClaim([]);
+
+      await handleProviderWebhook('mercadopago', '{}', 'sig');
+
+      expect(mocks.captureServer).not.toHaveBeenCalled();
+    });
+
+    it('does not try to claim an activation for a duplicate delivery', async () => {
+      mocks.reduceBillingEvent.mockResolvedValue({ status: 'duplicate' });
+
+      await handleProviderWebhook('mercadopago', '{}', 'sig');
+
+      expect(mocks.adminRpc).not.toHaveBeenCalledWith(
+        'claim_billing_activation_report',
+        expect.anything(),
+      );
+    });
+
+    it('still acknowledges the webhook when the activation claim fails', async () => {
+      mockActivationClaim(null, { code: 'PGRST202' });
+
+      const result = await handleProviderWebhook('mercadopago', '{}', 'sig');
+
+      expect(result.status).toBe(200);
+      expect(mocks.captureServer).not.toHaveBeenCalled();
+      expect(mocks.logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'billing.webhook.capture' }),
+        'billing_activation_claim_failed:PGRST202',
+      );
+    });
+
+    it('reports that the account owner could not be read', async () => {
+      mockActivationClaim([{ account_id: 'a1', plan_slug: 'scale', plan_interval: 'month' }]);
+      mocks.maybeSingle.mockResolvedValue({ data: null, error: { code: '42501' } });
+
+      const result = await handleProviderWebhook('mercadopago', '{}', 'sig');
+
+      expect(result.status).toBe(200);
+      expect(mocks.captureServer).not.toHaveBeenCalled();
+      expect(mocks.logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'billing.webhook.owner_read_failed', accountId: 'a1' }),
+        'billing_account_owner_read_failed:42501',
+      );
+    });
   });
 
   it('returns 500 when the reducer cannot persist the verified event', async () => {
