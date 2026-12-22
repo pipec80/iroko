@@ -100,8 +100,8 @@ export function NotificationEmail({
           <EmailOrnament />
           <div style={S.footerWrap}>
             <Text style={S.footerText}>
-              Esta notificación fue enviada desde <strong>{appName}</strong>. También podés verla en
-              tu dashboard.
+              Esta notificación fue enviada desde <strong>{appName}</strong>. También puedes verla
+              en tu dashboard.
             </Text>
           </div>
         </Container>
