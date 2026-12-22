@@ -1,6 +1,6 @@
 # O2-T — Cierre técnico autónomo previo a aceptación funcional
 
-Estado: **revisión 3 (ajustes de continuación aprobados 17-dic); en ejecución, lotes 0–3 cerrados; pasos 0, 1, 3 y 4 hechos y O2T-06 corregido (PR #310–#315)**. Fecha: 2026-12-17.
+Estado: **revisión 3 (ajustes de continuación aprobados 17-dic); lotes 0–7 cerrados y QA humana general cerrada por el propietario el 22-dic; falta el cierre formal**. Fecha: 2026-12-17.
 
 ## Objetivo
 
@@ -425,18 +425,18 @@ Acciones derivadas (no ejecutadas):
 
 ## Tabla de control
 
-| Lote | Estado    | Consumo real observado                               | Disposición / notas                                                                                                                                                                                                                                                  |
-| ---- | --------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Cerrado   | Semanal 87 % → 88 % (subagente haiku ≈ 244 k tokens) | `main` = `6e34fb5`, #309 integrado; matriz de partida registrada; Drive/Linear sin cambios                                                                                                                                                                           |
-| 1a   | Cerrado   | Semanal 88 % → 88 % (5 h: 10 % → 13 %)               | Ver «Resultado Lote 1a». 3 hallazgos: `staging` atrasada, vite crítica, concurrency menor                                                                                                                                                                            |
-| 1b   | Cerrado   | Semanal 88 % → 89 % (5 h: 13 % → 20 %)               | Ver «Resultado Lote 1b». Migraciones idénticas; H14/B09 diagnosticado, opción A aprobada                                                                                                                                                                             |
-| 1c   | Cerrado   | Semanal 89 % → 90 % (5 h: 20 % → 23 %)               | Ver «Resultado Lote 1c». Release sin propagar a eventos; CSP `unsafe-eval` en dashboard                                                                                                                                                                              |
-| 2    | Cerrado   | Semanal 90 % → 91 % (5 h: 23 % → 37 %)               | T13 dispuesta. Baseline PSI 4 rutas × móvil/desktop en la auditoría (O2T-16 CLS signup, O2T-17 SEO auth). Pendientes 1a/1b/1c cerrados por CLI: env vars (O2T-13, O2T-14), Auth settings públicos, logs Supabase (O2T-15). OAuth 400 resuelto, sin cambios en Google |
-| 3    | Cerrado   | Semanal ~92 %                                        | O2T-09 reclasificado sin defecto (efecto del reset de Cloud, cronología en `auth_logs`); O2T-13 confirmado (Preview sin OTP); Resend verificado y 11/11 entregados; O2T-19 bienvenida OAuth; O2T-18 corregido                                                        |
-| 4    | Pendiente | —                                                    | —                                                                                                                                                                                                                                                                    |
-| 5    | Pendiente | —                                                    | —                                                                                                                                                                                                                                                                    |
-| 6    | Pendiente | —                                                    | —                                                                                                                                                                                                                                                                    |
-| 7    | Pendiente | —                                                    | —                                                                                                                                                                                                                                                                    |
+| Lote | Estado  | Consumo real observado                               | Disposición / notas                                                                                                                                                                                                                                                  |
+| ---- | ------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Cerrado | Semanal 87 % → 88 % (subagente haiku ≈ 244 k tokens) | `main` = `6e34fb5`, #309 integrado; matriz de partida registrada; Drive/Linear sin cambios                                                                                                                                                                           |
+| 1a   | Cerrado | Semanal 88 % → 88 % (5 h: 10 % → 13 %)               | Ver «Resultado Lote 1a». 3 hallazgos: `staging` atrasada, vite crítica, concurrency menor                                                                                                                                                                            |
+| 1b   | Cerrado | Semanal 88 % → 89 % (5 h: 13 % → 20 %)               | Ver «Resultado Lote 1b». Migraciones idénticas; H14/B09 diagnosticado, opción A aprobada                                                                                                                                                                             |
+| 1c   | Cerrado | Semanal 89 % → 90 % (5 h: 20 % → 23 %)               | Ver «Resultado Lote 1c». Release sin propagar a eventos; CSP `unsafe-eval` en dashboard                                                                                                                                                                              |
+| 2    | Cerrado | Semanal 90 % → 91 % (5 h: 23 % → 37 %)               | T13 dispuesta. Baseline PSI 4 rutas × móvil/desktop en la auditoría (O2T-16 CLS signup, O2T-17 SEO auth). Pendientes 1a/1b/1c cerrados por CLI: env vars (O2T-13, O2T-14), Auth settings públicos, logs Supabase (O2T-15). OAuth 400 resuelto, sin cambios en Google |
+| 3    | Cerrado | Semanal ~92 %                                        | O2T-09 reclasificado sin defecto (efecto del reset de Cloud, cronología en `auth_logs`); O2T-13 confirmado (Preview sin OTP); Resend verificado y 11/11 entregados; O2T-19 bienvenida OAuth; O2T-18 corregido                                                        |
+| 4    | Cerrado | Sin registrar                                        | Headers de Production sin hallazgos; soft-404 (#326), cookies `Secure` (#327); O2T-15 benigno                                                                                                                                                                        |
+| 5    | Cerrado | Sin registrar                                        | PSI con 3 corridas: O2T-16 no se reproduce, O2T-17 intencional, LCP del banner → O3                                                                                                                                                                                  |
+| 6    | Cerrado | Sin registrar                                        | CI E2E/axe en verde; barrido local de 192 cargas sin hallazgos                                                                                                                                                                                                       |
+| 7    | Cerrado | Sin registrar                                        | Fusionados #311, #312, #314 y #323–#329                                                                                                                                                                                                                              |
 
 ## Estado y punto de reanudación (17-dic, cierre de jornada)
 
@@ -511,7 +511,8 @@ criterios de aceptación de este plan, que se recorre ítem por ítem al final.
 - [ ] Parcial. Documentación: repo (`current-state.md`, auditoría, consumo por lote,
       riesgos residuales), Drive y Linear (con autorización). 21-dic: auditoría,
       matriz de capacidades de auth (`system-overview.md`) y hoja de Drive
-      actualizadas; Linear sin issues de O2.
+      actualizadas; Linear sin issues de O2. 22-dic: Mercado Pago y suscripciones
+      en el repo (#333, #336), la hoja y los registros de Drive 00, 02 y 08.
 - [x] Reset de Supabase Cloud antes de la QA humana (pedido por el
       propietario el 18-dic; motivo confirmado y ejecución autorizada el 21-dic:
       pasada limpia en Vercel y Supabase Cloud, incluida la compra sandbox de
@@ -520,9 +521,13 @@ criterios de aceptación de este plan, que se recorre ítem por ítem al final.
       0 usuarios, 4 buckets, 10 cron, 6 secretos de Vault, 5 planes y
       `config diff` vacío. La prueba de humo de login queda dentro de la pasada
       humana (Turnstile impide el alta automatizada).
-- [ ] Una única pasada de QA humana.
+- [x] Una única pasada de QA humana. El propietario la dio por cerrada el 22-dic:
+      contraseña, correo, invitaciones, roles y compra sandbox. Sin resultado por
+      escenario; no equivale a un aprobado individual de cada uno.
 - [ ] Recorrer los criterios de aceptación del plan ítem por ítem.
-- [ ] Cerrar formalmente O2 con autorización; O3 no se inicia sin ella.
+- [ ] Cerrar formalmente O2. El registro operativo 02 recoge el 22-dic la
+      autorización del propietario para pasar a O3; faltan O2T-14, O2T-20 y el
+      recorrido de criterios.
 
 Riesgos residuales a registrar al cierre: H14 opción C (entrega autenticada de
 webhooks, requisito antes del primer endpoint real), O2T-03 (opcional), O2T-08
@@ -628,8 +633,8 @@ la evidencia técnica.
 
 - O2T-14: confirmar el alcance de la retirada una vez identificados los
   consumidores.
-- Comprobación visual de Preview (O2T-13) y login Google (O2T-09): se resuelven
-  en la QA automatizada y en la pasada humana final.
+- O2T-20: frecuencia del monitor de uptime de Sentry y consumo de CPU en Vercel.
 
-Resueltas: O2T-19 (bienvenida uniforme e idempotente), O2T-17 (respetar
+Resueltas: O2T-13 (Preview muestra solo correo y Continuar, verificado el 18-dic),
+O2T-09 (Google entra a la cuenta existente, verificado el 21-dic), O2T-19 (bienvenida uniforme e idempotente), O2T-17 (respetar
 `noindex`), O2T-06 (sin `unsafe-eval`), selección de modelos.
