@@ -115,7 +115,11 @@ export function BillingTab({
       return result.data;
     },
     onSuccess: (result) => {
-      if (result.kind === 'redirect') window.location.href = result.url;
+      if (result.kind === 'redirect') {
+        window.location.href = result.url;
+        return;
+      }
+      void queryClient.invalidateQueries({ queryKey: ['billing', 'data', accountId] });
     },
     onSettled: () => {
       checkoutInFlight.current = false;
@@ -365,7 +369,7 @@ export function BillingTab({
                 hasBlockingPaidSubscription ||
                 !checkoutAvailable ||
                 isAwaitingCheckoutConfirmation ||
-                Boolean(preapprovalId) ||
+                confirmation.data?.state === 'confirmed' ||
                 checkout.data?.kind === 'processing' ||
                 checkout.data?.kind === 'needs_review'
               }
@@ -374,7 +378,9 @@ export function BillingTab({
         </div>
       </section>
 
-      <BillingPaymentHealthNotice paymentHealth={data.paymentHealth} />
+      {overview?.status !== 'canceled' && (
+        <BillingPaymentHealthNotice paymentHealth={data.paymentHealth} />
+      )}
 
       {overview && (
         <SubscriptionStatusPanel
@@ -606,12 +612,12 @@ function SubscriptionStatusPanel({
       if (result.error) throw new Error(result.error);
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['billing', 'data', accountId] });
       setPendingTiming(null);
     },
-    // Igual que en checkout: sin esto un fallo (proveedor no soporta la
-    // cancelación, cuenta sin suscripción, etc.) quedaba solo en cancel.error,
-    // que nada en este componente renderiza — desaparecía en silencio.
+    // También tras un error: el proveedor pudo cancelar aunque no lo confirmara.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['billing', 'data', accountId] });
+    },
     onError: (err: unknown) => {
       logClient.error(
         { action: 'billing.cancel' },
@@ -619,6 +625,11 @@ function SubscriptionStatusPanel({
       );
     },
   });
+
+  const openCancelDialog = (timing: 'immediate' | 'period_end') => {
+    cancel.reset();
+    setPendingTiming(timing);
+  };
 
   const updatePaymentMethod = useMutation({
     mutationFn: async () => {
@@ -743,7 +754,7 @@ function SubscriptionStatusPanel({
             <button
               type="button"
               disabled={cancel.isPending}
-              onClick={() => setPendingTiming('period_end')}
+              onClick={() => openCancelDialog('period_end')}
               data-testid="cancel-period-end"
               className="mt-5 mr-3 rounded-lg border px-4 py-2 text-[13px] font-semibold transition-opacity hover:opacity-80 disabled:opacity-50"
               style={{ borderColor: 'rgba(245,236,218,0.25)', color: 'var(--color-bone)' }}>
@@ -754,7 +765,7 @@ function SubscriptionStatusPanel({
           <button
             type="button"
             disabled={cancel.isPending}
-            onClick={() => setPendingTiming('immediate')}
+            onClick={() => openCancelDialog('immediate')}
             data-testid="cancel-immediately"
             className="mt-5 rounded-lg border px-4 py-2 text-[13px] font-semibold transition-opacity hover:opacity-80 disabled:opacity-50"
             style={{ borderColor: 'rgba(245,236,218,0.25)', color: 'var(--color-bone)' }}>
@@ -775,6 +786,15 @@ function SubscriptionStatusPanel({
               {pendingTiming === 'immediate' ? t('cancel_now_confirm') : t('cancel_confirm')}
             </DialogDescription>
           </DialogHeader>
+          {cancel.isError && (
+            <p
+              role="alert"
+              data-testid="cancel-error"
+              className="text-[13px] font-medium"
+              style={{ color: 'var(--color-poppy)' }}>
+              {t('cancel_error')}
+            </p>
+          )}
           <DialogFooter>
             <button
               type="button"

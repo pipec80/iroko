@@ -330,6 +330,7 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+REVOKE ALL ON FUNCTION billing.assert_provider_price_matches_plan() FROM PUBLIC, anon, authenticated;
 
 
 ALTER TABLE ONLY "billing"."customers"
@@ -1115,7 +1116,13 @@ BEGIN
   WHERE id = p_intent_id
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'billing_checkout_intent_not_found'; END IF;
-  IF v_intent.status NOT IN ('reserved', 'pending', 'needs_review') THEN
+  -- A creation given up as never confirmed can still be linked by a late notice.
+  IF v_intent.status NOT IN ('reserved', 'pending', 'needs_review')
+    AND NOT (
+      v_intent.status = 'canceled'
+      AND v_intent.external_subscription_id IS NULL
+      AND v_intent.failure_code IS NOT DISTINCT FROM 'creation_never_confirmed'
+    ) THEN
     RAISE EXCEPTION 'billing_checkout_intent_not_attachable';
   END IF;
   IF v_intent.external_subscription_id IS NOT NULL
@@ -1158,7 +1165,7 @@ BEGIN
       failure_code = NULL,
       status = CASE
         WHEN v_subscription_status IN ('active', 'trialing', 'past_due', 'paused') THEN 'confirmed'
-        WHEN v_subscription_status IN ('canceled', 'unpaid') THEN 'canceled'
+        WHEN v_subscription_status IN ('canceled', 'unpaid') OR v_intent.status = 'canceled' THEN 'canceled'
         ELSE 'pending'
       END
   WHERE id = p_intent_id;

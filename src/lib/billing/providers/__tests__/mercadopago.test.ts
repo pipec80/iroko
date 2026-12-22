@@ -1761,6 +1761,40 @@ describe('mercadopagoProvider.cancelSubscription', () => {
       }),
     ).rejects.toThrow('mercadopago_cancellation_not_confirmed');
   });
+
+  const alreadyCanceled = {
+    ok: false,
+    status: 400,
+    json: async () => ({ message: 'You can not modify a cancelled preapproval.' }),
+  };
+
+  it('accepts a subscription that was already canceled at Mercado Pago', async () => {
+    fetchMock.mockResolvedValueOnce(alreadyCanceled).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ id: 'pa_1', status: 'cancelled' }),
+    });
+
+    await expect(
+      mercadopagoProvider.cancelSubscription?.({
+        externalSubscriptionId: 'pa_1',
+        timing: 'immediate',
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('reports a rejected cancellation while the subscription is still alive', async () => {
+    fetchMock.mockResolvedValueOnce(alreadyCanceled).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ id: 'pa_1', status: 'authorized' }),
+    });
+
+    await expect(
+      mercadopagoProvider.cancelSubscription?.({
+        externalSubscriptionId: 'pa_1',
+        timing: 'immediate',
+      }),
+    ).rejects.toThrow('mercadopago_put_failed_400');
+  });
 });
 
 describe('mercadopagoProvider.capabilities', () => {

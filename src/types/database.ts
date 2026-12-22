@@ -962,9 +962,6 @@ isOneToOne: false
               "features": Json,"limits": Json,"plan_slug": string
             }[]
                            },
-"get_account_id_by_external_subscription":
-{ Args: { "p_external_subscription_id": string }; Returns: string
-                           },
 "get_account_subscription":
 { Args: { "p_account_id": string }; Returns: {
               "cancel_at_period_end": boolean,"current_period_end": string,"features": Json,"plan_name": string,"plan_slug": string,"status": Database["billing"]['Enums']["subscription_status"]
@@ -1020,9 +1017,6 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "organization_limit": number,"owned_count": number
             }[]
-                           },
-"get_plan_provider_id":
-{ Args: { "p_interval": Database["billing"]['Enums']["plan_interval"],"p_provider": string,"p_slug": string }; Returns: string
                            },
 "get_platform_audit_logs":
 { Args: { "p_account_id"?: string,"p_action"?: Database["audit"]['Enums']["action_type"],"p_actor_id"?: string,"p_cursor_created_at"?: string,"p_cursor_id"?: number,"p_limit"?: number,"p_resource_type"?: string }; Returns: {
@@ -1129,7 +1123,7 @@ isOneToOne: false
                            },
 "reserve_billing_checkout":
 { Args: { "p_account_id": string,"p_plan_id": string,"p_provider": string }; Returns: {
-              "action": string,"intent_id": string,"url": string
+              "action": string,"external_subscription_id": string,"intent_id": string,"url": string
             }[]
                            },
 "reserve_webhook_url_validation":

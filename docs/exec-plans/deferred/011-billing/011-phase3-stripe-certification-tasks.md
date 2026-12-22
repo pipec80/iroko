@@ -249,6 +249,8 @@ it('throws plan_provider_price_not_configured before calling Stripe when no mapp
 
 - [ ] **Step 2: Implement**
 
+> `get_plan_provider_id` was removed on 2026-12-22 (migration `20261222190000`).
+
 Replace the direct `supabase.rpc('get_plan_provider_id', ...)` call
 (current `stripe.ts:84-89`) with `getProviderPrice()` from the Fase 1
 catalog (`src/lib/billing/catalog.ts`) — this is the same abstraction

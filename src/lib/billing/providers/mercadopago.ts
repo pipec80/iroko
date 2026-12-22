@@ -826,10 +826,18 @@ export const mercadopagoProvider: PaymentProvider = {
     if (params.timing === 'period_end') {
       throw new Error('billing_capability_not_supported:cancelAtPeriodEnd');
     }
-    const preapproval = await putResource<{ status: string }>(
-      `/preapproval/${encodeURIComponent(params.externalSubscriptionId)}`,
-      { status: 'cancelled' },
-    );
+    const path = `/preapproval/${encodeURIComponent(params.externalSubscriptionId)}`;
+    let preapproval: { status: string };
+    try {
+      preapproval = await putResource<{ status: string }>(path, { status: 'cancelled' });
+    } catch (error) {
+      if (!(error instanceof Error) || !/^mercadopago_put_failed_400\b/.test(error.message)) {
+        throw error;
+      }
+      // Mercado Pago answers 400 when the subscription is already canceled.
+      preapproval = await fetchResource<{ status: string }>(path);
+      if (!isMercadoPagoCanceledStatus(preapproval.status)) throw error;
+    }
     if (!isMercadoPagoCanceledStatus(preapproval.status)) {
       throw new Error('mercadopago_cancellation_not_confirmed');
     }

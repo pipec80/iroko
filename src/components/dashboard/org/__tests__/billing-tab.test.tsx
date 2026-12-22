@@ -285,7 +285,7 @@ describe('BillingTab — role-awareness', () => {
     ['processing', 'El checkout ya se está procesando. Vuelve a comprobar en unos instantes.'],
     [
       'needs_review',
-      'No pudimos confirmar si Mercado Pago creó el checkout. No vuelvas a intentarlo; revisaremos el estado.',
+      'No pudimos confirmar si Mercado Pago creó el checkout. No se hará ningún cobro sin tu autorización. Vuelve a intentarlo en 30 minutos.',
     ],
   ] as const)('shows the durable %s checkout state without redirecting', async (kind, message) => {
     mocks.startCheckout.mockResolvedValue({ data: { kind, intentId: 'intent-123' } });
@@ -438,6 +438,7 @@ describe('BillingTab — role-awareness', () => {
     await waitFor(() =>
       expect(screen.getByText('La suscripción no pudo confirmarse.')).toBeDefined(),
     );
+    expect(screen.getByTestId('subscribe-pro')).toHaveProperty('disabled', false);
     expect(mocks.replace).not.toHaveBeenCalled();
   });
 
@@ -458,6 +459,7 @@ describe('BillingTab — role-awareness', () => {
         screen.getByText('No encontramos esta suscripción en la cuenta activa.'),
       ).toBeDefined(),
     );
+    expect(screen.getByTestId('subscribe-pro')).toHaveProperty('disabled', false);
     expect(mocks.replace).not.toHaveBeenCalled();
   });
 
@@ -647,6 +649,67 @@ describe('BillingTab — role-awareness', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['billing', 'data', 'account-1'] });
     // The dialog closes itself once the mutation confirms.
     await waitFor(() => expect(screen.queryByTestId('cancel-dialog-confirm')).toBeNull());
+  });
+
+  it('reads the plan again when the checkout was already accepted', async () => {
+    mocks.startCheckout.mockResolvedValue({ data: { kind: 'processing', intentId: 'intent-1' } });
+    const { client } = renderBillingTab('owner');
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    fireEvent.click(await waitFor(() => screen.getByTestId('subscribe-pro')));
+
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['billing', 'data', 'account-1'] }),
+    );
+  });
+
+  it('does not ask to fix a payment of a canceled subscription', async () => {
+    const paymentHealth = {
+      state: 'attention_required',
+      lastAttemptAt: '2026-12-22T00:00:00Z',
+      lastFailureCode: null,
+    };
+    const dataFor = (status: string) => ({
+      data: {
+        plans: [PLAN_FREE, PLAN_PRO],
+        overview: { ...ACTIVE_PRO_OVERVIEW, status },
+        paymentHealth,
+      },
+    });
+    mocks.getBillingData.mockResolvedValue(dataFor('active'));
+    const { unmount } = renderBillingTab('owner');
+    await waitFor(() => expect(screen.getByText('El pago requiere atención')).toBeDefined());
+    unmount();
+
+    mocks.getBillingData.mockResolvedValue(dataFor('canceled'));
+    renderBillingTab('owner');
+    await waitFor(() => expect(screen.getByTestId('current-plan')).toBeDefined());
+    expect(screen.queryByText('El pago requiere atención')).toBeNull();
+  });
+
+  it('explains inside the dialog that the cancellation failed', async () => {
+    mocks.getBillingData.mockResolvedValue({
+      data: {
+        plans: [PLAN_FREE, PLAN_PRO],
+        overview: {
+          ...ACTIVE_PRO_OVERVIEW,
+          capabilities: { ...NO_CAPABILITIES, cancelImmediately: true },
+        },
+      },
+    });
+    mocks.cancelSubscription.mockResolvedValue({ data: null, error: 'cancel_failed' });
+
+    renderBillingTab('owner');
+
+    fireEvent.click(await waitFor(() => screen.getByTestId('cancel-immediately')));
+    fireEvent.click(await waitFor(() => screen.getByTestId('cancel-dialog-confirm')));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('cancel-error').textContent).toBe(
+        'No pudimos confirmar la cancelación. Revisa el estado de tu suscripción antes de intentarlo de nuevo.',
+      ),
+    );
+    expect(screen.getByTestId('cancel-dialog-confirm')).toBeDefined();
   });
 
   it('shows a loading state on the confirm dialog while the cancellation is in flight', async () => {

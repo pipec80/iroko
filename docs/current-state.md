@@ -39,6 +39,25 @@ programan mientras Iroko siga como MVP de prueba. Lo pendiente está en las
 La [guía de webhooks](runbooks/mercadopago-webhooks.md) recoge la simulación local
 con avisos firmados.
 
+### Auditoría de suscripciones — 2026-12-22
+
+Revisión del código, la base y la nube del circuito de suscripción. Corregido con
+pruebas en la migración `20261222190000_billing_audit_closeout.sql` y su código:
+
+- una compra abandonada ya no bloquea a la cuenta: se
+  [retoma o se reemplaza](architecture/mercadopago-reliability-design.md#delivery-e--abandoned-and-ambiguous-checkout-resolution);
+- un aviso tardío no reactiva una suscripción cancelada ni quita un acceso pagado;
+- la cancelación se ve al instante, sin esperar el aviso, y si falla se explica en pantalla;
+- los permisos siguen a la suscripción activa, no a una cancelada más reciente;
+- los errores internos de la base ya no llegan al navegador, y un plan que no se
+  puede leer nunca equivale a "sin límite";
+- se retiraron `get_plan_provider_id` y `get_account_id_by_external_subscription`,
+  sin consumidores, y el permiso de ejecutar la función del disparador de precios;
+- los siete correos de seguridad de Supabase usan español neutro.
+
+El reemplazo de una compra abandonada está probado con simulaciones, no con
+Mercado Pago real `[NO VERIFICADO]`.
+
 Cuando se programen las tareas, incluir el [cron de `checkout_watch`](runbooks/billing-reconciliation.md#authorized-configuration-and-schedule).
 La [fuente única de los datos visibles](architecture/mercadopago-reliability-design.md#customer-visible-data-one-source-2026-12-21)
 define qué se muestra y de dónde sale. Siguen `[NO VERIFICADO]` la pantalla de

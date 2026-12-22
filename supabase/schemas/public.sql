@@ -485,7 +485,7 @@ BEGIN
           AND s.current_period_end > now()
         )
       )
-    ORDER BY s.created_at DESC
+    ORDER BY (s.status = 'canceled'), s.created_at DESC
     LIMIT 1;
 END;
 $$;
@@ -594,7 +594,17 @@ BEGIN
     WHERE customer.account_id = p_account_id
       AND customer.provider = 'mercadopago'
       AND subscription.provider = 'mercadopago'
-    ORDER BY subscription.created_at DESC,
+      -- The same subscription that get_billing_overview() shows.
+      AND (
+        subscription.status IN ('active', 'trialing', 'past_due', 'paused')
+        OR (subscription.status = 'canceled' AND subscription.current_period_end > now())
+      )
+    ORDER BY CASE
+               WHEN subscription.status IN ('active', 'trialing') THEN 0
+               WHEN subscription.status IN ('past_due', 'paused') THEN 1
+               ELSE 2
+             END,
+             subscription.created_at DESC,
              subscription.updated_at DESC,
              subscription.id DESC
     LIMIT 1
@@ -637,52 +647,6 @@ ALTER FUNCTION "public"."get_billing_payment_health"("p_account_id" "uuid") OWNE
 
 
 COMMENT ON FUNCTION "public"."get_billing_payment_health"("p_account_id" "uuid") IS 'Owner/admin payment-health signal derived from the latest Mercado Pago attempt. Returns exactly one bounded row and never exposes provider metadata or messages.';
-
-
-CREATE OR REPLACE FUNCTION "public"."get_plan_provider_id"("p_slug" "text", "p_interval" "billing"."plan_interval", "p_provider" "text") RETURNS "text"
-    LANGUAGE "sql" STABLE SECURITY DEFINER
-    SET "search_path" TO ''
-    AS $$
-  SELECT provider_ids->>p_provider
-  FROM billing.plans
-  WHERE slug = p_slug AND "interval" = p_interval
-  LIMIT 1;
-$$;
-
-
-ALTER FUNCTION "public"."get_plan_provider_id"("p_slug" "text", "p_interval" "billing"."plan_interval", "p_provider" "text") OWNER TO "postgres";
-
-
-COMMENT ON FUNCTION "public"."get_plan_provider_id"("p_slug" "text", "p_interval" "billing"."plan_interval", "p_provider" "text") IS 'Resuelve el ID específico del proveedor (price_id de Stripe, preapproval_plan_id de MercadoPago) para un plan+interval. Lectura pública de metadata de planes (F2-2A-providers).';
-
-
-CREATE OR REPLACE FUNCTION "public"."get_account_id_by_external_subscription"("p_external_subscription_id" "text") RETURNS "uuid"
-    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
-    SET "search_path" TO ''
-    AS $$
-DECLARE
-  v_account_id uuid;
-BEGIN
-  SELECT c.account_id INTO v_account_id
-  FROM billing.subscriptions s
-  JOIN billing.customers c ON c.id = s.customer_id
-  WHERE s.external_subscription_id = p_external_subscription_id
-  LIMIT 1;
-
-  IF v_account_id IS NULL THEN
-    RETURN NULL;
-  END IF;
-
-  PERFORM private.assert_account_admin(v_account_id);
-  RETURN v_account_id;
-END;
-$$;
-
-
-ALTER FUNCTION "public"."get_account_id_by_external_subscription"("p_external_subscription_id" "text") OWNER TO "postgres";
-
-
-COMMENT ON FUNCTION "public"."get_account_id_by_external_subscription"("p_external_subscription_id" "text") IS 'Resuelve accountId a partir del id de suscripción del proveedor para cancelación diferida. Solo owner/admin de la cuenta; NULL si no hay match.';
 
 
 CREATE OR REPLACE FUNCTION "public"."broadcast_alert_email"("p_subject" "text", "p_body" "text") RETURNS integer
@@ -2523,13 +2487,9 @@ GRANT ALL ON FUNCTION "public"."get_billing_payment_health"("p_account_id" "uuid
 
 
 
-REVOKE ALL ON FUNCTION "public"."get_plan_provider_id"("p_slug" "text", "p_interval" "billing"."plan_interval", "p_provider" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."get_plan_provider_id"("p_slug" "text", "p_interval" "billing"."plan_interval", "p_provider" "text") TO "authenticated";
 
 
 
-REVOKE ALL ON FUNCTION "public"."get_account_id_by_external_subscription"("p_external_subscription_id" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."get_account_id_by_external_subscription"("p_external_subscription_id" "text") TO "authenticated";
 
 
 
@@ -3899,7 +3859,17 @@ BEGIN
 
   UPDATE billing.subscriptions AS subscription
   SET plan_id = COALESCE(p_plan_id, plan_id),
-      status = p_status,
+      -- Notices can arrive late or together: a canceled subscription never comes back,
+      -- and a pending notice never undoes an authorization.
+      status = CASE
+        WHEN subscription.status = 'canceled' THEN subscription.status
+        WHEN p_status = 'incomplete' THEN subscription.status
+        ELSE p_status
+      END,
+      canceled_at = CASE
+        WHEN p_status = 'canceled' THEN COALESCE(subscription.canceled_at, now())
+        ELSE subscription.canceled_at
+      END,
       current_period_start = CASE
         WHEN p_current_period_start IS NOT NULL
           AND p_current_period_end IS NOT NULL
@@ -3979,7 +3949,7 @@ BEGIN
 
   UPDATE billing.subscriptions AS subscription
   SET status = 'canceled',
-      canceled_at = COALESCE(p_canceled_at, now()),
+      canceled_at = COALESCE(p_canceled_at, subscription.canceled_at, now()),
       current_period_end = CASE
         WHEN p_access_until IS NOT NULL
           AND (
@@ -4316,11 +4286,14 @@ GRANT EXECUTE ON FUNCTION public.get_billing_checkout_confirmation(uuid, text)
 -- Service-only durable checkout coordination.
 CREATE OR REPLACE FUNCTION public.reserve_billing_checkout(
   p_account_id uuid, p_plan_id uuid, p_provider text
-) RETURNS TABLE(action text, intent_id uuid, url text)
+) RETURNS TABLE(action text, intent_id uuid, url text, external_subscription_id text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_intent billing.checkout_intents%ROWTYPE;
   v_provider text := NULLIF(btrim(p_provider), '');
+  -- Mercado Pago cancels pending subscriptions after three months.
+  v_resume_window CONSTANT interval := interval '30 days';
+  v_unknown_outcome_window CONSTANT interval := interval '30 minutes';
 BEGIN
   IF v_provider IS NULL THEN RAISE EXCEPTION 'billing_provider_missing'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.accounts WHERE id = p_account_id) THEN
@@ -4342,33 +4315,47 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'active_paid_subscription_exists';
   END IF;
-  SELECT * INTO v_intent FROM billing.checkout_intents
-  WHERE account_id = p_account_id AND provider = v_provider
-    AND status IN ('reserved', 'pending', 'needs_review')
-  ORDER BY created_at DESC LIMIT 1 FOR UPDATE;
+  SELECT * INTO v_intent FROM billing.checkout_intents AS intent
+  WHERE intent.account_id = p_account_id AND intent.provider = v_provider
+    AND intent.status IN ('reserved', 'pending', 'needs_review')
+  ORDER BY intent.created_at DESC LIMIT 1 FOR UPDATE;
   IF FOUND THEN
-    IF v_intent.plan_id <> p_plan_id THEN
-      RETURN QUERY SELECT 'needs_review'::text, v_intent.id, NULL::text;
-    ELSIF v_intent.status = 'pending' AND v_intent.checkout_url IS NOT NULL THEN
-      RETURN QUERY SELECT 'resume'::text, v_intent.id, v_intent.checkout_url;
-    ELSIF v_intent.status = 'reserved' AND v_intent.lease_expires_at IS NOT NULL
-      AND v_intent.lease_expires_at > now() THEN
-      RETURN QUERY SELECT 'processing'::text, v_intent.id, NULL::text;
-    ELSE
-      IF v_intent.status = 'reserved' THEN
-        UPDATE billing.checkout_intents SET status = 'needs_review', lease_expires_at = NULL,
-          failure_code = 'creation_lease_expired' WHERE id = v_intent.id;
+    IF v_intent.external_subscription_id IS NOT NULL THEN
+      IF v_intent.plan_id = p_plan_id AND v_intent.status = 'pending'
+        AND v_intent.checkout_url IS NOT NULL
+        AND v_intent.created_at > now() - v_resume_window THEN
+        RETURN QUERY SELECT 'resume'::text, v_intent.id, v_intent.checkout_url,
+          v_intent.external_subscription_id;
+      ELSE
+        -- The caller must cancel this unpaid subscription before reserving again.
+        RETURN QUERY SELECT 'replace'::text, v_intent.id, NULL::text,
+          v_intent.external_subscription_id;
       END IF;
-      RETURN QUERY SELECT 'needs_review'::text, v_intent.id, NULL::text;
+      RETURN;
     END IF;
-    RETURN;
+    IF v_intent.status = 'reserved' AND v_intent.lease_expires_at > now() THEN
+      RETURN QUERY SELECT 'processing'::text, v_intent.id, NULL::text, NULL::text;
+      RETURN;
+    END IF;
+    IF v_intent.created_at > now() - v_unknown_outcome_window THEN
+      UPDATE billing.checkout_intents AS intent
+      SET status = 'needs_review', lease_expires_at = NULL,
+        failure_code = 'creation_lease_expired'
+      WHERE intent.id = v_intent.id AND intent.status = 'reserved';
+      RETURN QUERY SELECT 'needs_review'::text, v_intent.id, NULL::text, NULL::text;
+      RETURN;
+    END IF;
+    -- Nobody received its payment page, so it can never charge.
+    UPDATE billing.checkout_intents AS intent
+    SET status = 'canceled', lease_expires_at = NULL, failure_code = 'creation_never_confirmed'
+    WHERE intent.id = v_intent.id;
   END IF;
   INSERT INTO billing.checkout_intents (
     account_id, plan_id, provider, status, lease_expires_at
   ) VALUES (
     p_account_id, p_plan_id, v_provider, 'reserved', now() + interval '2 minutes'
   ) RETURNING * INTO v_intent;
-  RETURN QUERY SELECT 'create'::text, v_intent.id, NULL::text;
+  RETURN QUERY SELECT 'create'::text, v_intent.id, NULL::text, NULL::text;
 END;
 $$;
 
@@ -4525,7 +4512,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.reserve_billing_checkout(uuid, uuid, text) IS
-  'Service-only atomic claim/resume operation. An expired creation lease becomes needs_review and never authorizes another provider POST.';
+  'Service-only atomic claim. Actions: create, resume, processing, needs_review (unknown outcome, retried after 30 minutes) and replace (the caller must cancel external_subscription_id at the provider first).';
 COMMENT ON FUNCTION public.attach_billing_checkout_remote(uuid, text, text) IS
   'Service-only atomic attachment of provider identity, hosted URL and provisional subscription.';
 COMMENT ON FUNCTION public.mark_billing_checkout_failed(uuid, text, boolean) IS

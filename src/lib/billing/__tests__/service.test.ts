@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   adminRpc: vi.fn(),
   createCheckout: vi.fn(),
   cancelSubscription: vi.fn(),
+  getSubscriptionSnapshot: vi.fn(),
+  reduceBillingEvent: vi.fn(),
   getPaymentMethodUpdateUrl: vi.fn(),
   changePlan: vi.fn(),
   getPaymentProvider: vi.fn(),
@@ -22,6 +24,7 @@ vi.mock('@/lib/supabase/admin', () => ({
 }));
 vi.mock('@/lib/logger', () => ({ logger: mocks.logger }));
 vi.mock('../catalog', () => ({ getProviderPrice: mocks.getProviderPrice }));
+vi.mock('../reducer', () => ({ reduceBillingEvent: mocks.reduceBillingEvent }));
 vi.mock('../registry', () => ({ getPaymentProvider: mocks.getPaymentProvider }));
 
 import {
@@ -46,6 +49,7 @@ describe('BillingService', () => {
     mocks.requireAccountRole.mockImplementation(async () => {});
     mocks.rpc.mockResolvedValue({ data: [], error: null });
     mocks.adminRpc.mockResolvedValue({ data: 'applied', error: null });
+    mocks.reduceBillingEvent.mockResolvedValue({ status: 'applied' });
     mocks.getPaymentProvider.mockReturnValue({
       name: 'mock',
       capabilities: {
@@ -475,6 +479,236 @@ describe('BillingService', () => {
     expect(mocks.cancelSubscription).toHaveBeenCalledWith({
       externalSubscriptionId: 'sub-1',
       timing: 'immediate',
+    });
+  });
+
+  describe('immediate Mercado Pago cancellation', () => {
+    const cancel = { accountId: 'account-1', timing: 'immediate' as const };
+
+    beforeEach(() => {
+      mocks.rpc.mockResolvedValue({
+        data: [
+          {
+            provider: 'mercadopago',
+            external_subscription_id: 'preapproval-1',
+            status: 'active',
+          },
+        ],
+        error: null,
+      });
+      mocks.cancelSubscription.mockImplementation(async () => {});
+      mocks.getPaymentProvider.mockReturnValue({
+        name: 'mercadopago',
+        capabilities: { cancelImmediately: true, cancelAtPeriodEnd: false },
+        cancelSubscription: mocks.cancelSubscription,
+      });
+    });
+
+    it('records the confirmed cancellation without waiting for the notice', async () => {
+      await cancelBillingSubscription(cancel);
+
+      expect(mocks.reduceBillingEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'subscription_canceled',
+          provider: 'mercadopago',
+          accountId: 'account-1',
+          externalSubscriptionId: 'preapproval-1',
+          externalEventId: 'iroko:canceled:preapproval-1',
+        }),
+      );
+    });
+
+    it('keeps the cancellation successful when it cannot be recorded', async () => {
+      mocks.reduceBillingEvent.mockRejectedValue(new Error('billing_write_failed'));
+
+      await expect(cancelBillingSubscription(cancel)).resolves.toBeUndefined();
+      expect(mocks.logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'billing.cancel.record_failed' }),
+        expect.any(String),
+      );
+    });
+
+    it('records nothing when the provider does not confirm', async () => {
+      mocks.cancelSubscription.mockRejectedValue(new Error('mercadopago_put_failed_500'));
+
+      await expect(cancelBillingSubscription(cancel)).rejects.toThrow('mercadopago_put_failed_500');
+      expect(mocks.reduceBillingEvent).not.toHaveBeenCalled();
+    });
+
+    it('accepts repeating a cancellation that already happened', async () => {
+      mocks.rpc.mockResolvedValue({
+        data: [
+          {
+            provider: 'mercadopago',
+            external_subscription_id: 'preapproval-1',
+            status: 'canceled',
+          },
+        ],
+        error: null,
+      });
+
+      await expect(cancelBillingSubscription(cancel)).resolves.toBeUndefined();
+      expect(mocks.cancelSubscription).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('replacing an abandoned Mercado Pago checkout', () => {
+    const steps: string[] = [];
+
+    beforeEach(() => {
+      steps.length = 0;
+      let reservations = 0;
+      mocks.getProviderPrice.mockResolvedValue({ planId: 'plan-scale' });
+      mocks.adminRpc.mockImplementation(async (name: string) => {
+        steps.push(name);
+        if (name !== 'reserve_billing_checkout') return { data: 'attached', error: null };
+        reservations += 1;
+        const row =
+          reservations === 1 ?
+            {
+              action: 'replace',
+              intent_id: 'intent-old',
+              url: null,
+              external_subscription_id: 'preapproval-old',
+            }
+          : { action: 'create', intent_id: 'intent-new', url: null };
+        return { data: [row], error: null };
+      });
+      mocks.getSubscriptionSnapshot.mockResolvedValue({ status: 'incomplete' });
+      mocks.cancelSubscription.mockImplementation(async () => {
+        steps.push('cancel');
+      });
+      mocks.reduceBillingEvent.mockImplementation(async () => {
+        steps.push('record');
+        return { status: 'applied' };
+      });
+      mocks.createCheckout.mockImplementation(async () => {
+        steps.push('create');
+        return {
+          url: 'https://www.mercadopago.cl/new',
+          externalSubscriptionId: 'preapproval-new',
+        };
+      });
+      mocks.getPaymentProvider.mockReturnValue({
+        name: 'mercadopago',
+        capabilities: { cancelImmediately: true },
+        createCheckout: mocks.createCheckout,
+        cancelSubscription: mocks.cancelSubscription,
+        getSubscriptionSnapshot: mocks.getSubscriptionSnapshot,
+      });
+    });
+
+    const start = () =>
+      startBillingCheckout({ ...input, planSlug: 'scale', provider: 'mercadopago' });
+
+    it('cancels the unpaid checkout before starting the new one', async () => {
+      await expect(start()).resolves.toEqual({
+        kind: 'redirect',
+        url: 'https://www.mercadopago.cl/new',
+        intentId: 'intent-new',
+      });
+      expect(steps).toEqual([
+        'reserve_billing_checkout',
+        'cancel',
+        'record',
+        'reserve_billing_checkout',
+        'create',
+        'attach_billing_checkout_remote',
+      ]);
+      expect(mocks.cancelSubscription).toHaveBeenCalledWith({
+        externalSubscriptionId: 'preapproval-old',
+        timing: 'immediate',
+      });
+    });
+
+    it.each(['active', 'paused'] as const)(
+      'never cancels a checkout the buyer already authorized (%s)',
+      async (status) => {
+        mocks.getSubscriptionSnapshot.mockResolvedValue({ status });
+
+        await expect(start()).resolves.toEqual({ kind: 'processing', intentId: 'intent-old' });
+        expect(mocks.cancelSubscription).not.toHaveBeenCalled();
+        expect(mocks.createCheckout).not.toHaveBeenCalled();
+        // Its notice may have been lost, so the real state is saved here.
+        expect(mocks.reduceBillingEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            type: 'subscription_updated',
+            accountId: 'account-1',
+            externalSubscriptionId: 'preapproval-old',
+            status,
+          }),
+        );
+      },
+    );
+
+    describe('when the same plan is chosen again', () => {
+      const url = 'https://www.mercadopago.cl/old';
+
+      beforeEach(() => {
+        let reservations = 0;
+        mocks.adminRpc.mockImplementation(async (name: string) => {
+          if (name !== 'reserve_billing_checkout') return { data: 'attached', error: null };
+          reservations += 1;
+          const row =
+            reservations === 1 ?
+              {
+                action: 'resume',
+                intent_id: 'intent-old',
+                url,
+                external_subscription_id: 'preapproval-old',
+              }
+            : { action: 'create', intent_id: 'intent-new', url: null };
+          return { data: [row], error: null };
+        });
+      });
+
+      it.each([
+        ['is still unpaid', () => {}],
+        [
+          'cannot be read',
+          () => mocks.getSubscriptionSnapshot.mockRejectedValue(new Error('timeout')),
+        ],
+      ])('returns to the same page when the checkout %s', async (_case, arrange) => {
+        arrange();
+
+        await expect(start()).resolves.toEqual({ kind: 'redirect', url, intentId: 'intent-old' });
+        expect(mocks.cancelSubscription).not.toHaveBeenCalled();
+        expect(mocks.reduceBillingEvent).not.toHaveBeenCalled();
+      });
+
+      it('activates a checkout whose notice was lost', async () => {
+        mocks.getSubscriptionSnapshot.mockResolvedValue({ status: 'active' });
+
+        await expect(start()).resolves.toEqual({ kind: 'processing', intentId: 'intent-old' });
+        expect(mocks.reduceBillingEvent).toHaveBeenCalledWith(
+          expect.objectContaining({ type: 'subscription_updated', status: 'active' }),
+        );
+      });
+
+      it('starts a new checkout when the provider had canceled the old one', async () => {
+        mocks.getSubscriptionSnapshot.mockResolvedValue({ status: 'canceled' });
+
+        await expect(start()).resolves.toMatchObject({ kind: 'redirect', intentId: 'intent-new' });
+        expect(mocks.createCheckout).toHaveBeenCalledOnce();
+      });
+    });
+
+    it('only records a checkout the provider had already canceled', async () => {
+      mocks.getSubscriptionSnapshot.mockResolvedValue({ status: 'canceled' });
+
+      await expect(start()).resolves.toMatchObject({ kind: 'redirect', intentId: 'intent-new' });
+      expect(mocks.cancelSubscription).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['cannot be read', () => mocks.getSubscriptionSnapshot.mockResolvedValue(null)],
+      ['cannot be canceled', () => mocks.cancelSubscription.mockRejectedValue(new Error('x'))],
+      ['cannot be recorded', () => mocks.reduceBillingEvent.mockRejectedValue(new Error('x'))],
+    ])('creates nothing when the old checkout %s', async (_case, fail) => {
+      fail();
+
+      await expect(start()).rejects.toThrow();
+      expect(mocks.createCheckout).not.toHaveBeenCalled();
     });
   });
 

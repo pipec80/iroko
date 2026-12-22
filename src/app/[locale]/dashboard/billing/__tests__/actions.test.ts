@@ -361,7 +361,7 @@ describe('billing actions', () => {
   it('cancelSubscription returns fetch_failed when the overview RPC errors', async () => {
     mocks.rpc.mockResolvedValue({ data: null, error: { message: 'db_down' } });
     const res = await cancelSubscription();
-    expect(res.error).toBe('db_down');
+    expect(res.error).toBe('fetch_failed');
     expect(mocks.handle).not.toHaveBeenCalled();
   });
 
@@ -1069,10 +1069,12 @@ describe('billing actions', () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
-  it('listInvoices surfaces the RPC error message on failure', async () => {
-    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'db_down' } });
+  it.each([
+    ['relation "billing.invoices" does not exist', 'fetch_failed'],
+    ['not_authorized', 'not_authorized'],
+  ])('listInvoices never exposes database details (%s)', async (message, expected) => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message } });
     const res = await listInvoices({ limit: 10 });
-    expect(res.data).toBeNull();
-    expect(res.error).toBe('db_down');
+    expect(res).toEqual({ data: null, error: expected });
   });
 });
