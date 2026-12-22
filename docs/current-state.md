@@ -1,13 +1,14 @@
 # Current State
 
-## Mercado Pago — 2026-12-21
+## Mercado Pago — 2026-12-22
 
 El circuito de compra sandbox funciona en `www.chelipe.com`: pago aprobado,
-webhook recibido y suscripción confirmada en pantalla. La primera prueba del día
+webhook recibido y suscripción confirmada en pantalla. La primera prueba del 2026-12-21
 quedó sin confirmar porque la URL del panel de Mercado Pago no tenía `www`; el
 propietario la corrigió.
 
-En la rama `fix/billing-observability`, verificado en local y **sin publicar**:
+**Publicado el 2026-12-22** en `www.chelipe.com` con el
+[PR 332](https://github.com/pipec80/iroko/pull/332) (`3b15c46`):
 
 - registros de checkout y de webhooks rechazados, y logs de billing en Sentry;
 - alerta `checkout_watch` de pagos autorizados que Iroko no confirmó;
@@ -17,15 +18,18 @@ En la rama `fix/billing-observability`, verificado en local y **sin publicar**:
 - nombre del plan tomado de la base: el cliente lee "Iroko Plus" en Mercado Pago
   y no "Iroko pro subscription". El panel de administración usa el mismo nombre.
 
-El 2026-12-22 se agregó, también solo en local, la
+La misma publicación incluye la
 [gestión de la suscripción](architecture/mercadopago-reliability-design.md#managing-an-active-subscription-2026-12-22):
 una suscripción pausada se ve y bloquea una segunda compra, el titular puede
 cambiar la tarjeta y programar un cambio de plan, y los reclamos quedan
-registrados. Falta probarla con Mercado Pago real.
+registrados. Con un cambio programado no se acepta otro hasta deshacerlo. Falta
+probarla con Mercado Pago real.
 
-Antes de publicar hay que aplicar en Cloud, en orden, `20261221230000`,
-`20261221233000`, `20261221235000` y `20261222120000`: sin las dos últimas fallan
-el checkout y el cambio de plan.
+Cloud tiene aplicadas las cuatro migraciones de esta entrega (`20261221230000` a
+`20261222120000`). Tras publicar se comprobó la página de precios, que facturación
+exija sesión y que el receptor rechace un aviso sin firma (`400`).
+`MERCADOPAGO_WEBHOOK_URL` se eliminó de Vercel: ya no se usa.
+
 En Supabase Cloud **no hay tareas programadas de billing** desde el reinicio de
 diciembre de 2026. El 2026-12-22 se invocaron a mano y ambas respondieron `200`:
 recuperación (0 pendientes) y conciliación (2 revisadas, 0 fallas). No se
@@ -35,10 +39,10 @@ programan mientras Iroko siga como MVP de prueba. Lo pendiente está en las
 La [guía de webhooks](runbooks/mercadopago-webhooks.md) recoge la simulación local
 con avisos firmados.
 
-Después de publicar, activar el [cron de `checkout_watch`](runbooks/billing-reconciliation.md#authorized-configuration-and-schedule).
+Cuando se programen las tareas, incluir el [cron de `checkout_watch`](runbooks/billing-reconciliation.md#authorized-configuration-and-schedule).
 La [fuente única de los datos visibles](architecture/mercadopago-reliability-design.md#customer-visible-data-one-source-2026-12-21)
-define qué se muestra y de dónde sale. Siguen `[NO VERIFICADO]` la cancelación en
-`www`, la renovación y los cobros reales.
+define qué se muestra y de dónde sale. Siguen `[NO VERIFICADO]` la pantalla de
+facturación publicada con una sesión real, la cancelación en `www`, la renovación y los cobros reales.
 
 ## Cierre técnico O2-T — 2026-12-21
 
