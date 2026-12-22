@@ -13,13 +13,13 @@ seguir recibiendo notificaciones de operaciones existentes hasta el retiro.
       que usa el token de Vercel (`1941001846461879`) a
       `https://www.chelipe.com/api/webhooks/mercadopago`. Hecho el 2026-12-21.
       Estaba sin `www`: el sitio respondía `308` y ninguna notificación llegaba.
-- [ ] Vercel: `MERCADOPAGO_WEBHOOK_URL` deja de usarse con la corrección O-2.
-      Eliminarla de Production y Preview **después** de publicar ese código: la
-      versión publicada hoy todavía la exige.
+- [x] Vercel: `MERCADOPAGO_WEBHOOK_URL` eliminada de Production y Preview el
+      2026-12-22, después de publicar la corrección O-2, que dejó de usarla.
 - [ ] Vault `billing_worker_url` (`https://project-a89lv.vercel.app`) a
       `https://www.chelipe.com`, siguiendo
       [011e](011e-mercadopago-worker-rollout.md): cambio manual, verificación de
-      HTTP 200 en recuperación y conciliación, y rollback al valor anterior. La
+      HTTP 200 en recuperación y conciliación, y rollback al valor anterior. Cambiar
+      también `supabase/config.toml`: `supabase db push` reescribe el valor. La
       regla de firewall _Allow authenticated billing worker_ filtra por ruta y
       método, no por host.
 - [ ] Vault `webhook_worker_url` a `https://www.chelipe.com/api/internal/webhooks/worker`
@@ -57,12 +57,12 @@ integración_ y _Configurar, implementar y validar Webhooks_.
 ## Observaciones acumuladas — 2026-12-22
 
 Lista única de los prompts de Mercado Pago, corregida en un solo paquete a pedido
-del propietario. Iroko sigue como MVP de prueba: nada de esto se
-programó ni se publicó.
+del propietario. Iroko sigue como MVP de prueba: no se programó ninguna tarea.
 
-### Corregidas en el código local — 2026-12-22
+### Corregidas y publicadas — 2026-12-22
 
-Las siete quedaron corregidas con pruebas. **No están publicadas.**
+Las siete quedaron corregidas con pruebas y publicadas con el
+[PR 332](https://github.com/pipec80/iroko/pull/332).
 
 | #   | Observación                                                                                                                                                                                                                               | Corrección                                                                                                                                                                                                 |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -81,12 +81,12 @@ Está pensado para Orders y QR. La matriz MP-01 a MP-15 y el
 [página oficial de pruebas](https://www.mercadopago.cl/developers/es/docs/subscriptions/integration-test/payment-approval)
 se rescatan O-7 y una prueba que falta: pausar y reactivar desde Mercado Pago (O-1).
 
-### Para cuando se decida publicar
+### Pendiente
 
-- Aplicar las 4 migraciones y publicar el código local.
+Antes de cobrar de verdad:
+
 - Programar recuperación, conciliación y `checkout_watch`.
 - Activar **Reclamos** en el panel y cambiar la URL del worker a `www`.
-- Eliminar `MERCADOPAGO_WEBHOOK_URL` de Vercel, después de publicar.
 - Pausar y reactivar una suscripción desde Mercado Pago para confirmar O-1.
 
 ### Historial de avisos — 2026-12-21 y 2026-12-22
