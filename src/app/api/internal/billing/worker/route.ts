@@ -5,11 +5,23 @@ import { NextResponse } from 'next/server';
 import { env } from '@/env';
 import { recoverBillingResources } from '@/lib/billing/recovery';
 import { reconcileNonTerminalSubscriptions } from '@/lib/billing/reconciliation';
+import { alertStalledCheckouts } from '@/lib/billing/stalled-checkouts';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { Json } from '@/types/database';
 
 export const runtime = 'nodejs';
-type WorkerMode = 'recovery' | 'reconciliation';
+const WORKER_BUDGET = { batchSize: 20, maxDurationMs: 45_000 };
+
+const WORKERS = {
+  recovery: () => recoverBillingResources(WORKER_BUDGET),
+  reconciliation: () => reconcileNonTerminalSubscriptions(WORKER_BUDGET),
+  checkout_watch: () => alertStalledCheckouts(WORKER_BUDGET),
+};
+type WorkerMode = keyof typeof WORKERS;
+
+function isWorkerMode(value: unknown): value is WorkerMode {
+  return typeof value === 'string' && Object.hasOwn(WORKERS, value);
+}
 
 function validSecret(candidate: string | null): boolean {
   const expected = env.BILLING_RECONCILIATION_SECRET;
@@ -46,15 +58,12 @@ export async function POST(request: Request): Promise<Response> {
     return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
   }
   const mode = typeof body === 'object' && body !== null && 'mode' in body ? body.mode : undefined;
-  if (mode !== 'recovery' && mode !== 'reconciliation') {
+  if (!isWorkerMode(mode)) {
     return NextResponse.json({ error: 'invalid_mode' }, { status: 400 });
   }
   const requestId = randomUUID();
   try {
-    const summary =
-      mode === 'recovery' ?
-        await recoverBillingResources({ batchSize: 20, maxDurationMs: 45_000 })
-      : await reconcileNonTerminalSubscriptions({ batchSize: 20, maxDurationMs: 45_000 });
+    const summary = await WORKERS[mode]();
     await record(mode, requestId, 200, summary);
     return NextResponse.json({ mode, ...summary });
   } catch {

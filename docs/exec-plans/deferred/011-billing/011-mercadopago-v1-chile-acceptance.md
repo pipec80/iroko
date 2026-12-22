@@ -9,13 +9,13 @@ se ejecuta aquí. Production ya sirve en `https://www.chelipe.com` y
 nuevo. El alias `https://project-a89lv.vercel.app` sigue sirviendo y debe
 seguir recibiendo notificaciones de operaciones existentes hasta el retiro.
 
-- [ ] Panel de Mercado Pago (propietario): URL de notificación de la aplicación
+- [x] Panel de Mercado Pago (propietario): URL de notificación de la aplicación
       que usa el token de Vercel (`1941001846461879`) a
-      `https://www.chelipe.com/api/webhooks/mercadopago`. Resolver antes cuál de
-      las dos aplicaciones queda (`1941001846461879` o `2362506445185072`).
-- [ ] Vercel: `MERCADOPAGO_WEBHOOK_URL` es `sensitive` y comparte valor entre
-      Production y Preview. Recrearla legible y separada por entorno; Preview no
-      debe recibir notificaciones de Production.
+      `https://www.chelipe.com/api/webhooks/mercadopago`. Hecho el 2026-12-21.
+      Estaba sin `www`: el sitio respondía `308` y ninguna notificación llegaba.
+- [ ] Vercel: `MERCADOPAGO_WEBHOOK_URL` deja de usarse con la corrección O-2.
+      Eliminarla de Production y Preview **después** de publicar ese código: la
+      versión publicada hoy todavía la exige.
 - [ ] Vault `billing_worker_url` (`https://project-a89lv.vercel.app`) a
       `https://www.chelipe.com`, siguiendo
       [011e](011e-mercadopago-worker-rollout.md): cambio manual, verificación de
@@ -24,8 +24,96 @@ seguir recibiendo notificaciones de operaciones existentes hasta el retiro.
       método, no por host.
 - [ ] Vault `webhook_worker_url` a `https://www.chelipe.com/api/internal/webhooks/worker`
       con el mismo procedimiento.
-- [ ] Probar una suscripción sandbox completa en `www` (alta, webhook,
-      cancelación) y confirmar en el historial de notificaciones el host nuevo.
+- [ ] Probar una suscripción sandbox completa en `www`. El 2026-12-21 pasaron el
+      alta, el webhook y la confirmación en pantalla (operación `196766278456`,
+      CLP 19.990). Falta la cancelación.
+
+## Paso a producción en Mercado Pago — 2026-12-22
+
+La documentación de Suscripciones no tiene una página propia de salida a
+producción ni pide una homologación. Los requisitos generales están en las
+páginas de otros productos (Checkout API, Checkout Pro). La medición de calidad
+no aplica: la herramienta oficial respondió `Product not homologable`.
+
+- [ ] Propietario: en _Tus integraciones_ → aplicación → _Producción_ →
+      _Credenciales de producción_, completar los datos del negocio y activar.
+      En Chile incluye verificar la identidad del vendedor.
+- [ ] Propietario: configurar en esa aplicación la URL
+      `https://www.chelipe.com/api/webhooks/mercadopago` (con `www`) y los eventos
+      de pagos, suscripciones y **Reclamos**.
+- [ ] Vercel Production: reemplazar `MERCADOPAGO_ACCESS_TOKEN` y
+      `MERCADOPAGO_WEBHOOK_SECRET` por los de la cuenta real.
+- [ ] Programar de nuevo recuperación y conciliación en Supabase Cloud. Se
+      perdieron con el reinicio; el 2026-12-22 ambas respondieron `200` a mano.
+- [ ] Hacer una compra real y seguirla hasta la confirmación en pantalla.
+- [ ] Probar en `www`: cancelar, cambiar la tarjeta y programar un cambio de plan.
+- [ ] Observar el primer cobro después de un cambio de plan.
+- [ ] Vercel: el plan Hobby no admite uso comercial; revisarlo antes de cobrar.
+
+La [biblioteca de prompts](https://www.mercadopago.cl/developers/es/prompt-library)
+no tiene uno para Suscripciones. Sirven dos: _Diagnóstico de calidad de
+integración_ y _Configurar, implementar y validar Webhooks_.
+
+## Observaciones acumuladas — 2026-12-22
+
+Lista única de los prompts de Mercado Pago, corregida en un solo paquete a pedido
+del propietario. Iroko sigue como MVP de prueba: nada de esto se
+programó ni se publicó.
+
+### Corregidas en el código local — 2026-12-22
+
+Las siete quedaron corregidas con pruebas. **No están publicadas.**
+
+| #   | Observación                                                                                                                                                                                                                               | Corrección                                                                                                                                                                                                 |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O-1 | Una suscripción pausada y reactivada desde Mercado Pago podía quedar pausada en Iroko: el aviso real no trae un `id` utilizable, la clave de respaldo era `<suscripción>_<estado>` y el segundo `authorized` se descartaba como repetido. | La clave de respaldo suma `last_modified`. El mismo aviso repetido se sigue descartando. Si el aviso trae un `id` que no se puede usar, queda `billing.webhook.notification_id_unusable` en los registros. |
+| O-2 | `POST /preapproval` enviaba `notification_url`, un campo que la guía de Suscripciones dice que no existe.                                                                                                                                 | Ya no se envía. Se retiró `MERCADOPAGO_WEBHOOK_URL` del código: la URL se configura solo en el panel.                                                                                                      |
+| O-3 | `.env.example` pedía credenciales de prueba que Suscripciones no entrega.                                                                                                                                                                 | Pide las credenciales de producción de una cuenta vendedora de prueba.                                                                                                                                     |
+| O-4 | Varias consultas seguidas a la API reciben `429`.                                                                                                                                                                                         | Las lecturas esperan un segundo y se repiten una vez. Crear, cancelar y cambiar nunca se repiten.                                                                                                          |
+| O-5 | `mercadopago-sandbox-acceptance.yml` usaba el dominio antiguo.                                                                                                                                                                            | Usa `https://www.chelipe.com`. Las pruebas nocturnas y de cuenta conservan su origen aceptado.                                                                                                             |
+| O-6 | Antes de pagar no se decía que el cobro se repite.                                                                                                                                                                                        | Cada plan de pago muestra "Se cobra cada mes hasta que canceles", en los cuatro idiomas.                                                                                                                   |
+| O-7 | El cobro mínimo de validación de tarjeta no tiene factura y terminaría como anomalía falsa.                                                                                                                                               | Se ignora si su descripción es `Recurring payment validation`. `[NO VERIFICADO]`: se tomó de la documentación; aún no se observa uno real.                                                                 |
+
+### Prompt de pruebas de integración: descartado
+
+Está pensado para Orders y QR. La matriz MP-01 a MP-15 y el
+[guion de 011f](011f-mercadopago-internal-acceptance.md) ya cubren Suscripciones. De la
+[página oficial de pruebas](https://www.mercadopago.cl/developers/es/docs/subscriptions/integration-test/payment-approval)
+se rescatan O-7 y una prueba que falta: pausar y reactivar desde Mercado Pago (O-1).
+
+### Para cuando se decida publicar
+
+- Aplicar las 4 migraciones y publicar el código local.
+- Programar recuperación, conciliación y `checkout_watch`.
+- Activar **Reclamos** en el panel y cambiar la URL del worker a `www`.
+- Eliminar `MERCADOPAGO_WEBHOOK_URL` de Vercel, después de publicar.
+- Pausar y reactivar una suscripción desde Mercado Pago para confirmar O-1.
+
+### Historial de avisos — 2026-12-21 y 2026-12-22
+
+Período: de `00:20` a `03:55` UTC del 2026-12-22, con las dos compras. Fuentes:
+tabla `billing.events` y registros de Supabase.
+
+| Medida                        | Resultado                                                                        |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| Avisos que llegaron a la base | 6: 4 aplicados y 2 repetidos, sin duplicar facturas                              |
+| Compra 1                      | 20 minutos de demora, por la URL sin `www`                                       |
+| Compra 2                      | Cobro en unos 3 segundos y suscripción en 1. El tercero llegó 18 minutos después |
+| Errores de base               | Ninguno                                                                          |
+
+`[NO VERIFICADO]`: avisos rechazados antes de llegar a la base y la causa de los 18
+minutos. Vercel no entregó registros de esas horas, la versión publicada no los
+envía a Sentry y el MCP rechazó la aplicación `1941001846461879` por ser de otro
+propietario.
+
+### API de reportes
+
+No se integra en el MVP. Los reportes sirven para contabilidad (comisiones,
+liberaciones y retiros), no para confirmar suscripciones. Con el token de prueba
+las listas respondieron `200` vacías y no hay configuración creada. Si se
+necesita, el candidato es _Todas las transacciones_ (`settlement_report`): hasta
+60 días, fechas en UTC y generación asíncrona (`202`). Su aviso usa otra firma
+(BCrypt), así que no puede entrar por el receptor actual.
 
 ## Lectura de las cuentas de prueba y de MP-03 — 2026-11-20
 
@@ -120,7 +208,8 @@ aceptar operativamente las suscripciones habilitadas. No fabricar un webhook loc
 
 Comparación acotada220caa7→5f68684: service.ts, catalog.ts, webhook-handler.ts y
 la ruta entrante Mercado Pago no cambiaron; creación /preapproval, external_reference,
-back_url y notification_url conservan su contrato. Los pagos/callbacks correlacionados,
+back_url y notification_url conservan su contrato (desde el 2026-12-22
+notification_url ya no se envía, ver O-2). Los pagos/callbacks correlacionados,
 idempotencia y cancelaciones reales históricos conservan esa evidencia específica.
 No se borran ni se transforman en pruebas actuales de interfaz/configuración.
 

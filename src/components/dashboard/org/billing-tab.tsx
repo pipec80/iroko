@@ -8,10 +8,13 @@ import { useSearchParams } from 'next/navigation';
 
 import {
   cancelSubscription,
+  changePlan,
   getCheckoutConfirmation,
   getBillingData,
   listInvoices,
   startCheckout,
+  startPaymentMethodUpdate,
+  type BillingOverview,
   type Invoice,
   type PlanRow,
 } from '@/app/[locale]/dashboard/billing/actions';
@@ -51,6 +54,12 @@ const INVOICE_STATUS_KEYS: Record<string, string> = {
   uncollectible: 'invoice_status_uncollectible',
 };
 
+/** States whose subscription still blocks a new purchase. */
+const BLOCKING_STATUSES = ['trialing', 'active', 'past_due', 'paused'];
+
+/** States that can still charge but give no paid access. */
+const NO_ACCESS_STATUSES = ['past_due', 'paused'];
+
 function toDisplayAmount(amount: number, currency: string): number {
   return currency === 'CLP' ? amount : amount / 100;
 }
@@ -73,6 +82,7 @@ export function BillingTab({
   const [confirmationRun, setConfirmationRun] = useState(0);
   const [confirmationAttempts, setConfirmationAttempts] = useState(0);
   const canManage = canManageBilling(currentUserRole);
+  const [planToConfirm, setPlanToConfirm] = useState<PlanRow | null>(null);
 
   const { data, isPending, error } = useQuery({
     queryKey: ['billing', 'data', accountId],
@@ -121,6 +131,23 @@ export function BillingTab({
     },
   });
 
+  const planChange = useMutation({
+    mutationFn: async (planSlug: string) => {
+      const result = await changePlan({ planSlug });
+      if (result.error) throw new Error(result.error);
+    },
+    onSettled: () => {
+      setPlanToConfirm(null);
+      return queryClient.invalidateQueries({ queryKey: ['billing', 'data', accountId] });
+    },
+    onError: (err: unknown) => {
+      logClient.error(
+        { action: 'billing.plan_change' },
+        err instanceof Error ? err.message : 'plan change failed',
+      );
+    },
+  });
+
   useEffect(() => {
     if (confirmation.data?.state !== 'confirmed') return;
 
@@ -155,7 +182,9 @@ export function BillingTab({
   const plans = data.plans.filter((p) => p.interval === interval || p.slug === 'free');
   const hasAnnualPlans = data.plans.some((plan) => plan.interval === 'year');
   const overview = data.overview;
-  const currentPlanSlug = overview?.planSlug ?? (canReadBilling(currentUserRole) ? 'free' : null);
+  const planWithAccess =
+    overview && !NO_ACCESS_STATUSES.includes(overview.status) ? overview.planSlug : 'free';
+  const currentPlanSlug = canReadBilling(currentUserRole) || overview ? planWithAccess : null;
   const checkoutAvailable = data.checkoutAvailable ?? true;
   const isCheckoutConfirmationTimedOut = Boolean(
     preapprovalId && confirmation.data?.state === 'pending' && confirmationAttempts >= 20,
@@ -166,10 +195,19 @@ export function BillingTab({
     (confirmation.isPending || confirmation.data?.state === 'pending'),
   );
   const hasBlockingPaidSubscription = Boolean(
-    overview &&
-    overview.planSlug !== 'free' &&
-    ['trialing', 'active', 'past_due'].includes(overview.status),
+    overview && overview.planSlug !== 'free' && BLOCKING_STATUSES.includes(overview.status),
   );
+  const canChangePlan = Boolean(
+    overview?.status === 'active' &&
+    !overview.cancelAtPeriodEnd &&
+    overview.capabilities.changePlan,
+  );
+  const planChangeFor = (plan: PlanRow): PlanChangeState => {
+    const isOtherPaidPlan = plan.slug !== 'free' && plan.slug !== overview?.planSlug;
+    if (!canChangePlan || !isOtherPaidPlan || plan.interval !== overview?.planInterval) return null;
+    if (!overview.pendingPlanSlug) return 'available';
+    return overview.pendingPlanSlug === plan.slug ? 'scheduled' : 'blocked';
+  };
 
   const formatPrice = (plan: PlanRow) =>
     new Intl.NumberFormat(locale, { style: 'currency', currency: plan.currency }).format(
@@ -202,6 +240,15 @@ export function BillingTab({
           className="rounded-lg px-3 py-2 text-[13px] font-medium"
           style={{ background: 'var(--color-poppy-wash)', color: 'var(--color-poppy)' }}>
           {t('checkout_error')}
+        </p>
+      )}
+      {planChange.isError && (
+        <p
+          role="alert"
+          data-testid="plan-change-error"
+          className="rounded-lg px-3 py-2 text-[13px] font-medium"
+          style={{ background: 'var(--color-poppy-wash)', color: 'var(--color-poppy)' }}>
+          {t('plan_change_error')}
         </p>
       )}
       {checkout.data?.kind === 'processing' && (
@@ -311,6 +358,9 @@ export function BillingTab({
               isSubscribing={checkout.isPending}
               isProcessing={checkout.isPending && checkout.variables?.slug === plan.slug}
               canManage={canManage}
+              planChange={planChangeFor(plan)}
+              isChangingPlan={planChange.isPending}
+              onChangePlan={() => setPlanToConfirm(plan)}
               isCheckoutBlocked={
                 hasBlockingPaidSubscription ||
                 !checkoutAvailable ||
@@ -332,11 +382,89 @@ export function BillingTab({
           formatDate={formatDate}
           accountId={accountId}
           canManage={canManage}
+          isChangingPlan={planChange.isPending}
+          onKeepPlan={() => planChange.mutate(overview.planSlug)}
         />
       )}
 
+      <PlanChangeDialog
+        plan={planToConfirm}
+        price={planToConfirm ? formatPrice(planToConfirm) : ''}
+        currentPlanName={overview?.planName ?? ''}
+        nextChargeOn={overview?.currentPeriodEnd ? formatDate(overview.currentPeriodEnd) : null}
+        isSaving={planChange.isPending}
+        onDismiss={() => setPlanToConfirm(null)}
+        onConfirm={(plan) => planChange.mutate(plan.slug)}
+      />
+
       {overview && <InvoiceHistory accountId={accountId} />}
     </div>
+  );
+}
+
+/** `blocked`: another change is already scheduled and must be undone first. */
+type PlanChangeState = 'available' | 'scheduled' | 'blocked' | null;
+
+function PlanChangeDialog({
+  plan,
+  price,
+  currentPlanName,
+  nextChargeOn,
+  isSaving,
+  onDismiss,
+  onConfirm,
+}: {
+  plan: PlanRow | null;
+  price: string;
+  currentPlanName: string;
+  nextChargeOn: string | null;
+  isSaving: boolean;
+  onDismiss: () => void;
+  onConfirm: (plan: PlanRow) => void;
+}) {
+  const t = useTranslations('Billing');
+
+  return (
+    <Dialog
+      open={plan !== null}
+      onOpenChange={(open) => {
+        if (!open && !isSaving) onDismiss();
+      }}>
+      {plan && (
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t('plan_change_title', { plan: plan.name })}</DialogTitle>
+            <DialogDescription>
+              {t('plan_change_body', {
+                plan: plan.name,
+                price,
+                current: currentPlanName,
+                hasDate: nextChargeOn ? 'yes' : 'no',
+                date: nextChargeOn ?? '',
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={onDismiss}
+              className="border-border text-foreground rounded-lg border px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50">
+              {t('cancel_dialog_dismiss')}
+            </button>
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={() => onConfirm(plan)}
+              data-testid="plan-change-confirm"
+              className="btn-iron items-center justify-center gap-2">
+              {isSaving && <Loader2 aria-hidden className="size-4 animate-spin" />}
+              {isSaving ? t('plan_change_saving') : t('plan_change_confirm')}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      )}
+    </Dialog>
   );
 }
 
@@ -349,6 +477,9 @@ function PlanCard({
   isSubscribing,
   isProcessing,
   canManage,
+  planChange,
+  isChangingPlan,
+  onChangePlan,
   isCheckoutBlocked,
 }: {
   plan: PlanRow;
@@ -360,6 +491,10 @@ function PlanCard({
   isSubscribing: boolean;
   isProcessing: boolean;
   canManage: boolean;
+  /** Set when this card changes the active subscription instead of starting a checkout. */
+  planChange: PlanChangeState;
+  isChangingPlan: boolean;
+  onChangePlan: () => void;
   isCheckoutBlocked: boolean;
 }) {
   const t = useTranslations('Billing');
@@ -368,6 +503,8 @@ function PlanCard({
   const items = getPlanItems(plan, catalogLabels, locale);
   const isFree = plan.slug === 'free';
   const isCanceledWithAccess = isCurrent && accessEndsOn !== null;
+  const isUnavailable =
+    planChange ? planChange !== 'available' || isChangingPlan : isSubscribing || isCheckoutBlocked;
 
   return (
     <div
@@ -406,10 +543,15 @@ function PlanCard({
           ))}
         </ul>
       )}
+      {!isFree && !isCurrent && (
+        <p className="text-muted-foreground mb-2 text-[12px]">
+          {t('plan_recurring_notice', { interval: plan.interval })}
+        </p>
+      )}
       <button
         type="button"
-        disabled={isCurrent || isFree || isSubscribing || !canManage || isCheckoutBlocked}
-        onClick={onSubscribe}
+        disabled={isCurrent || isFree || !canManage || isUnavailable}
+        onClick={planChange ? onChangePlan : onSubscribe}
         data-testid={`subscribe-${plan.slug}`}
         className={cn(
           'w-full items-center justify-center gap-2',
@@ -424,6 +566,10 @@ function PlanCard({
           t('plan_current_badge')
         : isFree ?
           t('plan_free_btn')
+        : planChange === 'scheduled' ?
+          t('plan_change_scheduled_btn')
+        : planChange ?
+          t('plan_change_btn')
         : t('plan_subscribe_btn')}
       </button>
     </div>
@@ -440,11 +586,15 @@ function SubscriptionStatusPanel({
   formatDate,
   accountId,
   canManage,
+  isChangingPlan,
+  onKeepPlan,
 }: {
-  overview: NonNullable<Awaited<ReturnType<typeof getBillingData>>['data']>['overview'];
+  overview: BillingOverview;
   formatDate: (value: string) => string;
   accountId: string;
   canManage: boolean;
+  isChangingPlan: boolean;
+  onKeepPlan: () => void;
 }) {
   const t = useTranslations('Billing');
   const queryClient = useQueryClient();
@@ -470,12 +620,30 @@ function SubscriptionStatusPanel({
     },
   });
 
-  if (!overview) return null;
+  const updatePaymentMethod = useMutation({
+    mutationFn: async () => {
+      const result = await startPaymentMethodUpdate();
+      if (result.error || !result.data) throw new Error(result.error ?? 'operation_failed');
+      return result.data.url;
+    },
+    onSuccess: (url) => {
+      window.location.href = url;
+    },
+    onError: (err: unknown) => {
+      logClient.error(
+        { action: 'billing.payment_method_update' },
+        err instanceof Error ? err.message : 'payment method update failed',
+      );
+    },
+  });
 
   const statusLabel = t((SUBSCRIPTION_STATUS_KEYS[overview.status] ?? overview.status) as never);
   // Una suscripción ya cancelada conserva el plan hasta el fin del período
   // pagado: no se renueva ni se puede volver a cancelar.
   const isCanceled = overview.status === 'canceled';
+  const isPaused = overview.status === 'paused';
+  const isActive = overview.status === 'active';
+  const nextChargeOn = overview.currentPeriodEnd ? formatDate(overview.currentPeriodEnd) : null;
 
   return (
     <section
@@ -507,7 +675,7 @@ function SubscriptionStatusPanel({
             </span>
           : statusLabel}
         </p>
-        {overview.currentPeriodEnd && (
+        {overview.currentPeriodEnd && !isPaused && (
           <p
             className={cn('mt-1', isCanceled ? 'text-[15px] font-semibold' : 'text-[13px]')}
             style={{ color: isCanceled ? 'var(--color-gold)' : 'rgba(245,236,218,0.55)' }}>
@@ -522,6 +690,52 @@ function SubscriptionStatusPanel({
             {t('access_until_detail', { plan: overview.planName })}
           </p>
         )}
+        {isPaused && (
+          <p
+            className="mt-1 max-w-prose text-[13px]"
+            style={{ color: 'rgba(245,236,218,0.7)' }}
+            data-testid="paused-detail">
+            {t('paused_detail')}
+          </p>
+        )}
+        {isActive && overview.pendingPlanName && (
+          <p
+            className="mt-3 max-w-prose text-[13px]"
+            style={{ color: 'var(--color-gold)' }}
+            data-testid="plan-change-scheduled">
+            {t('plan_change_scheduled', {
+              plan: overview.pendingPlanName,
+              hasDate: nextChargeOn ? 'yes' : 'no',
+              date: nextChargeOn ?? '',
+            })}
+            {canManage && (
+              <button
+                type="button"
+                disabled={isChangingPlan}
+                onClick={onKeepPlan}
+                data-testid="plan-change-undo"
+                className="ml-2 font-semibold underline underline-offset-2 disabled:opacity-50">
+                {t('plan_change_undo', { plan: overview.planName })}
+              </button>
+            )}
+          </p>
+        )}
+        {updatePaymentMethod.isError && (
+          <p role="alert" className="mt-3 text-[13px]" style={{ color: 'var(--color-gold)' }}>
+            {t('payment_method_error')}
+          </p>
+        )}
+        {canManage && isActive && overview.capabilities.updatePaymentMethod && (
+          <button
+            type="button"
+            disabled={updatePaymentMethod.isPending}
+            onClick={() => updatePaymentMethod.mutate()}
+            data-testid="update-payment-method"
+            className="mt-5 mr-3 rounded-lg border px-4 py-2 text-[13px] font-semibold transition-opacity hover:opacity-80 disabled:opacity-50"
+            style={{ borderColor: 'rgba(245,236,218,0.25)', color: 'var(--color-bone)' }}>
+            {updatePaymentMethod.isPending ? t('checkout_redirecting') : t('payment_method_btn')}
+          </button>
+        )}
         {canManage &&
           !isCanceled &&
           !overview.cancelAtPeriodEnd &&
@@ -531,7 +745,7 @@ function SubscriptionStatusPanel({
               disabled={cancel.isPending}
               onClick={() => setPendingTiming('period_end')}
               data-testid="cancel-period-end"
-              className="mt-5 rounded-lg border px-4 py-2 text-[13px] font-semibold transition-opacity hover:opacity-80 disabled:opacity-50"
+              className="mt-5 mr-3 rounded-lg border px-4 py-2 text-[13px] font-semibold transition-opacity hover:opacity-80 disabled:opacity-50"
               style={{ borderColor: 'rgba(245,236,218,0.25)', color: 'var(--color-bone)' }}>
               {t('cancel_btn')}
             </button>
@@ -542,7 +756,7 @@ function SubscriptionStatusPanel({
             disabled={cancel.isPending}
             onClick={() => setPendingTiming('immediate')}
             data-testid="cancel-immediately"
-            className="mt-5 ml-3 rounded-lg border px-4 py-2 text-[13px] font-semibold transition-opacity hover:opacity-80 disabled:opacity-50"
+            className="mt-5 rounded-lg border px-4 py-2 text-[13px] font-semibold transition-opacity hover:opacity-80 disabled:opacity-50"
             style={{ borderColor: 'rgba(245,236,218,0.25)', color: 'var(--color-bone)' }}>
             {t('cancel_now_btn')}
           </button>
@@ -661,7 +875,7 @@ function InvoiceHistory({ accountId }: { accountId: string }) {
                     </span>
                   </td>
                   <td className="px-[22px] py-[14px] text-right">
-                    {invoice.hostedUrl && (
+                    {invoice.hostedUrl ?
                       <a
                         href={invoice.hostedUrl}
                         target="_blank"
@@ -670,7 +884,12 @@ function InvoiceHistory({ accountId }: { accountId: string }) {
                         style={{ color: 'var(--color-cobalt)' }}>
                         PDF
                       </a>
-                    )}
+                    : <span className="mono text-muted-foreground text-[12px]">
+                        {invoice.paymentReference ?
+                          t('receipt_payment', { number: invoice.paymentReference })
+                        : '—'}
+                      </span>
+                    }
                   </td>
                 </tr>
               ))}

@@ -4,6 +4,7 @@ const sentry = vi.hoisted(() => ({
   init: vi.fn(),
   withSentryConfig: vi.fn((config: unknown) => config),
   replayIntegration: vi.fn(),
+  pinoIntegration: vi.fn(),
   captureRouterTransitionStart: vi.fn(),
 }));
 vi.mock('@sentry/nextjs', () => sentry);

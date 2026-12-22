@@ -42,6 +42,13 @@ export interface CancelSubscriptionParams {
   timing: CancellationTiming;
 }
 
+export interface ChangePlanParams {
+  externalSubscriptionId: string;
+  planName: string;
+  amount: number;
+  currency: string;
+}
+
 /** Context supplied by the HTTP receiver but not embedded in every provider body. */
 export interface WebhookVerificationContext {
   /** Mercado Pago signs the `data.id` URL query parameter, when supplied. */
@@ -73,7 +80,8 @@ export type BillingAnomalyType =
   | 'chargeback'
   | 'mediation'
   | 'status_divergence'
-  | 'unresolved_payment';
+  | 'unresolved_payment'
+  | 'claim';
 
 /** Minimal, normalized financial evidence retained for separate manual review. */
 export interface FinancialAnomalyObservation {
@@ -90,8 +98,9 @@ export interface FinancialAnomalyWebhook {
   provider: 'mercadopago';
   type: 'financial_anomaly_observed';
   externalEventId: string;
-  accountReference: string;
-  externalSubscriptionId: string;
+  /** Null only for a claim that could not be tied to a subscription. */
+  accountReference: string | null;
+  externalSubscriptionId: string | null;
   observation: FinancialAnomalyObservation;
   raw: unknown;
 }
@@ -168,6 +177,10 @@ export interface PaymentProvider {
   createCheckout(params: CheckoutParams): Promise<CheckoutResult>;
   createPortalSession?(params: PortalParams): Promise<{ url: string }>;
   cancelSubscription?(params: CancelSubscriptionParams): Promise<void>;
+  /** Provider-hosted page where the subscriber replaces the card. */
+  getPaymentMethodUpdateUrl?(externalSubscriptionId: string): Promise<string>;
+  /** Changes the price of the next charges; it never charges or prorates now. */
+  changePlan?(params: ChangePlanParams): Promise<void>;
   verifyWebhook(
     rawBody: string,
     signature: string,

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   recoverBillingResources: vi.fn(),
   reconcileNonTerminalSubscriptions: vi.fn(),
+  alertStalledCheckouts: vi.fn(),
   rpc: vi.fn(),
 }));
 
@@ -12,6 +13,9 @@ vi.mock('@/lib/billing/recovery', () => ({
 }));
 vi.mock('@/lib/billing/reconciliation', () => ({
   reconcileNonTerminalSubscriptions: mocks.reconcileNonTerminalSubscriptions,
+}));
+vi.mock('@/lib/billing/stalled-checkouts', () => ({
+  alertStalledCheckouts: mocks.alertStalledCheckouts,
 }));
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: vi.fn(() => ({ rpc: mocks.rpc })) }));
 
@@ -108,6 +112,30 @@ describe('billing worker route', () => {
       failed: 1,
       deferred: 2,
     });
+  });
+
+  it('runs the stalled checkout watch without touching recovery or reconciliation', async () => {
+    mocks.alertStalledCheckouts.mockResolvedValue({
+      scanned: 1,
+      alerted: 1,
+      abandoned: 0,
+      failed: 0,
+      deferred: 0,
+    });
+
+    const response = await POST(request({ mode: 'checkout_watch' }, 's'.repeat(32)));
+
+    expect(response.status).toBe(200);
+    expect(mocks.alertStalledCheckouts).toHaveBeenCalledWith({
+      batchSize: 20,
+      maxDurationMs: 45_000,
+    });
+    expect(mocks.rpc).toHaveBeenCalledWith(
+      'record_billing_worker_result',
+      expect.objectContaining({ p_mode: 'checkout_watch', p_status_code: 200 }),
+    );
+    expect(mocks.recoverBillingResources).not.toHaveBeenCalled();
+    expect(mocks.reconcileNonTerminalSubscriptions).not.toHaveBeenCalled();
   });
 
   it('returns a sanitized failure and records worker health when processing throws', async () => {

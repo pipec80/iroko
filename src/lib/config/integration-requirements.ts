@@ -7,8 +7,7 @@ export type IntegrationCredentials = Partial<
     | 'STRIPE_SECRET_KEY'
     | 'STRIPE_WEBHOOK_SECRET'
     | 'MERCADOPAGO_ACCESS_TOKEN'
-    | 'MERCADOPAGO_WEBHOOK_SECRET'
-    | 'MERCADOPAGO_WEBHOOK_URL',
+    | 'MERCADOPAGO_WEBHOOK_SECRET',
     string
   >
 >;
@@ -23,11 +22,7 @@ export type IntegrationRequirementsInput = {
 export const providerCredentialKeys = {
   mock: ['MOCK_BILLING_SECRET'],
   stripe: ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'],
-  mercadopago: [
-    'MERCADOPAGO_ACCESS_TOKEN',
-    'MERCADOPAGO_WEBHOOK_SECRET',
-    'MERCADOPAGO_WEBHOOK_URL',
-  ],
+  mercadopago: ['MERCADOPAGO_ACCESS_TOKEN', 'MERCADOPAGO_WEBHOOK_SECRET'],
 } as const satisfies Record<
   IntegrationRequirementsInput['provider'],
   readonly (keyof IntegrationCredentials)[]

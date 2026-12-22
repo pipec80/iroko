@@ -277,7 +277,11 @@ CREATE TABLE IF NOT EXISTS "billing"."subscriptions" (
     "external_subscription_id" "text",
     "metadata" "jsonb" DEFAULT '{}'::"jsonb",
     "created_at" timestamp with time zone DEFAULT "now"(),
-    "updated_at" timestamp with time zone DEFAULT "now"()
+    "updated_at" timestamp with time zone DEFAULT "now"(),
+    "pending_plan_id" "uuid",
+    "pending_plan_amount" integer,
+    "pending_plan_requested_at" timestamp with time zone,
+    CONSTRAINT "subscriptions_pending_plan_complete" CHECK ((("pending_plan_id" IS NULL) = ("pending_plan_amount" IS NULL)) AND (("pending_plan_id" IS NULL) = ("pending_plan_requested_at" IS NULL)) AND (("pending_plan_amount" IS NULL) OR ("pending_plan_amount" > 0)))
 );
 
 
@@ -993,6 +997,7 @@ CREATE TABLE billing.checkout_intents (
   resolved_by text,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
+  activation_reported_at timestamptz,
   CONSTRAINT checkout_intents_external_subscription_nonempty
     CHECK (external_subscription_id IS NULL OR NULLIF(btrim(external_subscription_id), '') IS NOT NULL),
   CONSTRAINT checkout_intents_checkout_url_bounded
@@ -1183,6 +1188,45 @@ CREATE TRIGGER sync_billing_checkout_intent
   AFTER INSERT OR UPDATE OF status, external_subscription_id ON billing.subscriptions
   FOR EACH ROW EXECUTE FUNCTION private.sync_billing_checkout_intent();
 
+ALTER TABLE billing.subscriptions
+  ADD CONSTRAINT subscriptions_pending_plan_id_fkey
+  FOREIGN KEY (pending_plan_id) REFERENCES billing.plans(id);
+CREATE INDEX idx_subscriptions_pending_plan
+  ON billing.subscriptions (pending_plan_id) WHERE pending_plan_id IS NOT NULL;
+COMMENT ON COLUMN billing.subscriptions.pending_plan_id IS
+  'Plan que empieza con el primer cobro pagado al nuevo precio; NULL si no hay cambio programado.';
+COMMENT ON COLUMN billing.subscriptions.pending_plan_amount IS
+  'Precio del plan programado, en la unidad mínima de la moneda; identifica el cobro que lo aplica.';
+COMMENT ON COLUMN billing.subscriptions.pending_plan_requested_at IS
+  'Momento en que se pidió el cambio; los pagos anteriores no lo aplican.';
+
+-- A plan change starts with the first paid charge at the new price, never when it
+-- is requested, so no plan is granted for a month paid at another price.
+CREATE OR REPLACE FUNCTION private.apply_billing_pending_plan()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  UPDATE billing.subscriptions
+  SET plan_id = pending_plan_id,
+      pending_plan_id = NULL,
+      pending_plan_amount = NULL,
+      pending_plan_requested_at = NULL
+  WHERE id = NEW.subscription_id
+    AND pending_plan_id IS NOT NULL
+    AND pending_plan_amount = NEW.amount_paid
+    AND NEW.paid_at >= pending_plan_requested_at;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION private.apply_billing_pending_plan() FROM PUBLIC;
+
+CREATE TRIGGER apply_billing_pending_plan
+  AFTER INSERT OR UPDATE OF status, amount_paid, paid_at ON billing.invoices
+  FOR EACH ROW
+  WHEN (NEW.status = 'paid' AND NEW.subscription_id IS NOT NULL)
+  EXECUTE FUNCTION private.apply_billing_pending_plan();
+
+COMMENT ON COLUMN billing.checkout_intents.activation_reported_at IS
+  'When the activation was claimed for analytics. Set once by public.claim_billing_activation_report().';
 COMMENT ON TABLE billing.checkout_intents IS
   'Durable account/provider reservation for one hosted checkout creation attempt; stores no payer email, token or raw provider payload.';
 
@@ -1212,7 +1256,7 @@ CREATE INDEX recovery_jobs_due_idx ON billing.recovery_jobs(next_attempt_at, cre
 CREATE TABLE billing.financial_anomalies (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   provider text NOT NULL CHECK (NULLIF(btrim(provider), '') IS NOT NULL),
-  anomaly_type text NOT NULL CHECK (anomaly_type IN ('refund','partial_refund','chargeback','mediation','status_divergence','unresolved_payment')),
+  anomaly_type text NOT NULL CHECK (anomaly_type IN ('refund','partial_refund','chargeback','mediation','status_divergence','unresolved_payment','claim')),
   external_resource_id text NOT NULL CHECK (NULLIF(btrim(external_resource_id), '') IS NOT NULL AND char_length(external_resource_id) <= 255),
   account_id uuid REFERENCES public.accounts(id) ON DELETE SET NULL,
   subscription_id uuid REFERENCES billing.subscriptions(id) ON DELETE SET NULL,

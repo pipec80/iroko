@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { handleProviderWebhook } from '@/lib/billing/webhook-handler';
+import { logger } from '@/lib/logger';
 
 const SIGNATURE_HEADER_BY_PROVIDER: Record<string, string> = {
   stripe: 'stripe-signature',
@@ -14,6 +15,14 @@ function notificationIdFromRawBody(rawBody: string): string | undefined {
     const id = value.id;
     if (typeof id === 'string' && id.trim().length > 0) return id;
     if (typeof id === 'number' && Number.isSafeInteger(id) && id >= 0) return String(id);
+    logger.warn(
+      {
+        component: 'billing',
+        action: 'billing.webhook.notification_id_unusable',
+        idType: typeof id,
+      },
+      'Billing webhook notification id cannot be used',
+    );
   } catch {
     // The provider verifier owns malformed-body rejection.
   }

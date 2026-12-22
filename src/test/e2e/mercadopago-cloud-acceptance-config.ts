@@ -1,4 +1,7 @@
-export const MERCADOPAGO_PRODUCTION_URL = 'https://project-a89lv.vercel.app';
+/** Origin Mercado Pago returns the buyer to, so the session cookie must live on it. */
+export const MERCADOPAGO_PRODUCTION_URL = 'https://www.chelipe.com';
+/** Origin the owner accepted for the nightly and account acceptance runs. */
+export const MVP_CLOUD_URL = 'https://project-a89lv.vercel.app';
 
 /** Raw GoTrue HTTP responses are flat; only the SDK wraps them in properties. */
 export function supabaseGenerateLinkTokenHash(body: unknown): string {

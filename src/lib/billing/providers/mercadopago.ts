@@ -6,6 +6,7 @@ import type {
   AcknowledgedWebhook,
   BillingAnomalyType,
   CancelSubscriptionParams,
+  ChangePlanParams,
   CheckoutParams,
   InvoiceDiscoveryInput,
   InvoiceDiscoveryPage,
@@ -22,6 +23,10 @@ import type {
 
 const API_BASE = 'https://api.mercadopago.com';
 const RESOURCE_FETCH_TIMEOUT_MS = 10_000;
+const RATE_LIMITED_STATUS = 429;
+const RATE_LIMIT_RETRY_DELAY_MS = 1000;
+/** Description Mercado Pago documents for the minimum charge it makes, and returns, to check a card. */
+const CARD_VALIDATION_DESCRIPTION = 'recurring payment validation';
 const WEBHOOK_TIMESTAMP_TOLERANCE_MS = 5 * 60 * 1000;
 /**
  * `/authorized_payments/search` answers `400 Invalid value for limit` above 15.
@@ -29,6 +34,8 @@ const WEBHOOK_TIMESTAMP_TOLERANCE_MS = 5 * 60 * 1000;
  * (limit 15 accepted, 16 rejected), so a larger page fails every discovery scan.
  */
 const MAX_AUTHORIZED_PAYMENTS_PAGE_SIZE = 15;
+const CLAIM_TOPICS = new Set(['claim', 'topic_claims_integration_wh']);
+const CHECKOUT_HOST_PATTERN = /^(?:www\.)?mercadopago\.(?:cl|com(?:\.[a-z]{2})?)$/;
 const NON_TERMINAL_PAYMENT_STATUSES = new Set([
   'pending',
   'in_process',
@@ -73,6 +80,14 @@ interface PaymentResource {
   transaction_amount?: unknown;
   transaction_amount_refunded?: unknown;
   currency_id?: unknown;
+  description?: unknown;
+}
+
+interface ClaimResource {
+  resource?: unknown;
+  resource_id?: unknown;
+  status?: unknown;
+  stage?: unknown;
 }
 
 interface AuthorizedPaymentSearchResponse {
@@ -332,6 +347,22 @@ function webhookEventId(context: WebhookVerificationContext | undefined, fallbac
   return notificationId ? `mercadopago:webhook:${notificationId}` : fallback;
 }
 
+/**
+ * Real notices can arrive without a usable id, so the fallback must tell a repeated
+ * status (paused and authorized again) apart from a redelivery of the same change.
+ */
+function subscriptionEventFallbackId(preapproval: PreapprovalResource): string {
+  const base = `${preapproval.id}_${preapproval.status}`;
+  return preapproval.last_modified ? `${base}_${preapproval.last_modified}` : base;
+}
+
+function isCardValidationPayment(payment: PaymentResource): boolean {
+  return (
+    typeof payment.description === 'string' &&
+    payment.description.trim().toLowerCase() === CARD_VALIDATION_DESCRIPTION
+  );
+}
+
 function toMercadoPagoTransactionAmount(amount: number, currency: string): number {
   return currency === 'CLP' ? amount : amount / 100;
 }
@@ -356,6 +387,17 @@ function isValidProviderPrice(price: { amount: number; currency: string }): bool
   return (
     Number.isSafeInteger(price.amount) && price.amount >= 0 && /^[A-Z]{3}$/.test(price.currency)
   );
+}
+
+/** The subscriber reads this text in the checkout and in Mercado Pago's emails. */
+function subscriptionReason(planName: string): string {
+  return `Iroko ${planName}`;
+}
+
+function isMercadoPagoCheckoutUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || !URL.canParse(value)) return false;
+  const url = new URL(value);
+  return url.protocol === 'https:' && CHECKOUT_HOST_PATTERN.test(url.hostname);
 }
 
 /** La API de MercadoPago devuelve el preapproval cancelado como `cancelled`
@@ -624,11 +666,20 @@ async function providerError(prefix: string, res: Response): Promise<Error> {
   return new Error(`${prefix}_${res.status}${detail ? `:${detail}` : ''}`);
 }
 
-async function fetchResource<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+function getOnce(path: string): Promise<Response> {
+  return fetch(`${API_BASE}${path}`, {
     headers: { Authorization: `Bearer ${env.MERCADOPAGO_ACCESS_TOKEN ?? ''}` },
     signal: AbortSignal.timeout(RESOURCE_FETCH_TIMEOUT_MS),
   });
+}
+
+/** Reads a resource, waiting and retrying once when the API is rate limiting. Writes never retry. */
+async function fetchResource<T>(path: string): Promise<T> {
+  let res = await getOnce(path);
+  if (res.status === RATE_LIMITED_STATUS) {
+    await new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_RETRY_DELAY_MS));
+    res = await getOnce(path);
+  }
   if (!res.ok) throw await providerError('mercadopago_fetch_failed', res);
   return (await res.json()) as T;
 }
@@ -661,6 +712,66 @@ async function putResource<T>(path: string, body: unknown): Promise<T> {
   return (await res.json()) as T;
 }
 
+/** Reads a claim, or null when this credential is not allowed to see it. */
+async function fetchClaim(claimId: string): Promise<ClaimResource | null> {
+  try {
+    return await fetchResource<ClaimResource>(
+      `/post-purchase/v1/claims/${encodeURIComponent(claimId)}`,
+    );
+  } catch (error) {
+    if (error instanceof Error && /^mercadopago_fetch_failed_40[134]\b/.test(error.message)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+async function findInvoiceByPayment(paymentId: string): Promise<AuthorizedPaymentResource | null> {
+  const invoices = await fetchResource<AuthorizedPaymentSearchResponse>(
+    `/authorized_payments/search?payment_id=${encodeURIComponent(paymentId)}`,
+  );
+  if (!Array.isArray(invoices.results)) return null;
+  return (
+    invoices.results.find(
+      (candidate): candidate is AuthorizedPaymentResource =>
+        isAuthorizedPaymentResource(candidate) &&
+        normalizeExternalId(candidate.payment.id) === paymentId,
+    ) ?? null
+  );
+}
+
+/** A claim has a deadline, so it is kept even when its subscription is unknown. */
+async function observeClaim(
+  body: WebhookBody,
+  claimId: string,
+  context: WebhookVerificationContext | undefined,
+): Promise<FinancialAnomalyWebhook> {
+  const claim = await fetchClaim(claimId);
+  const paymentId = claim?.resource === 'payment' ? normalizeExternalId(claim.resource_id) : null;
+  const invoice = paymentId ? await findInvoiceByPayment(paymentId) : null;
+  const accountReference = normalizeExternalId(invoice?.external_reference);
+  const externalSubscriptionId = normalizeExternalId(invoice?.preapproval_id);
+  const isLinked = accountReference !== null && externalSubscriptionId !== null;
+  const observedStatus =
+    claim ?
+      [claim.status, claim.stage].filter((part) => typeof part === 'string').join(':')
+    : 'details_unavailable';
+
+  return {
+    provider: 'mercadopago',
+    type: 'financial_anomaly_observed',
+    externalEventId: webhookEventId(context, `mercadopago:claim:${claimId}`),
+    accountReference: isLinked ? accountReference : null,
+    externalSubscriptionId: isLinked ? externalSubscriptionId : null,
+    observation: {
+      anomalyType: 'claim',
+      externalResourceId: claimId,
+      ...(observedStatus ? { observedStatus } : {}),
+    },
+    raw: body,
+  };
+}
+
 /** Adapter real de MercadoPago (F2-2A-providers). */
 export const mercadopagoProvider: PaymentProvider = {
   name: 'mercadopago',
@@ -668,8 +779,8 @@ export const mercadopagoProvider: PaymentProvider = {
     customerPortal: false,
     cancelImmediately: true,
     cancelAtPeriodEnd: false,
-    updatePaymentMethod: false,
-    changePlan: false,
+    updatePaymentMethod: true,
+    changePlan: true,
     pauseSubscription: false,
   },
 
@@ -688,15 +799,15 @@ export const mercadopagoProvider: PaymentProvider = {
     if (!isValidProviderPrice(providerPrice)) {
       throw new Error('provider_price_invalid');
     }
+    if (!providerPrice.planName?.trim()) throw new Error('provider_plan_name_missing');
 
     // MercadoPago no distingue success/cancel: solo hay un back_url. cancelUrl
     // se ignora deliberadamente en este adapter (documentado en el spec, §4).
     const preapproval = await postResource<{ id: string; init_point: string }>('/preapproval', {
-      reason: `Iroko ${params.planSlug} subscription`,
+      reason: subscriptionReason(providerPrice.planName),
       external_reference: params.externalReference ?? params.accountId,
       payer_email: params.customerEmail,
       back_url: toProviderBackUrl(params.successUrl),
-      notification_url: env.MERCADOPAGO_WEBHOOK_URL,
       status: 'pending',
       auto_recurring: {
         frequency: 1,
@@ -721,6 +832,35 @@ export const mercadopagoProvider: PaymentProvider = {
     );
     if (!isMercadoPagoCanceledStatus(preapproval.status)) {
       throw new Error('mercadopago_cancellation_not_confirmed');
+    }
+  },
+
+  async getPaymentMethodUpdateUrl(externalSubscriptionId: string): Promise<string> {
+    const preapproval = await fetchResource<{ init_point?: unknown }>(
+      `/preapproval/${encodeURIComponent(externalSubscriptionId)}`,
+    );
+    if (!isMercadoPagoCheckoutUrl(preapproval.init_point)) {
+      throw new Error('mercadopago_payment_method_url_invalid');
+    }
+    return preapproval.init_point;
+  },
+
+  async changePlan(params: ChangePlanParams): Promise<void> {
+    if (!isValidProviderPrice(params) || params.amount === 0) {
+      throw new Error('provider_price_invalid');
+    }
+    if (!params.planName.trim()) throw new Error('provider_plan_name_missing');
+
+    const transactionAmount = toMercadoPagoTransactionAmount(params.amount, params.currency);
+    const preapproval = await putResource<{ auto_recurring?: { transaction_amount?: unknown } }>(
+      `/preapproval/${encodeURIComponent(params.externalSubscriptionId)}`,
+      {
+        reason: subscriptionReason(params.planName),
+        auto_recurring: { transaction_amount: transactionAmount, currency_id: params.currency },
+      },
+    );
+    if (Number(preapproval.auto_recurring?.transaction_amount) !== transactionAmount) {
+      throw new Error('mercadopago_plan_change_not_confirmed');
     }
   },
 
@@ -764,7 +904,7 @@ export const mercadopagoProvider: PaymentProvider = {
         });
       }
       const status = mapPreapprovalStatus(preapproval.status);
-      const externalEventId = webhookEventId(context, `${preapproval.id}_${preapproval.status}`);
+      const externalEventId = webhookEventId(context, subscriptionEventFallbackId(preapproval));
       if (status === 'canceled') {
         return {
           provider: 'mercadopago',
@@ -809,11 +949,9 @@ export const mercadopagoProvider: PaymentProvider = {
     }
 
     if (body.type === 'payment') {
-      const [providerPayment, invoices] = await Promise.all([
+      const [providerPayment, invoice] = await Promise.all([
         fetchResource<unknown>(`/v1/payments/${encodeURIComponent(dataId)}`),
-        fetchResource<AuthorizedPaymentSearchResponse>(
-          `/authorized_payments/search?payment_id=${encodeURIComponent(dataId)}`,
-        ),
+        findInvoiceByPayment(dataId),
       ]);
       if (!isPaymentResource(providerPayment)) return rejectedWebhook(context, 'payment', dataId);
       const providerPaymentId = normalizeExternalId(providerPayment.id);
@@ -821,14 +959,15 @@ export const mercadopagoProvider: PaymentProvider = {
         return rejectedWebhook(context, 'payment', dataId);
       }
 
-      const invoice =
-        Array.isArray(invoices.results) ?
-          invoices.results.find(
-            (candidate): candidate is AuthorizedPaymentResource =>
-              isAuthorizedPaymentResource(candidate) &&
-              normalizeExternalId(candidate.payment.id) === providerPaymentId,
-          )
-        : undefined;
+      if (!invoice && isCardValidationPayment(providerPayment)) {
+        return acknowledgedWebhook({
+          reason: 'unrelated_resource',
+          externalEventId: webhookEventId(context, `mercadopago:unrelated:${dataId}`),
+          resourceType: 'payment',
+          resourceId: dataId,
+          raw: body,
+        });
+      }
       if (!invoice) {
         return acknowledgedWebhook({
           reason: 'unlinked_payment',
@@ -903,6 +1042,10 @@ export const mercadopagoProvider: PaymentProvider = {
       );
     }
 
+    if (typeof body.type === 'string' && CLAIM_TOPICS.has(body.type)) {
+      return observeClaim(body, dataId, context);
+    }
+
     return acknowledgedWebhook({
       reason: 'unsupported_topic',
       externalEventId: webhookEventId(context, `mercadopago:unknown:${dataId}`),
@@ -920,19 +1063,10 @@ export const mercadopagoProvider: PaymentProvider = {
     if (!isPaymentResource(providerPayment) || normalizeExternalId(providerPayment.id) !== dataId) {
       return { kind: 'unrelated' };
     }
+    if (isCardValidationPayment(providerPayment)) return { kind: 'unrelated' };
     const observation = financialAnomalyObservationForPayment(providerPayment, dataId);
     if (observation) return { kind: 'anomaly', observation };
-    const invoices = await fetchResource<AuthorizedPaymentSearchResponse>(
-      `/authorized_payments/search?payment_id=${encodeURIComponent(dataId)}`,
-    );
-    const invoice =
-      Array.isArray(invoices.results) ?
-        invoices.results.find(
-          (candidate): candidate is AuthorizedPaymentResource =>
-            isAuthorizedPaymentResource(candidate) &&
-            normalizeExternalId(candidate.payment.id) === dataId,
-        )
-      : undefined;
+    const invoice = await findInvoiceByPayment(dataId);
     // Absence from the authorized-payment search is not proof that an approved
     // payment is unrelated: Mercado Pago's indexes can converge after delivery.
     if (!invoice) return { kind: 'pending' };

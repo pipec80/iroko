@@ -44,7 +44,7 @@ describe('missingIntegrationRequirements', () => {
       }),
     ).toEqual(['STRIPE_WEBHOOK_SECRET']);
   });
-  it('requires the Mercado Pago notification URL', () => {
+  it('requires the Mercado Pago webhook secret', () => {
     expect(
       missingIntegrationRequirements({
         billingEnabled: true,
@@ -53,10 +53,9 @@ describe('missingIntegrationRequirements', () => {
         credentials: {
           ...mailpit,
           MERCADOPAGO_ACCESS_TOKEN: 'test',
-          MERCADOPAGO_WEBHOOK_SECRET: 'test',
         },
       }),
-    ).toEqual(['MERCADOPAGO_WEBHOOK_URL']);
+    ).toEqual(['MERCADOPAGO_WEBHOOK_SECRET']);
   });
   it('accepts complete credentials and always requires a sender', () => {
     expect(

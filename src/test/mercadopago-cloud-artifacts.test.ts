@@ -32,9 +32,10 @@ vi.mock('@playwright/test', () => {
 });
 
 import './e2e/mercadopago-cloud-acceptance.spec';
+import { MERCADOPAGO_PRODUCTION_URL } from './e2e/mercadopago-cloud-acceptance-config';
 
 function configureCloudFixture() {
-  vi.stubEnv('PLAYWRIGHT_BASE_URL', 'https://project-a89lv.vercel.app');
+  vi.stubEnv('PLAYWRIGHT_BASE_URL', MERCADOPAGO_PRODUCTION_URL);
   vi.stubEnv('MERCADOPAGO_CLOUD_ACCEPTANCE', '1');
   vi.stubEnv('IROKO_E2E_TEST_USER_EMAIL', 'fixture@example.invalid');
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://fixture.supabase.co');
@@ -111,6 +112,7 @@ describe('Cloud acceptance credential containment', () => {
   it('never uploads the raw Cloud browser report', () => {
     const workflow = readFileSync('.github/workflows/mercadopago-sandbox-acceptance.yml', 'utf8');
     expect(workflow).toContain('--reporter=line --trace=off');
+    expect(workflow).toContain(`PLAYWRIGHT_BASE_URL: ${MERCADOPAGO_PRODUCTION_URL}\n`);
     expect(workflow).not.toContain('path: playwright-report/');
     const nightly = readFileSync('.github/workflows/nightly.yml', 'utf8');
     expect(nightly).not.toContain('name: nightly-playwright-report');
