@@ -69,7 +69,7 @@ describe('InviteForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enviar invitación' }));
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('Ingresá al menos un correo electrónico.');
+    expect(alert.textContent).toBe('Ingresa al menos un correo electrónico.');
   });
 
   it('falls back to the generic translated message for an unrecognized error code', async () => {
@@ -82,7 +82,7 @@ describe('InviteForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enviar invitación' }));
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('Ocurrió un error. Intentá de nuevo.');
+    expect(alert.textContent).toBe('Ocurrió un error. Inténtalo de nuevo.');
   });
 
   it('renders the secondaryButton slot', () => {
