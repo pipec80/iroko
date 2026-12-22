@@ -158,7 +158,16 @@ supabase config diff --remote=<ref>
 
 El `config diff` final debe quedar vacío. No basta para los correos: la CLI 3.6
 compara el asunto, pero no el HTML (medido el 2026-12-22), y no avisa ni cuando
-falta el archivo. Revisar el contenido en Authentication → Emails.
+falta el archivo. Para comparar el HTML sin escribir nada:
+
+```bash
+supabase config push --remote </dev/null
+```
+
+Sin `--yes`, muestra el plan y se detiene. Los textos distintos aparecen como
+`auth.email.*.content`. Leer el plan completo antes de confirmar: publica las
+plantillas de la rama actual, así que hay que partir de `main`. Una clave sin
+cargar figura como `will not be pushed` y Cloud conserva la suya.
 
 Diferencias intencionales que el primer push de producción cambia
 (2026-12-15): asuntos de plantillas con tildes, `enable_manual_linking` de
