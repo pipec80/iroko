@@ -4407,6 +4407,14 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM billing.plans WHERE id = p_plan_id AND is_active) THEN
     RAISE EXCEPTION 'billing_plan_not_found';
   END IF;
+  -- The provider already charges the scheduled price: replacing it here could keep
+  -- a plan that is no longer being paid. It must be undone first.
+  IF v_subscription.pending_plan_id IS NOT NULL THEN
+    IF v_subscription.pending_plan_id = p_plan_id AND v_subscription.pending_plan_amount = p_amount THEN
+      RETURN 'scheduled';
+    END IF;
+    RAISE EXCEPTION 'billing_plan_change_pending';
+  END IF;
 
   UPDATE billing.subscriptions
   SET pending_plan_id = p_plan_id, pending_plan_amount = p_amount, pending_plan_requested_at = now()

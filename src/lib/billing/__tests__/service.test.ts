@@ -612,6 +612,17 @@ describe('BillingService', () => {
       expect(mocks.adminRpc.mock.calls).toEqual([['set_billing_pending_plan', scheduled]]);
     });
 
+    it('refuses a different plan while another change is scheduled', async () => {
+      mocks.rpc.mockResolvedValue({
+        data: [{ ...subscription, pending_plan_slug: 'starter' }],
+        error: null,
+      });
+
+      await expect(changeBillingPlan(change)).rejects.toThrow('billing_plan_change_pending');
+      expect(mocks.adminRpc).not.toHaveBeenCalled();
+      expect(mocks.changePlan).not.toHaveBeenCalled();
+    });
+
     it('restores the current price before undoing a scheduled change', async () => {
       mocks.rpc.mockResolvedValue({
         data: [{ ...subscription, pending_plan_slug: 'scale' }],

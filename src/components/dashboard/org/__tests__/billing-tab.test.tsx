@@ -559,6 +559,17 @@ describe('BillingTab — role-awareness', () => {
       await waitFor(() => expect(mocks.changePlan).toHaveBeenCalledWith({ planSlug: 'pro' }));
     });
 
+    it('does not offer a second plan change until the scheduled one is undone', async () => {
+      showOverview({ ...MANAGEABLE, pendingPlanSlug: 'starter', pendingPlanName: 'Starter' });
+
+      renderBillingTab('owner');
+
+      const button = await waitFor(() => screen.getByTestId('subscribe-scale'));
+      expect(button).toHaveProperty('disabled', true);
+      expect(button.textContent).toBe('Cambiar a este plan');
+      expect(screen.getByTestId('plan-change-undo')).toBeDefined();
+    });
+
     it('says when a plan change fails', async () => {
       showOverview(MANAGEABLE);
       mocks.changePlan.mockResolvedValue({ data: null, error: 'operation_failed' });

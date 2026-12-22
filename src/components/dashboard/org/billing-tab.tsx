@@ -205,7 +205,8 @@ export function BillingTab({
   const planChangeFor = (plan: PlanRow): PlanChangeState => {
     const isOtherPaidPlan = plan.slug !== 'free' && plan.slug !== overview?.planSlug;
     if (!canChangePlan || !isOtherPaidPlan || plan.interval !== overview?.planInterval) return null;
-    return overview.pendingPlanSlug === plan.slug ? 'scheduled' : 'available';
+    if (!overview.pendingPlanSlug) return 'available';
+    return overview.pendingPlanSlug === plan.slug ? 'scheduled' : 'blocked';
   };
 
   const formatPrice = (plan: PlanRow) =>
@@ -401,7 +402,8 @@ export function BillingTab({
   );
 }
 
-type PlanChangeState = 'available' | 'scheduled' | null;
+/** `blocked`: another change is already scheduled and must be undone first. */
+type PlanChangeState = 'available' | 'scheduled' | 'blocked' | null;
 
 function PlanChangeDialog({
   plan,
@@ -502,7 +504,7 @@ function PlanCard({
   const isFree = plan.slug === 'free';
   const isCanceledWithAccess = isCurrent && accessEndsOn !== null;
   const isUnavailable =
-    planChange ? planChange === 'scheduled' || isChangingPlan : isSubscribing || isCheckoutBlocked;
+    planChange ? planChange !== 'available' || isChangingPlan : isSubscribing || isCheckoutBlocked;
 
   return (
     <div
@@ -566,7 +568,7 @@ function PlanCard({
           t('plan_free_btn')
         : planChange === 'scheduled' ?
           t('plan_change_scheduled_btn')
-        : planChange === 'available' ?
+        : planChange ?
           t('plan_change_btn')
         : t('plan_subscribe_btn')}
       </button>

@@ -3,7 +3,7 @@
 -- Run with: pnpm supa:test
 
 BEGIN;
-SELECT plan(32);
+SELECT plan(36);
 
 SELECT ok(has_function_privilege('authenticated','public.get_billing_overview(uuid)','EXECUTE')
   AND NOT has_function_privilege('anon','public.get_billing_overview(uuid)','EXECUTE'),'recreated overview keeps its least-privilege grants');
@@ -81,6 +81,17 @@ SELECT is(public.set_billing_pending_plan('00000000-0000-0000-0000-000000007211'
 SELECT results_eq($$SELECT plan_slug,pending_plan_slug,pending_plan_name FROM public.get_billing_overview('00000000-0000-0000-0000-000000007211')$$,
   $$SELECT 'pro'::text,'scale'::text,name FROM billing.plans WHERE id=current_setting('app.scale')::uuid$$,'the overview shows the current and the scheduled plan');
 SELECT is((SELECT plan_slug FROM public.get_account_entitlements('00000000-0000-0000-0000-000000007211')),'pro','scheduling grants nothing before the new price is paid');
+
+-- The provider keeps charging the first scheduled price, so it cannot be replaced or moved.
+INSERT INTO billing.plans(id,slug,name,"interval",price,currency,is_active)
+VALUES('00000000-0000-0000-0000-000000007240','other-72','Other','month',50000,'CLP',true);
+SELECT throws_ok($$SELECT public.set_billing_pending_plan('00000000-0000-0000-0000-000000007211','mercadopago','pre-72-b','00000000-0000-0000-0000-000000007240',50000)$$,
+  'billing_plan_change_pending','another plan cannot replace a scheduled change');
+SELECT throws_ok($$SELECT public.set_billing_pending_plan('00000000-0000-0000-0000-000000007211','mercadopago','pre-72-b',current_setting('app.scale')::uuid,109990)$$,
+  'billing_plan_change_pending','the price of a scheduled change cannot be replaced');
+UPDATE billing.subscriptions SET pending_plan_requested_at=now()-interval '1 day' WHERE id='00000000-0000-0000-0000-000000007231';
+SELECT is(public.set_billing_pending_plan('00000000-0000-0000-0000-000000007211','mercadopago','pre-72-b',current_setting('app.scale')::uuid,102990),'scheduled','repeating a scheduled change is accepted');
+SELECT is((SELECT pending_plan_requested_at FROM billing.subscriptions WHERE id='00000000-0000-0000-0000-000000007231'),now()-interval '1 day','repeating it keeps the original request time');
 
 INSERT INTO billing.invoices(customer_id,subscription_id,provider,external_invoice_id,status,currency,total,amount_paid,paid_at)
 VALUES('00000000-0000-0000-0000-000000007221','00000000-0000-0000-0000-000000007231','mercadopago','inv-72-old','paid','CLP',19990,19990,now()+interval '1 hour');

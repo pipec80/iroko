@@ -273,6 +273,11 @@ export async function changeBillingPlan(input: {
 
   const keepsCurrentPlan = input.planSlug === current.plan_slug;
   if (keepsCurrentPlan && !current.pending_plan_slug) throw new Error('billing_plan_unchanged');
+  const wasAlreadyScheduled = current.pending_plan_slug === input.planSlug;
+  // The provider already charges the scheduled price, so that change must be undone first.
+  if (!keepsCurrentPlan && current.pending_plan_slug && !wasAlreadyScheduled) {
+    throw new Error('billing_plan_change_pending');
+  }
 
   const price = await getProviderPrice({
     planSlug: input.planSlug,
@@ -316,7 +321,6 @@ export async function changeBillingPlan(input: {
         { ...logFields, action: 'billing.plan_change.rejected', reason },
         'Billing plan change rejected by the provider',
       );
-      const wasAlreadyScheduled = current.pending_plan_slug === input.planSlug;
       if (!keepsCurrentPlan && !wasAlreadyScheduled) await setPendingPlan();
     } else {
       logger.error(
