@@ -156,7 +156,9 @@ supabase migration list --remote=<ref>
 supabase config diff --remote=<ref>
 ```
 
-El `config diff` final debe quedar vacío.
+El `config diff` final debe quedar vacío. No basta para los correos: la CLI 3.6
+compara el asunto, pero no el HTML (medido el 2026-12-22), y no avisa ni cuando
+falta el archivo. Revisar el contenido en Authentication → Emails.
 
 Diferencias intencionales que el primer push de producción cambia
 (2026-12-15): asuntos de plantillas con tildes, `enable_manual_linking` de

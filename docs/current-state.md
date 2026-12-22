@@ -41,6 +41,10 @@ con avisos firmados.
 
 ### Auditoría de suscripciones — 2026-12-22
 
+**Publicada** con el [PR 335](https://github.com/pipec80/iroko/pull/335). Cloud tiene
+aplicadas `20261222190000` y `20261222200000`: las funciones coinciden con las
+probadas en local y las dos suscripciones activas no cambiaron.
+
 Revisión del código, la base y la nube del circuito de suscripción. Corregido con
 pruebas en la migración `20261222190000_billing_audit_closeout.sql` y su código:
 
@@ -56,7 +60,9 @@ pruebas en la migración `20261222190000_billing_audit_closeout.sql` y su códig
 - el servidor ya puede leer el titular y su consentimiento de analítica
   (`20261222200000_billing_activation_reader_grants.sql`): la nube negaba esas
   lecturas y las activaciones de Mercado Pago no llegaban a PostHog;
-- los siete correos de seguridad de Supabase usan español neutro.
+- las siete plantillas de correos de seguridad del repositorio usan español neutro.
+  El contenido que envía Cloud está `[NO VERIFICADO]`: `supabase config diff` no lo
+  compara y hay que revisarlo en el Dashboard.
 
 La protección de contraseñas filtradas de Supabase sigue apagada: exige el plan Pro.
 
