@@ -1,5 +1,10 @@
 # Plan 011 Billing Family — Deferred
 
+**Estado al 2026-12-22:** compra sandbox confirmada, gestión de la suscripción y
+auditoría publicadas (PR #332 y #335). La
+[matriz v1 Chile](011-mercadopago-v1-chile-acceptance.md) es la fuente de cada
+escenario; las secciones siguientes conservan su fecha.
+
 ## Frente independiente de aceptación PSP — 2026-11-17
 
 Recibe el residuo de016 por decisión del propietario y enmienda ADR0005.

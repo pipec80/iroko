@@ -4,7 +4,7 @@
 reúne los perfiles de contraseña, MFA, OTP y enlace por correo, y el recorrido local de SAML.
 
 [Plan O2-T: cierre técnico previo a aceptación funcional](exec-plans/active/2026-12-17-o2t-cierre-tecnico.md)
-(aprobado con modificaciones el 17 de diciembre; revisión 3; lotes técnicos 0–6 cerrados e integrados el 21 de diciembre (PR #310–#329); faltan reset de Cloud, QA humana y cierre formal).
+(aprobado con modificaciones el 17 de diciembre; revisión 3; lotes técnicos cerrados e integrados el 21 de diciembre; reset de Cloud hecho y QA humana general cerrada por el propietario el 22 de diciembre; falta el cierre formal).
 
 [Plan del entorno QA en preview.chelipe.com](exec-plans/active/2026-12-01-entorno-qa-preview.md) (propuesta pendiente de aprobación).
 
@@ -53,6 +53,9 @@ primer piloto; la selección de modelos/herramientas no sustituye sus criterios.
 [plan cerrado](exec-plans/completed/016-nextjs-supabase-code-review.md) y
 [evidencia](audits/2026-11-12-nextjs-supabase-code-review.md).
 Billing sigue habilitado: planes, precios y apertura de Mercado Pago se conservan.
+Al 2026-12-22 la compra sandbox está confirmada y la gestión de la suscripción
+publicada; el [estado vigente](current-state.md#mercado-pago--2026-12-22) separa lo
+que sigue sin probarse con Mercado Pago real.
 Su aceptación profunda permanece pendiente en011, independiente del cierre016;
 no se certifica compra/callback actual ni un MVP monetizado listo para clientes.
 

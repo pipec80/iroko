@@ -61,8 +61,8 @@ pruebas en la migración `20261222190000_billing_audit_closeout.sql` y su códig
   (`20261222200000_billing_activation_reader_grants.sql`): la nube negaba esas
   lecturas y las activaciones de Mercado Pago no llegaban a PostHog;
 - las siete plantillas de correos de seguridad del repositorio usan español neutro.
-  El contenido que envía Cloud está `[NO VERIFICADO]`: `supabase config diff` no lo
-  compara y hay que revisarlo en el Dashboard.
+  Publicadas en Cloud con `config push` el 2026-12-22: el plan previo mostraba esos
+  siete textos como única diferencia por enviar y el posterior queda al día.
 
 La protección de contraseñas filtradas de Supabase sigue apagada: exige el plan Pro.
 
@@ -76,10 +76,11 @@ facturación publicada con una sesión real, la cancelación en `www`, la renova
 
 ## Cierre técnico O2-T — 2026-12-21
 
-`main` está en `7040ed0` con Next.js 16.5.3. Los lotes técnicos 0–6 del
+El 21-dic `main` estaba en `7040ed0` con Next.js 16.5.3. Los lotes técnicos 0–7 del
 [plan O2-T](exec-plans/active/2026-12-17-o2t-cierre-tecnico.md) están cerrados
-y `staging` quedó sincronizada con `main`. Supabase Cloud tiene las mismas
-migraciones que el repo, hasta `20261221120000`. Se publicaron en Cloud la
+y `staging` quedó sincronizada con `main`. Al 22-dic (`381ae70`) `staging` tiene el
+mismo contenido que `main` y Supabase Cloud las 211 migraciones del repo, hasta
+`20261222200000`. Se publicaron en Cloud la
 plantilla de cambio de email y el correo OTP solo con código. Se corrigieron:
 
 - O2T-07: analytics apagado fuera de Vercel;
@@ -99,10 +100,16 @@ El 21-dic se reseteó Supabase Cloud desde cero: 205 migraciones con paridad,
 `1941001846461879`, el webhook de Production apunta a `www.chelipe.com` y el
 worker de reconciliación queda apagado para la prueba.
 
-Pendiente antes de cerrar O2:
+El 22-dic el propietario dio por cerrada la QA humana general en la nube: contraseña,
+correo, invitaciones, roles y compra sandbox. No hay resultado por escenario. El
+[registro operativo 02](https://docs.google.com/document/d/15nZUzq73BvCsMylpj2uGmYcg7MWQ1quVtyRv19sZXzY/edit)
+recoge su autorización para pasar a O3 y deja las pruebas integrales de API keys,
+webhooks salientes y capacidades por plan para la regresión final posterior a O3.
+
+Pendiente antes del cierre formal de O2:
 
 - decisiones O2T-14 y O2T-20;
-- la pasada única de QA humana y el cierre formal.
+- recorrer los criterios de aceptación del plan.
 
 `Secure` en Production y los eventos de Sentry con release (O2T-05) siguen
 `[NO VERIFICADO]`.
