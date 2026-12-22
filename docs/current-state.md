@@ -61,8 +61,8 @@ pruebas en la migración `20261222190000_billing_audit_closeout.sql` y su códig
   (`20261222200000_billing_activation_reader_grants.sql`): la nube negaba esas
   lecturas y las activaciones de Mercado Pago no llegaban a PostHog;
 - las siete plantillas de correos de seguridad del repositorio usan español neutro.
-  El contenido que envía Cloud está `[NO VERIFICADO]`: `supabase config diff` no lo
-  compara y hay que revisarlo en el Dashboard.
+  Publicadas en Cloud con `config push` el 2026-12-22: el plan previo mostraba esos
+  siete textos como única diferencia por enviar y el posterior queda al día.
 
 La protección de contraseñas filtradas de Supabase sigue apagada: exige el plan Pro.
 
