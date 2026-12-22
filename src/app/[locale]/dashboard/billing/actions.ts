@@ -226,6 +226,11 @@ export const confirmMockCheckout = withServerAction(async function confirmMockCh
   return { data: { redirectUrl: token.successUrl } };
 });
 
+/** Keeps database details out of the browser. */
+function publicReadError(error: { message: string }): 'not_authorized' | 'fetch_failed' {
+  return error.message === 'not_authorized' ? 'not_authorized' : 'fetch_failed';
+}
+
 /** Cancela inmediatamente o al cierre del período, según la capacidad del proveedor. */
 export const cancelSubscription = withServerAction(async function cancelSubscription(
   input: { timing?: 'immediate' | 'period_end' } = {},
@@ -247,7 +252,7 @@ export const cancelSubscription = withServerAction(async function cancelSubscrip
   const { data: overview, error } = await supabase.rpc('get_billing_overview', {
     p_account_id: accountId,
   });
-  if (error) return { data: null, error: error.message ?? 'fetch_failed' };
+  if (error) return { data: null, error: publicReadError(error) };
   const current = overview?.[0];
   if (!current) return { data: null, error: 'no_subscription' };
 
@@ -487,7 +492,7 @@ export const listInvoices = withServerAction(async function listInvoices(input: 
     p_cursor_created_at: cursor?.createdAt ?? undefined,
     p_cursor_id: cursor?.id ?? undefined,
   });
-  if (error) return { data: null, error: error.message ?? 'fetch_failed' };
+  if (error) return { data: null, error: publicReadError(error) };
 
   const entries: Invoice[] = (data ?? []).map((row) => ({
     id: row.id,

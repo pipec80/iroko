@@ -862,6 +862,20 @@ describe('handleProviderWebhook', () => {
         'billing_activation_claim_failed:PGRST202',
       );
     });
+
+    it('reports that the account owner could not be read', async () => {
+      mockActivationClaim([{ account_id: 'a1', plan_slug: 'scale', plan_interval: 'month' }]);
+      mocks.maybeSingle.mockResolvedValue({ data: null, error: { code: '42501' } });
+
+      const result = await handleProviderWebhook('mercadopago', '{}', 'sig');
+
+      expect(result.status).toBe(200);
+      expect(mocks.captureServer).not.toHaveBeenCalled();
+      expect(mocks.logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'billing.webhook.owner_read_failed', accountId: 'a1' }),
+        'billing_account_owner_read_failed:42501',
+      );
+    });
   });
 
   it('returns 500 when the reducer cannot persist the verified event', async () => {

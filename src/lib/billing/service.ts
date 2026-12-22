@@ -6,8 +6,16 @@ import { createClient } from '@/lib/supabase/server';
 
 import { assertProviderCapability } from './capabilities';
 import { getProviderPrice } from './catalog';
+import { reduceBillingEvent } from './reducer';
 import { getPaymentProvider } from './registry';
-import type { CancellationTiming, CheckoutStartResult, PlanInterval, ProviderName } from './types';
+import type {
+  CancellationTiming,
+  CheckoutStartResult,
+  PaymentProvider,
+  PlanInterval,
+  ProviderName,
+  SubscriptionSnapshot,
+} from './types';
 
 const BLOCKING_PAID_STATUSES = new Set(['trialing', 'active', 'past_due', 'paused']);
 
@@ -27,9 +35,10 @@ interface CancelBillingSubscriptionInput {
 }
 
 interface CheckoutReservationRow {
-  action: 'create' | 'resume' | 'processing' | 'needs_review';
+  action: 'create' | 'resume' | 'processing' | 'needs_review' | 'replace';
   intent_id: string;
   url: string | null;
+  external_subscription_id: string | null;
 }
 
 function isDeterministicMercadoPagoRejection(error: unknown): boolean {
@@ -74,6 +83,117 @@ async function markCheckoutFailure(input: {
   if (error) throw new Error(`billing_checkout_failure_state_failed:${error.code ?? 'unknown'}`);
 }
 
+async function reserveCheckout(accountId: string, planId: string): Promise<CheckoutReservationRow> {
+  const { data, error } = await createAdminClient().rpc('reserve_billing_checkout', {
+    p_account_id: accountId,
+    p_plan_id: planId,
+    p_provider: 'mercadopago',
+  });
+  if (error?.message === 'active_paid_subscription_exists') {
+    throw new Error('active_paid_subscription_exists');
+  }
+  if (error) throw new Error(`billing_checkout_reservation_failed:${error.code ?? 'unknown'}`);
+
+  const reservation = data?.[0] as CheckoutReservationRow | undefined;
+  if (!reservation?.intent_id) throw new Error('billing_checkout_reservation_invalid');
+  return reservation;
+}
+
+/** Saves a cancellation the provider already confirmed, without waiting for its notice. */
+async function recordCancellation(input: {
+  accountId: string;
+  provider: ProviderName;
+  externalSubscriptionId: string;
+}): Promise<void> {
+  await reduceBillingEvent({
+    ...input,
+    type: 'subscription_canceled',
+    externalEventId: `iroko:canceled:${input.externalSubscriptionId}`,
+    canceledAt: new Date().toISOString(),
+    raw: { source: 'iroko' },
+  });
+}
+
+/** Reads the real state of an open checkout; only a resumable one tolerates a failed read. */
+async function readOpenCheckout(
+  provider: PaymentProvider,
+  reservation: CheckoutReservationRow,
+  externalSubscriptionId: string,
+): Promise<SubscriptionSnapshot | null> {
+  if (!provider.getSubscriptionSnapshot) return null;
+  try {
+    return await provider.getSubscriptionSnapshot(externalSubscriptionId);
+  } catch (error) {
+    if (reservation.action !== 'resume') throw error;
+    logger.warn(
+      {
+        component: 'billing',
+        action: 'billing.checkout.snapshot_failed',
+        provider: provider.name,
+        intentId: reservation.intent_id,
+        reason: error instanceof Error ? error.message : 'unknown_error',
+      },
+      'Open billing checkout could not be verified',
+    );
+    return null;
+  }
+}
+
+/**
+ * Settles an open checkout against the provider before it is resumed or replaced.
+ *
+ * @returns `authorized` when the buyer already accepted it, `released` when another
+ * checkout can start, `open` when the same payment page still works
+ */
+async function settleOpenCheckout(
+  provider: PaymentProvider,
+  accountId: string,
+  reservation: CheckoutReservationRow,
+): Promise<'authorized' | 'released' | 'open'> {
+  const externalSubscriptionId = reservation.external_subscription_id;
+  if (!externalSubscriptionId) return 'open';
+
+  const isResumable = reservation.action === 'resume';
+  const snapshot = await readOpenCheckout(provider, reservation, externalSubscriptionId);
+  if (!snapshot) {
+    if (isResumable) return 'open';
+    throw new Error('billing_checkout_snapshot_missing');
+  }
+
+  const identity = { accountId, provider: provider.name, externalSubscriptionId };
+  const logFields = { component: 'billing', ...identity, intentId: reservation.intent_id };
+  if (snapshot.status !== 'incomplete' && snapshot.status !== 'canceled') {
+    // Its notice may have been lost, so the real state is saved here.
+    await reduceBillingEvent({
+      ...identity,
+      type: 'subscription_updated',
+      externalEventId: `iroko:synced:${externalSubscriptionId}:${snapshot.status}:${snapshot.providerVersion ?? ''}`,
+      status: snapshot.status,
+      cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
+      raw: { source: 'iroko' },
+    });
+    logger.warn(
+      { ...logFields, action: 'billing.checkout.synced', status: snapshot.status },
+      'Authorized billing checkout was waiting for its notice',
+    );
+    return 'authorized';
+  }
+
+  if (snapshot.status === 'incomplete') {
+    if (isResumable) return 'open';
+    if (!provider.cancelSubscription) {
+      throw new Error('billing_capability_not_supported:cancelImmediately');
+    }
+    await provider.cancelSubscription({ externalSubscriptionId, timing: 'immediate' });
+  }
+  await recordCancellation(identity);
+  logger.info(
+    { ...logFields, action: 'billing.checkout.replaced' },
+    'Abandoned billing checkout replaced',
+  );
+  return 'released';
+}
+
 /**
  * Starts checkout after authorization and paid-state checks. Mercado Pago is
  * coordinated through a durable reservation before its non-idempotent POST.
@@ -111,23 +231,15 @@ export async function startBillingCheckout(
     provider: 'mercadopago',
     currency: 'CLP',
   });
-  const admin = createAdminClient();
-  const { data: reservationData, error: reservationError } = await admin.rpc(
-    'reserve_billing_checkout',
-    {
-      p_account_id: input.accountId,
-      p_plan_id: providerPrice.planId,
-      p_provider: 'mercadopago',
-    },
-  );
-  if (reservationError?.message === 'active_paid_subscription_exists') {
-    throw new Error('active_paid_subscription_exists');
+  let reservation = await reserveCheckout(input.accountId, providerPrice.planId);
+  if (reservation.action === 'replace' || reservation.action === 'resume') {
+    const outcome = await settleOpenCheckout(provider, input.accountId, reservation);
+    if (outcome === 'authorized') return { kind: 'processing', intentId: reservation.intent_id };
+    if (outcome === 'released') {
+      reservation = await reserveCheckout(input.accountId, providerPrice.planId);
+    }
   }
-  if (reservationError) {
-    throw new Error(`billing_checkout_reservation_failed:${reservationError.code ?? 'unknown'}`);
-  }
-  const reservation = reservationData?.[0] as CheckoutReservationRow | undefined;
-  if (!reservation?.intent_id) throw new Error('billing_checkout_reservation_invalid');
+  if (reservation.action === 'replace') throw new Error('billing_checkout_replace_failed');
 
   if (reservation.action === 'resume') {
     if (!reservation.url) throw new Error('billing_checkout_resume_url_missing');
@@ -167,7 +279,7 @@ export async function startBillingCheckout(
     return { kind: 'needs_review', intentId: reservation.intent_id };
   }
 
-  const { error: attachError } = await admin.rpc('attach_billing_checkout_remote', {
+  const { error: attachError } = await createAdminClient().rpc('attach_billing_checkout_remote', {
     p_intent_id: reservation.intent_id,
     p_external_subscription_id: checkout.externalSubscriptionId,
     p_checkout_url: checkout.url,
@@ -212,6 +324,7 @@ export async function cancelBillingSubscription(
 
   const current = data?.[0];
   if (!current?.external_subscription_id) throw new Error('billing_subscription_not_found');
+  if (current.status === 'canceled') return;
 
   const provider = getPaymentProvider(current.provider);
   assertProviderCapability(
@@ -230,6 +343,28 @@ export async function cancelBillingSubscription(
     externalSubscriptionId: current.external_subscription_id,
     timing: input.timing,
   });
+  if (input.timing !== 'immediate') return;
+
+  try {
+    await recordCancellation({
+      accountId: input.accountId,
+      provider: provider.name,
+      externalSubscriptionId: current.external_subscription_id,
+    });
+  } catch (recordError) {
+    // The provider already canceled it; its notice will update the local copy.
+    logger.error(
+      {
+        component: 'billing',
+        action: 'billing.cancel.record_failed',
+        provider: provider.name,
+        accountId: input.accountId,
+        externalSubscriptionId: current.external_subscription_id,
+        reason: recordError instanceof Error ? recordError.message : 'unknown_error',
+      },
+      'Confirmed cancellation could not be recorded',
+    );
+  }
 }
 
 async function readActiveSubscription(accountId: string) {

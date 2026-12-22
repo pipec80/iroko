@@ -204,9 +204,29 @@ evidence leaves the period unknown.
 
 ### Delivery E — abandoned and ambiguous checkout resolution
 
-`reserved`, `pending` and `needs_review` remain blocking states for a new
-provider POST. Time and lease expiry authorize investigation only. Known
-pending remote checkout URLs remain resumable.
+`reserved`, `pending` and `needs_review` are open states: one account never has
+two of them. Since 2026-12-22 an open checkout no longer blocks the buyer
+forever. `public.reserve_billing_checkout()` answers one of these actions:
+
+| Open checkout                                                | Action         | Effect                                                             |
+| ------------------------------------------------------------ | -------------- | ------------------------------------------------------------------ |
+| Same plan, known payment page, under 30 days old             | `resume`       | The buyer returns to the same page                                 |
+| Being created (two-minute lease)                             | `processing`   | The buyer waits                                                    |
+| Known subscription for another plan, or without payment page | `replace`      | The server cancels it at Mercado Pago and then creates the new one |
+| Unknown outcome without remote ID, under 30 minutes old      | `needs_review` | The buyer waits; a notice can still link it                        |
+| Unknown outcome without remote ID, older                     | `create`       | The old row closes as `creation_never_confirmed`                   |
+
+Before `resume` and `replace`, the server reads the real state at Mercado Pago:
+
+- `authorized` or `paused`: it is never canceled. Iroko saves that state at once
+  and shows the plan, so choosing the plan again repairs a lost notice;
+- `cancelled`: Iroko records it and starts a new checkout;
+- `pending`: `resume` returns to the same page and `replace` cancels it first.
+
+If `replace` cannot read, cancel or record it, nothing new is created. A failed
+read never blocks `resume`. Closing an unknown outcome is safe because the buyer never received its
+payment page and only the payer can authorize a `pending` subscription. A late
+notice for it is still linked to its account without reopening the checkout.
 
 Add a privileged, audit-preserving resolution operation for an operator who has
 checked the provider resource. It records a bounded resolution code, resolver

@@ -228,6 +228,24 @@ describe('captureServer', () => {
       expect(captureMock).not.toHaveBeenCalled();
     });
 
+    it('does not capture and reports it when the stored consent cannot be read', async () => {
+      cookieGetMock.mockImplementation(() => {});
+      maybeSingleMock.mockResolvedValue({ data: null, error: { code: '42501' } });
+      const { captureServer } = await import('../server');
+
+      await captureServer({
+        event: 'subscription_activated',
+        properties: { plan_slug: 'pro', interval: 'month', provider: 'mock' },
+        distinctId: 'account-owner-uuid',
+      });
+
+      expect(captureMock).not.toHaveBeenCalled();
+      expect(loggerMock.error).toHaveBeenCalledWith(
+        { action: 'analytics.consent_read_failed', userId: 'account-owner-uuid' },
+        'analytics_consent_read_failed:42501',
+      );
+    });
+
     it('does not capture when no cookie is present and the profile row does not exist', async () => {
       cookieGetMock.mockImplementation(() => {});
       maybeSingleMock.mockResolvedValue({ data: null });

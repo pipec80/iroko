@@ -26,12 +26,18 @@ async function getAccountOwnerId(
   admin: ReturnType<typeof createAdminClient>,
   accountId: string,
 ): Promise<string | null> {
-  const { data } = await admin
+  const { data, error } = await admin
     .from('accounts_memberships')
     .select('user_id')
     .eq('account_id', accountId)
     .eq('role', 'owner')
     .maybeSingle();
+  if (error) {
+    logger.error(
+      { component: 'billing', action: 'billing.webhook.owner_read_failed', accountId },
+      `billing_account_owner_read_failed:${error.code}`,
+    );
+  }
   return data?.user_id ?? null;
 }
 

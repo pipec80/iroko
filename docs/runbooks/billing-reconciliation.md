@@ -185,10 +185,11 @@ provider. The target environment needs separate authorization for both provider
 inspection and the database mutation. This runbook does not authorize a Cloud
 connection, a provider action, or a new checkout creation.
 
-`reserved`, `pending`, and `needs_review` block a new provider POST. A stale
-lease authorizes investigation only; a known pending checkout URL remains
-resumable. Do not use the normal checkout flow to probe the provider or issue a
-second preapproval while the intent is blocking.
+Most cases resolve themselves when the buyer tries again: the server resumes the
+checkout, replaces an unpaid one, or closes an unknown outcome after 30 minutes
+([rules](../architecture/mercadopago-reliability-design.md#delivery-e--abandoned-and-ambiguous-checkout-resolution)).
+Use this procedure only when that is not enough. Do not use the normal checkout
+flow to probe the provider.
 
 ### Decision tree
 

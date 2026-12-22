@@ -20,6 +20,9 @@ intent as `canceled` or `failed`.
 
 ## Global Constraints
 
+> The first constraint was replaced on 2026-12-22: see the current
+> [checkout rules](../../../architecture/mercadopago-reliability-design.md#delivery-e--abandoned-and-ambiguous-checkout-resolution).
+
 - `reserved`, `pending` and `needs_review` continue to block a new provider
   POST; age and lease expiry permit investigation only.
 - A known checkout URL remains resumable.

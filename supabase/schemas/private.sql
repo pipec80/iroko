@@ -481,7 +481,7 @@ BEGIN
         AND s.current_period_end > now()
       )
     )
-  ORDER BY s.created_at DESC
+  ORDER BY (s.status = 'canceled'), s.created_at DESC
   LIMIT 1;
 
   IF NOT FOUND THEN
