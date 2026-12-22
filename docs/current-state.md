@@ -1,5 +1,45 @@
 # Current State
 
+## Mercado Pago — 2026-12-21
+
+El circuito de compra sandbox funciona en `www.chelipe.com`: pago aprobado,
+webhook recibido y suscripción confirmada en pantalla. La primera prueba del día
+quedó sin confirmar porque la URL del panel de Mercado Pago no tenía `www`; el
+propietario la corrigió.
+
+En la rama `fix/billing-observability`, verificado en local y **sin publicar**:
+
+- registros de checkout y de webhooks rechazados, y logs de billing en Sentry;
+- alerta `checkout_watch` de pagos autorizados que Iroko no confirmó;
+- evento de activación de Mercado Pago en PostHog;
+- columna "Comprobante" con el número de operación, porque Mercado Pago no
+  entrega boleta en los pagos leídos;
+- nombre del plan tomado de la base: el cliente lee "Iroko Plus" en Mercado Pago
+  y no "Iroko pro subscription". El panel de administración usa el mismo nombre.
+
+El 2026-12-22 se agregó, también solo en local, la
+[gestión de la suscripción](architecture/mercadopago-reliability-design.md#managing-an-active-subscription-2026-12-22):
+una suscripción pausada se ve y bloquea una segunda compra, el titular puede
+cambiar la tarjeta y programar un cambio de plan, y los reclamos quedan
+registrados. Falta probarla con Mercado Pago real.
+
+Antes de publicar hay que aplicar en Cloud, en orden, `20261221230000`,
+`20261221233000`, `20261221235000` y `20261222120000`: sin las dos últimas fallan
+el checkout y el cambio de plan.
+En Supabase Cloud **no hay tareas programadas de billing** desde el reinicio de
+diciembre de 2026. El 2026-12-22 se invocaron a mano y ambas respondieron `200`:
+recuperación (0 pendientes) y conciliación (2 revisadas, 0 fallas). No se
+programan mientras Iroko siga como MVP de prueba. Lo pendiente está en las
+[observaciones acumuladas](exec-plans/deferred/011-billing/011-mercadopago-v1-chile-acceptance.md#observaciones-acumuladas--2026-12-22).
+
+La [guía de webhooks](runbooks/mercadopago-webhooks.md) recoge la simulación local
+con avisos firmados.
+
+Después de publicar, activar el [cron de `checkout_watch`](runbooks/billing-reconciliation.md#authorized-configuration-and-schedule).
+La [fuente única de los datos visibles](architecture/mercadopago-reliability-design.md#customer-visible-data-one-source-2026-12-21)
+define qué se muestra y de dónde sale. Siguen `[NO VERIFICADO]` la cancelación en
+`www`, la renovación y los cobros reales.
+
 ## Cierre técnico O2-T — 2026-12-21
 
 `main` está en `7040ed0` con Next.js 16.5.3. Los lotes técnicos 0–6 del
@@ -27,7 +67,6 @@ worker de reconciliación queda apagado para la prueba.
 
 Pendiente antes de cerrar O2:
 
-- cambiar el webhook en el panel de Mercado Pago (propietario);
 - decisiones O2T-14 y O2T-20;
 - la pasada única de QA humana y el cierre formal.
 

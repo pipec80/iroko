@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-import { MERCADOPAGO_PRODUCTION_URL } from '../e2e/mercadopago-cloud-acceptance-config';
+import { MVP_CLOUD_URL } from '../e2e/mercadopago-cloud-acceptance-config';
 
 const workflow = readFileSync('.github/workflows/nightly.yml', 'utf8');
 
@@ -17,7 +17,7 @@ describe('Nightly Cloud target boundary', () => {
     const preflight = workflowStep('Preflight — production URL serves the app');
     const origin = preflight.match(/^\s+SITE_URL:\s+(.+)$/m)?.[1]?.trim();
 
-    expect(origin).toBe(MERCADOPAGO_PRODUCTION_URL);
+    expect(origin).toBe(MVP_CLOUD_URL);
     expect(preflight).not.toContain('secrets.SITE_URL');
     expect(preflight).toContain('"$SITE_URL/es"');
   });
@@ -26,7 +26,7 @@ describe('Nightly Cloud target boundary', () => {
     const smoke = workflowStep('Run smoke tests against production');
     const origin = smoke.match(/^\s+PLAYWRIGHT_BASE_URL:\s+(.+)$/m)?.[1]?.trim();
 
-    expect(origin).toBe(MERCADOPAGO_PRODUCTION_URL);
+    expect(origin).toBe(MVP_CLOUD_URL);
     expect(smoke).not.toContain('secrets.SITE_URL');
     expect(smoke).toContain('pnpm test:e2e --grep "@smoke"');
   });

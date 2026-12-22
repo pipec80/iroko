@@ -117,6 +117,7 @@ const resultSchema = z.discriminatedUnion('kind', [
         'mediation',
         'status_divergence',
         'unresolved_payment',
+        'claim',
       ]),
       externalResourceId: id,
       observedStatus: id.optional(),

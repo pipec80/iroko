@@ -2,7 +2,7 @@ import * as Sentry from '@sentry/nextjs';
 
 import { isLocalValidation } from './src/lib/local-validation';
 
-import { shouldFilterServerEvent } from '@/lib/sentry-filters';
+import { selectServerLog, shouldFilterServerEvent } from '@/lib/sentry-filters';
 
 if (!isLocalValidation(process.env)) {
   Sentry.init({
@@ -25,6 +25,10 @@ if (!isLocalValidation(process.env)) {
       /^https:\/\/[^/]+\.supabase\.co/,
       ...(process.env.SITE_URL ? [process.env.SITE_URL] : []),
     ],
+
+    // Solo los logs de billing llegan a Sentry; el filtro descarta el resto.
+    integrations: [Sentry.pinoIntegration({ log: { levels: ['info', 'warn', 'error', 'fatal'] } })],
+    beforeSendLog: selectServerLog,
 
     beforeSend(event) {
       return shouldFilterServerEvent(event) ? null : event;

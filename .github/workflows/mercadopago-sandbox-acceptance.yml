@@ -48,7 +48,7 @@ jobs:
       - name: Run MP-01 against the deployed application
         run: pnpm exec playwright test src/test/e2e/mercadopago-cloud-acceptance.spec.ts --project=chromium --reporter=line --trace=off
         env:
-          PLAYWRIGHT_BASE_URL: https://project-a89lv.vercel.app
+          PLAYWRIGHT_BASE_URL: https://www.chelipe.com
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           IROKO_E2E_TEST_USER_EMAIL: ${{ secrets.IROKO_E2E_TEST_USER_EMAIL }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}

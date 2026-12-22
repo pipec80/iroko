@@ -6,6 +6,8 @@ export interface ProviderPrice {
   id: string;
   planId: string;
   planSlug: string;
+  /** Commercial name from `billing.plans`; the only one a customer should see. */
+  planName: string;
   interval: PlanInterval;
   provider: ProviderName;
   externalPriceId: string | null;
@@ -17,6 +19,7 @@ interface ProviderPriceRecord {
   id: string;
   plan_id: string;
   plan_slug: string;
+  plan_name: string;
   interval: PlanInterval;
   provider: ProviderName;
   external_price_id: string | null;
@@ -29,6 +32,7 @@ function toProviderPrice(record: ProviderPriceRecord): ProviderPrice {
     id: record.id,
     planId: record.plan_id,
     planSlug: record.plan_slug,
+    planName: record.plan_name,
     interval: record.interval,
     provider: record.provider,
     externalPriceId: record.external_price_id,
@@ -65,14 +69,16 @@ export async function getProviderPrice(input: {
 export async function resolvePlanByExternalPrice(input: {
   provider: ProviderName;
   externalPriceId: string;
-}): Promise<{ planId: string; planSlug: string; interval: PlanInterval }> {
+}): Promise<{ planId: string; planSlug: string; planName: string; interval: PlanInterval }> {
   const admin = createAdminClient();
   const result = await admin.rpc('resolve_billing_plan_by_external_price', {
     p_provider: input.provider,
     p_external_price_id: input.externalPriceId,
   });
   const { data, error } = result as {
-    data: Array<Pick<ProviderPriceRecord, 'plan_id' | 'plan_slug' | 'interval'>> | null;
+    data: Array<
+      Pick<ProviderPriceRecord, 'plan_id' | 'plan_slug' | 'plan_name' | 'interval'>
+    > | null;
     error: { message: string } | null;
   };
 
@@ -81,6 +87,7 @@ export async function resolvePlanByExternalPrice(input: {
   return {
     planId: plan.plan_id,
     planSlug: plan.plan_slug,
+    planName: plan.plan_name,
     interval: plan.interval,
   };
 }

@@ -6,6 +6,8 @@ vi.mock('@/lib/billing/webhook-handler', () => ({
   handleProviderWebhook: mocks.handleProviderWebhook,
 }));
 
+vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn() } }));
+
 import { POST } from '../[provider]/route';
 
 function makeRequest(

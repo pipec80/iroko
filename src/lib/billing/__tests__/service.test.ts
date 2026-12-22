@@ -6,9 +6,11 @@ const mocks = vi.hoisted(() => ({
   adminRpc: vi.fn(),
   createCheckout: vi.fn(),
   cancelSubscription: vi.fn(),
+  getPaymentMethodUpdateUrl: vi.fn(),
+  changePlan: vi.fn(),
   getPaymentProvider: vi.fn(),
   getProviderPrice: vi.fn(),
-  loggerError: vi.fn(),
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock('@/lib/active-account', () => ({ requireAccountRole: mocks.requireAccountRole }));
@@ -18,11 +20,16 @@ vi.mock('@/lib/supabase/server', () => ({
 vi.mock('@/lib/supabase/admin', () => ({
   createAdminClient: vi.fn(() => ({ rpc: mocks.adminRpc })),
 }));
-vi.mock('@/lib/logger', () => ({ logger: { error: mocks.loggerError } }));
+vi.mock('@/lib/logger', () => ({ logger: mocks.logger }));
 vi.mock('../catalog', () => ({ getProviderPrice: mocks.getProviderPrice }));
 vi.mock('../registry', () => ({ getPaymentProvider: mocks.getPaymentProvider }));
 
-import { cancelBillingSubscription, startBillingCheckout } from '../service';
+import {
+  cancelBillingSubscription,
+  changeBillingPlan,
+  getBillingPaymentMethodUrl,
+  startBillingCheckout,
+} from '../service';
 
 const input = {
   accountId: 'account-1',
@@ -72,7 +79,7 @@ describe('BillingService', () => {
     expect(mocks.cancelSubscription).not.toHaveBeenCalled();
   });
 
-  it.each(['trialing', 'active', 'past_due'] as const)(
+  it.each(['trialing', 'active', 'past_due', 'paused'] as const)(
     'rejects checkout when a paid subscription is %s',
     async (status) => {
       mocks.rpc.mockResolvedValue({ data: [{ plan_slug: 'pro', status }], error: null });
@@ -171,6 +178,24 @@ describe('BillingService', () => {
     expect(mocks.adminRpc.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.createCheckout.mock.invocationCallOrder[0] ?? Number.MAX_SAFE_INTEGER,
     );
+  });
+
+  it('reports the database guard as an existing paid subscription', async () => {
+    mocks.getPaymentProvider.mockReturnValue({
+      name: 'mercadopago',
+      capabilities: {},
+      createCheckout: mocks.createCheckout,
+    });
+    mocks.getProviderPrice.mockResolvedValue({ planId: 'plan-123' });
+    mocks.adminRpc.mockResolvedValue({
+      data: null,
+      error: { code: 'P0001', message: 'active_paid_subscription_exists' },
+    });
+
+    await expect(startBillingCheckout({ ...input, provider: 'mercadopago' })).rejects.toThrow(
+      /^active_paid_subscription_exists$/,
+    );
+    expect(mocks.createCheckout).not.toHaveBeenCalled();
   });
 
   it('resumes a pending Mercado Pago intent without a second remote POST', async () => {
@@ -450,6 +475,261 @@ describe('BillingService', () => {
     expect(mocks.cancelSubscription).toHaveBeenCalledWith({
       externalSubscriptionId: 'sub-1',
       timing: 'immediate',
+    });
+  });
+
+  describe('managing an active Mercado Pago subscription', () => {
+    const subscription = {
+      plan_slug: 'pro',
+      plan_interval: 'month',
+      status: 'active',
+      provider: 'mercadopago',
+      external_subscription_id: 'preapproval-1',
+      pending_plan_slug: null as string | null,
+    };
+    const scalePrice = {
+      planId: 'plan-scale',
+      planSlug: 'scale',
+      planName: 'Pro',
+      amount: 102_990,
+      currency: 'CLP',
+    };
+    const proPrice = {
+      planId: 'plan-pro',
+      planSlug: 'pro',
+      planName: 'Plus',
+      amount: 19_990,
+      currency: 'CLP',
+    };
+    const change = { accountId: 'account-1', planSlug: 'scale' };
+    const scheduled = {
+      p_account_id: 'account-1',
+      p_provider: 'mercadopago',
+      p_external_subscription_id: 'preapproval-1',
+      p_plan_id: 'plan-scale',
+      p_amount: 102_990,
+    };
+    const cleared = {
+      p_account_id: 'account-1',
+      p_provider: 'mercadopago',
+      p_external_subscription_id: 'preapproval-1',
+    };
+
+    beforeEach(() => {
+      mocks.rpc.mockResolvedValue({ data: [subscription], error: null });
+      mocks.adminRpc.mockResolvedValue({ data: 'scheduled', error: null });
+      mocks.changePlan.mockImplementation(async () => {});
+      mocks.getProviderPrice.mockImplementation(async ({ planSlug }: { planSlug: string }) =>
+        planSlug === 'scale' ? scalePrice : proPrice,
+      );
+      mocks.getPaymentProvider.mockReturnValue({
+        name: 'mercadopago',
+        capabilities: { updatePaymentMethod: true, changePlan: true },
+        getPaymentMethodUpdateUrl: mocks.getPaymentMethodUpdateUrl,
+        changePlan: mocks.changePlan,
+      });
+    });
+
+    it('returns the provider page where the owner changes the card', async () => {
+      mocks.getPaymentMethodUpdateUrl.mockResolvedValue('https://www.mercadopago.cl/card');
+
+      await expect(getBillingPaymentMethodUrl({ accountId: 'account-1' })).resolves.toBe(
+        'https://www.mercadopago.cl/card',
+      );
+      expect(mocks.requireAccountRole).toHaveBeenCalledWith('account-1', ['owner']);
+      expect(mocks.getPaymentMethodUpdateUrl).toHaveBeenCalledWith('preapproval-1');
+    });
+
+    it.each([
+      ['card change', () => getBillingPaymentMethodUrl({ accountId: 'account-1' })],
+      ['plan change', () => changeBillingPlan(change)],
+    ])('refuses a %s without the owner role', async (_name, run) => {
+      mocks.requireAccountRole.mockRejectedValue(new Error('not_authorized'));
+
+      await expect(run()).rejects.toThrow('not_authorized');
+      expect(mocks.rpc).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['card change', () => getBillingPaymentMethodUrl({ accountId: 'account-1' })],
+      ['plan change', () => changeBillingPlan(change)],
+    ])('refuses a %s while the subscription is paused', async (_name, run) => {
+      mocks.rpc.mockResolvedValue({ data: [{ ...subscription, status: 'paused' }], error: null });
+
+      await expect(run()).rejects.toThrow('billing_subscription_not_active');
+      expect(mocks.changePlan).not.toHaveBeenCalled();
+      expect(mocks.getPaymentMethodUpdateUrl).not.toHaveBeenCalled();
+    });
+
+    it('records the scheduled plan before changing the price at the provider', async () => {
+      await expect(changeBillingPlan(change)).resolves.toBe('scheduled');
+
+      expect(mocks.adminRpc.mock.calls).toEqual([['set_billing_pending_plan', scheduled]]);
+      expect(mocks.changePlan).toHaveBeenCalledWith({
+        externalSubscriptionId: 'preapproval-1',
+        planName: 'Pro',
+        amount: 102_990,
+        currency: 'CLP',
+      });
+      expect(mocks.adminRpc.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.changePlan.mock.invocationCallOrder[0] ?? 0,
+      );
+    });
+
+    it('drops the scheduled plan when the provider rejects the change', async () => {
+      mocks.changePlan.mockRejectedValue(new Error('mercadopago_put_failed_400:bad request'));
+
+      await expect(changeBillingPlan(change)).rejects.toThrow('mercadopago_put_failed_400');
+      expect(mocks.adminRpc.mock.calls).toEqual([
+        ['set_billing_pending_plan', scheduled],
+        ['set_billing_pending_plan', cleared],
+      ]);
+    });
+
+    it('keeps the scheduled plan when the provider outcome is unknown', async () => {
+      mocks.changePlan.mockRejectedValue(new TypeError('fetch failed'));
+
+      await expect(changeBillingPlan(change)).rejects.toThrow('fetch failed');
+      expect(mocks.adminRpc.mock.calls).toEqual([['set_billing_pending_plan', scheduled]]);
+      expect(mocks.logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'billing.plan_change.outcome_unknown',
+          accountId: 'account-1',
+          reason: 'fetch failed',
+        }),
+        'Billing plan change outcome is unknown',
+      );
+    });
+
+    it('keeps a change that was already scheduled when repeating it is rejected', async () => {
+      mocks.rpc.mockResolvedValue({
+        data: [{ ...subscription, pending_plan_slug: 'scale' }],
+        error: null,
+      });
+      mocks.changePlan.mockRejectedValue(new Error('mercadopago_put_failed_429'));
+
+      await expect(changeBillingPlan(change)).rejects.toThrow('mercadopago_put_failed_429');
+      expect(mocks.adminRpc.mock.calls).toEqual([['set_billing_pending_plan', scheduled]]);
+    });
+
+    it('restores the current price before undoing a scheduled change', async () => {
+      mocks.rpc.mockResolvedValue({
+        data: [{ ...subscription, pending_plan_slug: 'scale' }],
+        error: null,
+      });
+
+      await expect(changeBillingPlan({ ...change, planSlug: 'pro' })).resolves.toBe('kept');
+      expect(mocks.changePlan).toHaveBeenCalledWith({
+        externalSubscriptionId: 'preapproval-1',
+        planName: 'Plus',
+        amount: 19_990,
+        currency: 'CLP',
+      });
+      expect(mocks.adminRpc.mock.calls).toEqual([['set_billing_pending_plan', cleared]]);
+      expect(mocks.changePlan.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.adminRpc.mock.invocationCallOrder[0] ?? 0,
+      );
+    });
+
+    it('keeps the scheduled change when the current price cannot be restored', async () => {
+      mocks.rpc.mockResolvedValue({
+        data: [{ ...subscription, pending_plan_slug: 'scale' }],
+        error: null,
+      });
+      mocks.changePlan.mockRejectedValue(new Error('mercadopago_put_failed_400'));
+
+      await expect(changeBillingPlan({ ...change, planSlug: 'pro' })).rejects.toThrow();
+      expect(mocks.adminRpc).not.toHaveBeenCalled();
+    });
+
+    it('refuses to change to the plan already in use', async () => {
+      await expect(changeBillingPlan({ ...change, planSlug: 'pro' })).rejects.toThrow(
+        'billing_plan_unchanged',
+      );
+      expect(mocks.changePlan).not.toHaveBeenCalled();
+    });
+
+    it('does not touch the provider when the change cannot be recorded', async () => {
+      mocks.adminRpc.mockResolvedValue({ data: null, error: { code: '08006' } });
+
+      await expect(changeBillingPlan(change)).rejects.toThrow('billing_pending_plan_failed:08006');
+      expect(mocks.changePlan).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('checkout trace', () => {
+    beforeEach(() => {
+      mocks.getPaymentProvider.mockReturnValue({
+        name: 'mercadopago',
+        capabilities: {},
+        createCheckout: mocks.createCheckout,
+      });
+      mocks.getProviderPrice.mockResolvedValue({ planId: 'plan-123' });
+      mocks.adminRpc.mockImplementation((fn: string) =>
+        Promise.resolve(
+          fn === 'reserve_billing_checkout' ?
+            { data: [{ action: 'create', intent_id: 'intent-123', url: null }], error: null }
+          : { data: 'attached', error: null },
+        ),
+      );
+    });
+
+    it('logs a started checkout with the identifiers needed to follow it', async () => {
+      mocks.createCheckout.mockResolvedValue({
+        url: 'https://www.mercadopago.com/checkout',
+        externalSubscriptionId: 'preapproval-123',
+      });
+
+      await startBillingCheckout({ ...input, provider: 'mercadopago' });
+
+      expect(mocks.logger.info).toHaveBeenCalledWith(
+        {
+          component: 'billing',
+          action: 'billing.checkout.started',
+          provider: 'mercadopago',
+          accountId: 'account-1',
+          intentId: 'intent-123',
+          externalSubscriptionId: 'preapproval-123',
+          planSlug: 'pro',
+        },
+        'Billing checkout started',
+      );
+      expect(JSON.stringify(mocks.logger.info.mock.calls)).not.toContain('owner@example.com');
+    });
+
+    it('logs the exact provider reason when Mercado Pago rejects the checkout', async () => {
+      mocks.createCheckout.mockRejectedValue(
+        new Error('mercadopago_post_failed_400:Payer and collector must be test users'),
+      );
+
+      await expect(startBillingCheckout({ ...input, provider: 'mercadopago' })).rejects.toThrow();
+
+      expect(mocks.logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          component: 'billing',
+          action: 'billing.checkout.rejected',
+          intentId: 'intent-123',
+          failureCode: 'provider_rejected',
+          reason: 'mercadopago_post_failed_400:Payer and collector must be test users',
+        }),
+        'Billing checkout rejected by the provider',
+      );
+    });
+
+    it('logs the cause when the provider outcome is unknown', async () => {
+      mocks.createCheckout.mockRejectedValue(new TypeError('fetch failed'));
+
+      await startBillingCheckout({ ...input, provider: 'mercadopago' });
+
+      expect(mocks.logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'billing.checkout.outcome_unknown',
+          intentId: 'intent-123',
+          failureCode: 'provider_outcome_unknown',
+          reason: 'fetch failed',
+        }),
+        'Billing checkout outcome is unknown',
+      );
     });
   });
 });

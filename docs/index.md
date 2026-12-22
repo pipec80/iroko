@@ -207,6 +207,7 @@ plan directory or parallel status inventory is introduced.
 - [Testing strategy](quality/testing-strategy.md)
 - [Local synchronization and Codex runbook](runbooks/local-sync-and-codex.md)
 - [Billing recovery and reconciliation runbook](runbooks/billing-reconciliation.md)
+- [Mercado Pago webhooks: setup, local simulation and diagnosis](runbooks/mercadopago-webhooks.md)
 - [Email queue worker runbook](runbooks/email-queue.md)
 - [Webhook safe delivery transition runbook](runbooks/webhook-safe-delivery.md)
 - [Sentry tunnel Cloud smoke check runbook](runbooks/sentry-tunnel-smoke.md)

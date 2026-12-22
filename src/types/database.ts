@@ -44,14 +44,14 @@ export type Database = {
           Tables: {
             "checkout_intents": {
                   Row: {
-                    "account_id": string,"checkout_url": string | null,"created_at": string,"external_subscription_id": string | null,"failure_code": string | null,"id": string,"lease_expires_at": string | null,"plan_id": string,"provider": string,"resolution_code": string | null,"resolved_at": string | null,"resolved_by": string | null,"status": string,"updated_at": string
+                    "account_id": string,"activation_reported_at": string | null,"checkout_url": string | null,"created_at": string,"external_subscription_id": string | null,"failure_code": string | null,"id": string,"lease_expires_at": string | null,"plan_id": string,"provider": string,"resolution_code": string | null,"resolved_at": string | null,"resolved_by": string | null,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id": string,"checkout_url"?: string | null,"created_at"?: string,"external_subscription_id"?: string | null,"failure_code"?: string | null,"id"?: string,"lease_expires_at"?: string | null,"plan_id": string,"provider": string,"resolution_code"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"status": string,"updated_at"?: string
+                    "account_id": string,"activation_reported_at"?: string | null,"checkout_url"?: string | null,"created_at"?: string,"external_subscription_id"?: string | null,"failure_code"?: string | null,"id"?: string,"lease_expires_at"?: string | null,"plan_id": string,"provider": string,"resolution_code"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"status": string,"updated_at"?: string
                   }
                   Update: {
-                    "account_id"?: string,"checkout_url"?: string | null,"created_at"?: string,"external_subscription_id"?: string | null,"failure_code"?: string | null,"id"?: string,"lease_expires_at"?: string | null,"plan_id"?: string,"provider"?: string,"resolution_code"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"status"?: string,"updated_at"?: string
+                    "account_id"?: string,"activation_reported_at"?: string | null,"checkout_url"?: string | null,"created_at"?: string,"external_subscription_id"?: string | null,"failure_code"?: string | null,"id"?: string,"lease_expires_at"?: string | null,"plan_id"?: string,"provider"?: string,"resolution_code"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -310,14 +310,14 @@ isOneToOne: false
                   ]
                 },"subscriptions": {
                   Row: {
-                    "cancel_at_period_end": boolean | null,"canceled_at": string | null,"created_at": string | null,"current_period_end": string | null,"current_period_start": string | null,"customer_id": string,"external_subscription_id": string | null,"id": string,"metadata": Json | null,"plan_id": string,"provider": string,"status": Database["billing"]['Enums']["subscription_status"],"trial_end": string | null,"trial_start": string | null,"updated_at": string | null
+                    "cancel_at_period_end": boolean | null,"canceled_at": string | null,"created_at": string | null,"current_period_end": string | null,"current_period_start": string | null,"customer_id": string,"external_subscription_id": string | null,"id": string,"metadata": Json | null,"pending_plan_amount": number | null,"pending_plan_id": string | null,"pending_plan_requested_at": string | null,"plan_id": string,"provider": string,"status": Database["billing"]['Enums']["subscription_status"],"trial_end": string | null,"trial_start": string | null,"updated_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancel_at_period_end"?: boolean | null,"canceled_at"?: string | null,"created_at"?: string | null,"current_period_end"?: string | null,"current_period_start"?: string | null,"customer_id": string,"external_subscription_id"?: string | null,"id"?: string,"metadata"?: Json | null,"plan_id": string,"provider"?: string,"status"?: Database["billing"]['Enums']["subscription_status"],"trial_end"?: string | null,"trial_start"?: string | null,"updated_at"?: string | null
+                    "cancel_at_period_end"?: boolean | null,"canceled_at"?: string | null,"created_at"?: string | null,"current_period_end"?: string | null,"current_period_start"?: string | null,"customer_id": string,"external_subscription_id"?: string | null,"id"?: string,"metadata"?: Json | null,"pending_plan_amount"?: number | null,"pending_plan_id"?: string | null,"pending_plan_requested_at"?: string | null,"plan_id": string,"provider"?: string,"status"?: Database["billing"]['Enums']["subscription_status"],"trial_end"?: string | null,"trial_start"?: string | null,"updated_at"?: string | null
                   }
                   Update: {
-                    "cancel_at_period_end"?: boolean | null,"canceled_at"?: string | null,"created_at"?: string | null,"current_period_end"?: string | null,"current_period_start"?: string | null,"customer_id"?: string,"external_subscription_id"?: string | null,"id"?: string,"metadata"?: Json | null,"plan_id"?: string,"provider"?: string,"status"?: Database["billing"]['Enums']["subscription_status"],"trial_end"?: string | null,"trial_start"?: string | null,"updated_at"?: string | null
+                    "cancel_at_period_end"?: boolean | null,"canceled_at"?: string | null,"created_at"?: string | null,"current_period_end"?: string | null,"current_period_start"?: string | null,"customer_id"?: string,"external_subscription_id"?: string | null,"id"?: string,"metadata"?: Json | null,"pending_plan_amount"?: number | null,"pending_plan_id"?: string | null,"pending_plan_requested_at"?: string | null,"plan_id"?: string,"provider"?: string,"status"?: Database["billing"]['Enums']["subscription_status"],"trial_end"?: string | null,"trial_start"?: string | null,"updated_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -325,6 +325,12 @@ isOneToOne: false
       columns: ["customer_id"]
 isOneToOne: false
       referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "subscriptions_pending_plan_id_fkey"
+      columns: ["pending_plan_id"]
+isOneToOne: false
+      referencedRelation: "plans"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "subscriptions_plan_id_fkey"
@@ -852,6 +858,11 @@ isOneToOne: false
 "check_request":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"claim_billing_activation_report":
+{ Args: { "p_external_subscription_id": string,"p_provider": string }; Returns: {
+              "account_id": string,"plan_interval": string,"plan_slug": string
+            }[]
+                           },
 "claim_billing_reconciliation_candidates":
 { Args: { "p_batch_size": number,"p_visibility_seconds": number,"p_worker_id": string }; Returns: {
               "account_id": string,"external_subscription_id": string,"invoice_watermark": string,"provider": string,"scan_cursor": string,"scan_watermark": string,"subscription_id": string,"subscription_updated_at": string
@@ -976,7 +987,7 @@ isOneToOne: false
                            },
 "get_billing_overview":
 { Args: { "p_account_id": string }; Returns: {
-              "cancel_at_period_end": boolean,"current_period_end": string,"external_subscription_id": string,"plan_interval": Database["billing"]['Enums']["plan_interval"],"plan_name": string,"plan_slug": string,"provider": string,"status": Database["billing"]['Enums']["subscription_status"],"trial_end": string
+              "cancel_at_period_end": boolean,"current_period_end": string,"external_subscription_id": string,"pending_plan_name": string,"pending_plan_slug": string,"plan_interval": Database["billing"]['Enums']["plan_interval"],"plan_name": string,"plan_slug": string,"provider": string,"status": Database["billing"]['Enums']["subscription_status"],"trial_end": string
             }[]
                            },
 "get_billing_payment_health":
@@ -986,7 +997,7 @@ isOneToOne: false
                            },
 "get_billing_provider_price":
 { Args: { "p_currency": string,"p_interval": Database["billing"]['Enums']["plan_interval"],"p_plan_slug": string,"p_provider": string }; Returns: {
-              "amount": number,"currency": string,"external_price_id": string,"id": string,"interval": Database["billing"]['Enums']["plan_interval"],"plan_id": string,"plan_slug": string,"provider": string
+              "amount": number,"currency": string,"external_price_id": string,"id": string,"interval": Database["billing"]['Enums']["plan_interval"],"plan_id": string,"plan_name": string,"plan_slug": string,"provider": string
             }[]
                            },
 "get_email_worker_health":
@@ -1018,6 +1029,11 @@ isOneToOne: false
               "account_id": string,"action": Database["audit"]['Enums']["action_type"],"actor_id": string,"actor_name": string,"created_at": string,"id": number,"impersonator_id": string,"resource_id": string,"resource_type": string
             }[]
                            },
+"get_stalled_billing_checkouts":
+{ Args: { "p_batch_size": number }; Returns: {
+              "account_id": string,"created_at": string,"external_subscription_id": string,"intent_id": string,"provider": string
+            }[]
+                           },
 "invitation_recipient_exists":
 { Args: { "p_email": string }; Returns: boolean
                            },
@@ -1037,7 +1053,7 @@ isOneToOne: false
                            },
 "list_account_invoices":
 { Args: { "p_account_id": string,"p_cursor_created_at"?: string,"p_cursor_id"?: string,"p_limit"?: number }; Returns: {
-              "amount_paid": number,"created_at": string,"currency": string,"hosted_url": string,"id": string,"number": string,"pdf_url": string,"status": Database["billing"]['Enums']["invoice_status"],"total": number
+              "amount_paid": number,"created_at": string,"currency": string,"hosted_url": string,"id": string,"number": string,"payment_reference": string,"pdf_url": string,"status": Database["billing"]['Enums']["invoice_status"],"total": number
             }[]
                            },
 "list_api_keys":
@@ -1126,7 +1142,7 @@ isOneToOne: false
                            },
 "resolve_billing_plan_by_external_price":
 { Args: { "p_external_price_id": string,"p_provider": string }; Returns: {
-              "interval": Database["billing"]['Enums']["plan_interval"],"plan_id": string,"plan_slug": string
+              "interval": Database["billing"]['Enums']["plan_interval"],"plan_id": string,"plan_name": string,"plan_slug": string
             }[]
                            },
 "revoke_api_key":
@@ -1151,6 +1167,9 @@ isOneToOne: false
                            },
 "set_account_logo":
 { Args: { "p_account_id": string,"p_path"?: string }; Returns: undefined
+                           },
+"set_billing_pending_plan":
+{ Args: { "p_account_id": string,"p_amount"?: number,"p_external_subscription_id": string,"p_plan_id"?: string,"p_provider": string }; Returns: string
                            },
 "switch_account":
 { Args: { "p_account_id": string }; Returns: undefined

@@ -35,7 +35,7 @@ export default async function AdminAccountDetailPage({
         </div>
         <div>
           <span className="text-muted-foreground">{t('col_plan')}: </span>
-          {account.planSlug ?? t('no_plan')}
+          {account.planName ?? t('no_plan')}
         </div>
         <div>
           <span className="text-muted-foreground">{t('col_subscription_status')}: </span>

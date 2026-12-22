@@ -30,6 +30,7 @@ const ACTIVE_ENTRY: AdminAccountEntry = {
   ownerId: 'user-1',
   ownerEmail: 'owner@acme.test',
   planSlug: 'pro',
+  planName: 'Plus',
   subscriptionStatus: 'active',
   memberCount: 3,
   createdAt: '2026-07-01T00:00:00Z',
@@ -41,6 +42,7 @@ const PAST_DUE_ENTRY: AdminAccountEntry = {
   name: 'Bravo Ventures',
   slug: 'bravo-ventures',
   planSlug: 'scale',
+  planName: 'Pro',
   subscriptionStatus: 'past_due',
 };
 
@@ -63,6 +65,17 @@ describe('AccountsTable', () => {
     for (const link of links) {
       expect(link.getAttribute('href')).toBe('/dashboard/admin/accounts/acc-1');
     }
+  });
+
+  it('names plans as the customer sees them, in the rows and in the filter', () => {
+    renderWithIntl(
+      <AccountsTable initialEntries={[ACTIVE_ENTRY, PAST_DUE_ENTRY]} initialCursor={null} />,
+    );
+
+    expect(screen.getByRole('option', { name: 'Plus' }).getAttribute('value')).toBe('pro');
+    expect(screen.getByRole('option', { name: 'Pro' }).getAttribute('value')).toBe('scale');
+    expect(screen.getByRole('cell', { name: 'Plus' })).toBeDefined();
+    expect(screen.queryByText('scale')).toBeNull();
   });
 
   it('shows the loaded count in the header', () => {

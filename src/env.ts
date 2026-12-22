@@ -98,9 +98,6 @@ export const env = createEnv({
     STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
     MERCADOPAGO_ACCESS_TOKEN: z.string().min(1).optional(),
     MERCADOPAGO_WEBHOOK_SECRET: z.string().min(1).optional(),
-    // Subscriptions require a notification URL per preapproval. This must be
-    // reachable by Mercado Pago (including a Preview protection bypass in sandbox).
-    MERCADOPAGO_WEBHOOK_URL: z.string().url().optional(),
     BILLING_RECONCILIATION_SECRET: z.string().min(32).optional(),
     WEBHOOK_WORKER_SECRET: z.string().min(32).optional(),
     // Injected automatically by Vercel — never set manually. Absent outside Vercel.
@@ -160,7 +157,6 @@ export const env = createEnv({
     STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
     MERCADOPAGO_ACCESS_TOKEN: process.env.MERCADOPAGO_ACCESS_TOKEN,
     MERCADOPAGO_WEBHOOK_SECRET: process.env.MERCADOPAGO_WEBHOOK_SECRET,
-    MERCADOPAGO_WEBHOOK_URL: process.env.MERCADOPAGO_WEBHOOK_URL,
     BILLING_RECONCILIATION_SECRET: process.env.BILLING_RECONCILIATION_SECRET,
     WEBHOOK_WORKER_SECRET: process.env.WEBHOOK_WORKER_SECRET,
     VERCEL_ENV: process.env.VERCEL_ENV,

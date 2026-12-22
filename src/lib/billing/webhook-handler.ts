@@ -39,7 +39,7 @@ async function getAccountOwnerId(
 async function reportSubscriptionActivated(event: SubscriptionCreatedEvent): Promise<void> {
   if (!isAnalyticsProvider(event.provider)) return;
 
-  let plan: { planSlug: string; interval: 'month' | 'year' };
+  let plan: { planSlug: string; planName: string; interval: 'month' | 'year' };
   try {
     plan = await resolvePlanByExternalPrice({
       provider: event.provider,
@@ -78,7 +78,7 @@ async function reportSubscriptionActivated(event: SubscriptionCreatedEvent): Pro
 
   await notify(ownerId, {
     type: 'success',
-    title: `Tu plan ${plan.planSlug} está activo`,
+    title: `Tu plan ${plan.planName} está activo`,
     link: '/dashboard/billing',
     emailDelivery: true,
   }).catch((error: unknown) => {
@@ -87,6 +87,43 @@ async function reportSubscriptionActivated(event: SubscriptionCreatedEvent): Pro
       error instanceof Error ? error.message : 'Unknown error',
     );
   });
+}
+
+/**
+ * Mercado Pago never emits `subscription_created`: a checkout is confirmed by
+ * whichever of `subscription_updated` or `invoice_paid` arrives first. The
+ * database claim returns the plan exactly once, so renewals stay silent.
+ */
+async function reportMercadoPagoActivation(externalSubscriptionId: string): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin.rpc('claim_billing_activation_report', {
+      p_provider: 'mercadopago',
+      p_external_subscription_id: externalSubscriptionId,
+    });
+    if (error) throw new Error(`billing_activation_claim_failed:${error.code}`);
+    const activation = data?.[0];
+    if (!activation) return;
+
+    const ownerId = await getAccountOwnerId(admin, activation.account_id);
+    if (!ownerId) return;
+    await captureServer({
+      event: 'subscription_activated',
+      properties: {
+        plan_slug: activation.plan_slug,
+        interval: activation.plan_interval === 'year' ? 'year' : 'month',
+        provider: 'mercadopago',
+      },
+      distinctId: ownerId,
+      accountId: activation.account_id,
+      insertId: `subscription_activated:${externalSubscriptionId}`,
+    });
+  } catch (error) {
+    logger.error(
+      { component: 'billing', action: 'billing.webhook.capture', externalSubscriptionId },
+      error instanceof Error ? error.message : 'Unknown error',
+    );
+  }
 }
 
 function isAnalyticsProvider(
@@ -188,6 +225,7 @@ async function resolveMercadoPagoAccount(
 async function resolveMercadoPagoFinancialAnomaly(
   event: FinancialAnomalyWebhook,
 ): Promise<{ accountId: string; subscriptionId: string } | null> {
+  if (!event.accountReference || !event.externalSubscriptionId) return null;
   try {
     const admin = createAdminClient();
     const { data, error } = await admin.rpc('resolve_billing_checkout_reference', {
@@ -204,12 +242,29 @@ async function resolveMercadoPagoFinancialAnomaly(
 
 type FinancialAnomalyPersistenceResult = 'persisted' | 'correlation_failed' | 'persistence_failed';
 
+/** Logs an open claim as an error, because Mercado Pago gives a deadline to answer it. */
+function reportClaim(event: FinancialAnomalyWebhook, accountId: string | undefined): void {
+  const { externalResourceId, observedStatus } = event.observation;
+  if (observedStatus?.startsWith('closed')) return;
+  logger.error(
+    {
+      component: 'billing',
+      provider: event.provider,
+      action: 'billing.webhook.claim_received',
+      claimId: externalResourceId,
+      observedStatus,
+      accountId,
+    },
+    'Mercado Pago claim needs an answer',
+  );
+}
+
 /** Persists normalized adverse payment evidence without entering the access reducer. */
 async function persistFinancialAnomaly(
   event: FinancialAnomalyWebhook,
 ): Promise<FinancialAnomalyPersistenceResult> {
   const resolved = await resolveMercadoPagoFinancialAnomaly(event);
-  if (!resolved) return 'correlation_failed';
+  if (!resolved && event.observation.anomalyType !== 'claim') return 'correlation_failed';
   try {
     const admin = createAdminClient();
     const { error } = await admin.rpc('upsert_billing_financial_anomaly', {
@@ -217,13 +272,15 @@ async function persistFinancialAnomaly(
       p_anomaly_type: event.observation.anomalyType,
       p_external_resource_id: event.observation.externalResourceId,
       p_observed_status: event.observation.observedStatus,
-      p_account_id: resolved.accountId,
-      p_subscription_id: resolved.subscriptionId,
+      p_account_id: resolved?.accountId,
+      p_subscription_id: resolved?.subscriptionId,
       p_original_amount: event.observation.originalAmount,
       p_affected_amount: event.observation.affectedAmount,
       p_currency: event.observation.currency,
     });
-    return error ? 'persistence_failed' : 'persisted';
+    if (error) return 'persistence_failed';
+    if (event.observation.anomalyType === 'claim') reportClaim(event, resolved?.accountId);
+    return 'persisted';
   } catch {
     return 'persistence_failed';
   }
@@ -451,6 +508,9 @@ async function processProviderWebhook(
 
   if (result.status === 'applied' && event.type === 'subscription_created') {
     await reportSubscriptionActivated(event);
+  }
+  if (result.status === 'applied' && event.provider === 'mercadopago') {
+    await reportMercadoPagoActivation(event.externalSubscriptionId);
   }
 
   logger.info(

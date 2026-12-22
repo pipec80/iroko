@@ -137,6 +137,47 @@ session. Do not retry with a different code or update the row directly. A
 committed resolution is audit evidence; correct mistakes through a reviewed
 follow-up rather than rewriting it.
 
+## Mercado Pago claim
+
+Signal: error log `billing.webhook.claim_received` with `claimId`, and an open
+`claim` row in `billing.financial_anomalies`. It requires the **Reclamos** event
+enabled in the Mercado Pago panel.
+
+1. Open the claim by its number in the seller's Mercado Pago account and answer
+   it there before its deadline. Refunds are also made there.
+2. `observed_status` is `<status>:<stage>`. `details_unavailable` means the
+   credential could not read the claim: look at it in the panel.
+3. A row without account means that Iroko found no subscription for it. Match it
+   by the payment number shown in the panel.
+4. Iroko does not change access. If the case ends in a refund, decide whether to
+   cancel the subscription, then resolve the anomaly with the procedure above.
+
+## Scheduled plan change that did not apply
+
+Signal: error log `billing.plan_change.outcome_unknown`, or a customer charged
+at the old price after scheduling a change. The plan only changes with a paid
+charge equal to `billing.subscriptions.pending_plan_amount`. Compare that value
+with `auto_recurring.transaction_amount` in `GET /preapproval/{id}`. If they
+differ, the provider never took the change: ask the owner to undo it and repeat.
+
+## Paid checkout that Iroko did not confirm
+
+Symptom: the customer paid and the billing page stays on "Estamos confirmando
+tu suscripción". The `checkout_watch` worker mode detects it. It reads checkouts
+still `pending` between 5 minutes and 24 hours after creation, asks Mercado Pago
+for each subscription and reports to Sentry the ones already authorized there
+(one issue, tag `billing_operation:checkout_watch`). It never repairs them.
+
+First check, in this order:
+
+1. **Webhook URL in the Mercado Pago panel.** It must be exactly
+   `https://www.chelipe.com/api/webhooks/mercadopago`. Without `www` the site
+   answers `308` and the provider does not follow it. This caused the
+   2026-12-21 incident.
+2. Vercel logs for `/api/webhooks/mercadopago`: no request means the provider
+   did not reach the site; a rejected signature is logged with its reason.
+3. `billing.checkout_intents` and `billing.events` for that account.
+
 ## Abandoned or ambiguous Mercado Pago checkout
 
 Use this procedure only after reviewing one identified checkout with the
@@ -381,6 +422,14 @@ before scheduling.
 ```sql
 select cron.schedule('billing-recovery-worker', '*/5 * * * *', $$select private.invoke_billing_worker('recovery')$$);
 select cron.schedule('billing-reconciliation-worker', '0 * * * *', $$select private.invoke_billing_worker('reconciliation')$$);
+```
+
+`checkout_watch` needs the migration
+`20261221230000_billing_checkout_observability` and uses the same URL, secret and
+firewall rule. That migration does not schedule it. Once the worker is verified:
+
+```sql
+select cron.schedule('billing-checkout-watch-worker', '*/5 * * * *', $$select private.invoke_billing_worker('checkout_watch')$$);
 ```
 
 Activate recovery first and observe two correlated manual results before

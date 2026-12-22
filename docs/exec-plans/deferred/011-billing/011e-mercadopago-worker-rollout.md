@@ -125,9 +125,8 @@ migrations is a distinct authorized operation outside this step.
 - [ ] **Step 4: Inspect configuration presence without values**
 
 Run `vercel env ls` and record only that
-`BILLING_RECONCILIATION_SECRET`, `MERCADOPAGO_ACCESS_TOKEN`,
-`MERCADOPAGO_WEBHOOK_SECRET` and `MERCADOPAGO_WEBHOOK_URL` are present in the
-target environment. In an audited SQL session, run:
+`BILLING_RECONCILIATION_SECRET`, `MERCADOPAGO_ACCESS_TOKEN` and
+`MERCADOPAGO_WEBHOOK_SECRET` are present in the target environment. In an audited SQL session, run:
 
 ```sql
 select name

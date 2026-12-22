@@ -11,6 +11,7 @@ import {
   isCloudBrowserTarget,
 } from './cloud-protection';
 import setup from './cloud-protection-setup';
+import { MERCADOPAGO_PRODUCTION_URL } from './e2e/mercadopago-cloud-acceptance-config';
 
 const api = vi.hoisted(() => ({
   newContext: vi.fn(),
@@ -121,6 +122,21 @@ describe('Cloud acceptance protection', () => {
       });
     },
   );
+
+  it('accepts the Mercado Pago acceptance origin with a cookie of that same host', async () => {
+    vi.stubEnv('PLAYWRIGHT_BASE_URL', MERCADOPAGO_PRODUCTION_URL);
+    api.storageState.mockResolvedValue({
+      cookies: [{ ...cookie, domain: 'www.chelipe.com' }],
+      origins: [],
+    });
+    await setup(config);
+    expect(api.get).toHaveBeenCalledWith(MERCADOPAGO_PRODUCTION_URL, expect.anything());
+  });
+
+  it('rejects a cookie issued for the other accepted origin', async () => {
+    vi.stubEnv('PLAYWRIGHT_BASE_URL', MERCADOPAGO_PRODUCTION_URL);
+    await expect(setup(config)).rejects.toThrow('cloud_protection_bootstrap_failed');
+  });
 
   it('rejects an absent bypass cookie instead of persisting app authentication', async () => {
     api.storageState.mockResolvedValue({ cookies: [{ ...cookie, name: 'auth' }], origins: [] });

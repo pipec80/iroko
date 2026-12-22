@@ -112,7 +112,9 @@ export function AccountsTable({ initialEntries, initialCursor }: Props) {
   // Plan/status filters run client-side over the currently loaded page — the RPC
   // doesn't accept those as server filters yet. Fine for an admin account list;
   // revisit if this ever needs to filter across thousands of accounts.
-  const plans = [...new Set(entries.map((e) => e.planSlug).filter((p): p is string => !!p))];
+  const plans = new Map(
+    entries.flatMap((e) => (e.planSlug ? [[e.planSlug, e.planName ?? e.planSlug] as const] : [])),
+  );
   const statuses = [
     ...new Set(
       entries
@@ -166,9 +168,9 @@ export function AccountsTable({ initialEntries, initialCursor }: Props) {
           onChange={(e) => setPlanFilter(e.target.value)}
           className="toolbar-control cursor-pointer px-3">
           <option value="">{t('filter_all_plans')}</option>
-          {plans.map((plan) => (
-            <option key={plan} value={plan}>
-              {plan}
+          {[...plans].map(([slug, name]) => (
+            <option key={slug} value={slug}>
+              {name}
             </option>
           ))}
         </select>
@@ -207,7 +209,7 @@ export function AccountsTable({ initialEntries, initialCursor }: Props) {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="chip chip-sm chip-neutral">{entry.planSlug ?? t('no_plan')}</span>
+                <span className="chip chip-sm chip-neutral">{entry.planName ?? t('no_plan')}</span>
                 {entry.subscriptionStatus && (
                   <span className="chip chip-sm" style={statusChipStyle(entry.subscriptionStatus)}>
                     {entry.subscriptionStatus}
@@ -271,7 +273,7 @@ export function AccountsTable({ initialEntries, initialCursor }: Props) {
                   </td>
                   <td className="py-[14px]">
                     <span className="chip chip-sm chip-neutral">
-                      {entry.planSlug ?? t('no_plan')}
+                      {entry.planName ?? t('no_plan')}
                     </span>
                   </td>
                   <td className="py-[14px]">

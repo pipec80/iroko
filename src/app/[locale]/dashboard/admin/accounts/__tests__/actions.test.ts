@@ -75,7 +75,10 @@ describe('getAdminAccounts', () => {
         created_at: '2026-07-01T09:00:00Z',
       },
     ];
-    mocks.rpc.mockResolvedValue({ data: rows, error: null });
+    mocks.rpc.mockImplementation(async (name: string) => ({
+      data: name === 'get_active_plans' ? [{ slug: 'pro', name: 'Plus' }] : rows,
+      error: null,
+    }));
 
     const result = await getAdminAccounts({ limit: 2 });
 
@@ -89,6 +92,7 @@ describe('getAdminAccounts', () => {
       ownerId: 'u1',
       ownerEmail: 'owner@acme.test',
       planSlug: 'pro',
+      planName: 'Plus',
       subscriptionStatus: 'active',
       memberCount: 3,
       createdAt: '2026-07-01T10:00:00Z',
