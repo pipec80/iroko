@@ -1,6 +1,6 @@
 # O2-T — Cierre técnico autónomo previo a aceptación funcional
 
-Estado: **revisión 3 (ajustes de continuación aprobados 17-dic); lotes 0–7 cerrados y QA humana general cerrada por el propietario el 22-dic; criterios recorridos; falta su confirmación del cierre formal**. Fecha: 2026-12-17.
+Estado: **revisión 3 (ajustes de continuación aprobados 17-dic); lotes 0–7 cerrados y QA humana general cerrada por el propietario el 22-dic; criterios recorridos; cierre formal confirmado por el propietario el 22-dic**. Fecha: 2026-12-17.
 
 ## Objetivo
 
@@ -530,9 +530,9 @@ criterios de aceptación de este plan, que se recorre ítem por ítem al final.
       escenario; no equivale a un aprobado individual de cada uno.
 - [x] Recorrer los criterios de aceptación del plan ítem por ítem: ver
       [T01–T15](../../audits/2026-12-17-o2t-cierre-tecnico.md#recorrido-de-tareas-t01t15-22-dic).
-- [ ] Cerrar formalmente O2. El registro operativo 02 recoge el 22-dic la
-      autorización del propietario para pasar a O3; falta su confirmación
-      explícita del cierre. O2T-14, O2T-20 y O2T-22 quedan como seguimiento.
+- [x] Cerrar formalmente O2. El propietario lo confirmó el 22-dic, tras autorizar
+      el paso a O3 (registro operativo 02). Lo que queda de O2T-14, O2T-20 y
+      O2T-22 pasa a seguimiento y no reabre O2.
 
 Riesgos residuales a registrar al cierre: H14 opción C (entrega autenticada de
 webhooks, requisito antes del primer endpoint real), O2T-03 (opcional), O2T-08
@@ -620,7 +620,7 @@ Según `docs/exec-plans/README.md`, `docs/audits/README.md` y `docs/index.md`:
 
 | Contenido                                          | Ubicación                                                                                                       |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Este plan, matriz T01–T15 y tabla de control       | `docs/exec-plans/active/2026-12-17-o2t-cierre-tecnico.md` (se mueve a `completed/` solo con DoD cumplido)       |
+| Este plan, matriz T01–T15 y tabla de control       | `docs/exec-plans/completed/2026-12-17-o2t-cierre-tecnico.md`                                                    |
 | Evidencia por subsistema                           | Auditoría fechada existente del subsistema; un rerun no crea archivo nuevo                                      |
 | Evidencia e informe consolidado O2-T               | `docs/audits/AAAA-MM-DD-o2t-cierre-tecnico.md` (un solo archivo, creado al cerrar el primer lote con hallazgos) |
 | Estado verificado                                  | `docs/current-state.md`, solo con hechos nuevos                                                                 |
@@ -636,7 +636,7 @@ la evidencia técnica.
 
 ## Decisiones abiertas
 
-Ninguna. El cierre formal de O2 espera la confirmación del propietario.
+Ninguna. O2 está cerrado formalmente desde el 22-dic.
 
 Resueltas: O2T-14 (credenciales retiradas de Development, 22-dic), O2T-20 (monitor
 de Sentry a 300 s, 22-dic), C3 (ZAP, Browser Mode, fast-check y Stryker a O3/O4),

@@ -77,7 +77,7 @@ facturación publicada con una sesión real, la cancelación en `www`, la renova
 ## Cierre técnico O2-T — 2026-12-21
 
 El 21-dic `main` estaba en `7040ed0` con Next.js 16.5.3. Los lotes técnicos 0–7 del
-[plan O2-T](exec-plans/active/2026-12-17-o2t-cierre-tecnico.md) están cerrados
+[plan O2-T](exec-plans/completed/2026-12-17-o2t-cierre-tecnico.md) están cerrados
 y `staging` quedó sincronizada con `main`. Al 22-dic `main` está en
 `fd89dc9` (#340), `staging` queda un commit atrás (solo herramientas de desarrollo) y
 Supabase Cloud tiene las 211 migraciones del repo, hasta `20261222200000`. Se publicaron en Cloud la
@@ -110,8 +110,8 @@ recoge su autorización para pasar a O3 y deja las pruebas integrales de API key
 webhooks salientes y capacidades por plan para la regresión final posterior a O3.
 
 Los [criterios del plan](audits/2026-12-17-o2t-cierre-tecnico.md#recorrido-de-tareas-t01t15-22-dic)
-se recorrieron el 22-dic. El cierre formal de O2 espera la confirmación del
-propietario, que además tiene tres comprobaciones pendientes:
+se recorrieron el 22-dic y ese día el propietario confirmó el cierre formal de O2.
+Le quedan tres comprobaciones de seguimiento:
 
 - desactivar Development en la integración Supabase ↔ Vercel, para que las
   credenciales no vuelvan (O2T-14);

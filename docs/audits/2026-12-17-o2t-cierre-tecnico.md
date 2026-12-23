@@ -1,6 +1,6 @@
 # O2-T — Evidencia y registro de hallazgos (17 dic 2026)
 
-Evidencia consolidada del [plan O2-T](../exec-plans/active/2026-12-17-o2t-cierre-tecnico.md).
+Evidencia consolidada del [plan O2-T](../exec-plans/completed/2026-12-17-o2t-cierre-tecnico.md).
 El plan conserva el detalle por lote y la tabla de control; este informe
 registra los hallazgos con su disposición. Candidato: `main` = `6e34fb5` (#309).
 Todas las verificaciones fueron de solo lectura salvo la sincronización de
@@ -183,7 +183,7 @@ bloquee las llamadas de `pg_net`.
 
 ## Recorrido de tareas T01–T15 (22-dic)
 
-Recorrido de la [definición de tareas](../exec-plans/active/2026-12-17-o2t-cierre-tecnico.md#definición-de-tareas)
+Recorrido de la [definición de tareas](../exec-plans/completed/2026-12-17-o2t-cierre-tecnico.md#definición-de-tareas)
 con la evidencia ya registrada en este informe y en el plan.
 
 | Tarea   | Resultado | Evidencia y reserva                                                                                                                                                        |

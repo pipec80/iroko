@@ -2,8 +2,8 @@
 
 ## Estado — 2026-12-22
 
-O2-T está cerrado en lo técnico y el propietario cerró la QA humana general. Falta
-su confirmación del cierre formal de O2; el paso a O3 está autorizado. En Mercado
+O2 está cerrado formalmente: el propietario cerró la QA humana general y confirmó el
+cierre el 22 de diciembre. El paso a O3 está autorizado. En Mercado
 Pago están publicadas la compra sandbox y la gestión de la suscripción. El detalle y
 lo que falta probar están en el [estado actual](docs/current-state.md).
 
