@@ -79,7 +79,7 @@ facturación publicada con una sesión real, la cancelación en `www`, la renova
 El 21-dic `main` estaba en `7040ed0` con Next.js 16.5.3. Los lotes técnicos 0–7 del
 [plan O2-T](exec-plans/completed/2026-12-17-o2t-cierre-tecnico.md) están cerrados
 y `staging` quedó sincronizada con `main`. Al 22-dic `main` está en
-`fd89dc9` (#340), `staging` queda un commit atrás (solo herramientas de desarrollo) y
+`fd89dc9` (#340), `staging` tiene el mismo código y
 Supabase Cloud tiene las 211 migraciones del repo, hasta `20261222200000`. Se publicaron en Cloud la
 plantilla de cambio de email y el correo OTP solo con código. Se corrigieron:
 
