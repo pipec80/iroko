@@ -77,20 +77,23 @@ facturación publicada con una sesión real, la cancelación en `www`, la renova
 ## Cierre técnico O2-T — 2026-12-21
 
 El 21-dic `main` estaba en `7040ed0` con Next.js 16.5.3. Los lotes técnicos 0–7 del
-[plan O2-T](exec-plans/active/2026-12-17-o2t-cierre-tecnico.md) están cerrados
-y `staging` quedó sincronizada con `main`. Al 22-dic (`381ae70`) `staging` tiene el
-mismo contenido que `main` y Supabase Cloud las 211 migraciones del repo, hasta
-`20261222200000`. Se publicaron en Cloud la
+[plan O2-T](exec-plans/completed/2026-12-17-o2t-cierre-tecnico.md) están cerrados
+y `staging` quedó sincronizada con `main`. Al 22-dic `main` está en
+`fd89dc9` (#340), `staging` tiene el mismo código y
+Supabase Cloud tiene las 211 migraciones del repo, hasta `20261222200000`. Se publicaron en Cloud la
 plantilla de cambio de email y el correo OTP solo con código. Se corrigieron:
 
+- O2T-05: los eventos de Sentry de Production llevan su release;
 - O2T-07: analytics apagado fuera de Vercel;
 - O2T-10: textos del correo de cambio de email;
+- O2T-14: siete credenciales de Supabase retiradas del entorno Development de Vercel;
 - O2T-19: bienvenida idempotente;
 - O2T-21: rutas desconocidas responden 404;
 - O2T-22: cookies de sesión `Secure` en Vercel;
 - O2T-23: el correo OTP ya no trae un enlace roto.
 
-Evidencia: PR #323 a #329. `pnpm lint` no deja advertencias. La
+Evidencia: PR #323 a #329. Los PR #339 y #340 corrigen avisos de seguridad de
+dependencias; no quedan alertas de Dependabot abiertas. `pnpm lint` no deja advertencias. La
 [auditoría O2-T](audits/2026-12-17-o2t-cierre-tecnico.md) recoge la evidencia
 por lote. La [matriz de capacidades de auth](architecture/system-overview.md#authentication-capability-profiles)
 separa el perfil local del de Cloud Free.
@@ -106,13 +109,17 @@ correo, invitaciones, roles y compra sandbox. No hay resultado por escenario. El
 recoge su autorización para pasar a O3 y deja las pruebas integrales de API keys,
 webhooks salientes y capacidades por plan para la regresión final posterior a O3.
 
-Pendiente antes del cierre formal de O2:
+Los [criterios del plan](audits/2026-12-17-o2t-cierre-tecnico.md#recorrido-de-tareas-t01t15-22-dic)
+se recorrieron el 22-dic y ese día el propietario confirmó el cierre formal de O2.
+Le quedan tres comprobaciones de seguimiento:
 
-- decisiones O2T-14 y O2T-20;
-- recorrer los criterios de aceptación del plan.
+- desactivar Development en la integración Supabase ↔ Vercel, para que las
+  credenciales no vuelvan (O2T-14);
+- ver el consumo de Fluid Active CPU tras bajar el monitor de Sentry a 300 s (O2T-20);
+- ver `Secure` en la cookie de sesión de Production, aún `[NO VERIFICADO]` (O2T-22).
 
-`Secure` en Production y los eventos de Sentry con release (O2T-05) siguen
-`[NO VERIFICADO]`.
+El [estatus final](https://docs.google.com/document/d/1OewKo-uMTxa9O5Yug6fZH5KUVbKApNkh4OWdkvwJ-xY/edit)
+por frente está en la sección 14 del documento 00.
 
 ## Storage en QA local — 2026-12-14
 
