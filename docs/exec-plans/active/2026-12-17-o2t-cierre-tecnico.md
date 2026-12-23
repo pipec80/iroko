@@ -1,6 +1,6 @@
 # O2-T — Cierre técnico autónomo previo a aceptación funcional
 
-Estado: **revisión 3 (ajustes de continuación aprobados 17-dic); lotes 0–7 cerrados y QA humana general cerrada por el propietario el 22-dic; falta el cierre formal**. Fecha: 2026-12-17.
+Estado: **revisión 3 (ajustes de continuación aprobados 17-dic); lotes 0–7 cerrados y QA humana general cerrada por el propietario el 22-dic; criterios recorridos; falta su confirmación del cierre formal**. Fecha: 2026-12-17.
 
 ## Objetivo
 
@@ -436,7 +436,7 @@ Acciones derivadas (no ejecutadas):
 | 4    | Cerrado | Sin registrar                                        | Headers de Production sin hallazgos; soft-404 (#326), cookies `Secure` (#327); O2T-15 benigno                                                                                                                                                                        |
 | 5    | Cerrado | Sin registrar                                        | PSI con 3 corridas: O2T-16 no se reproduce, O2T-17 intencional, LCP del banner → O3                                                                                                                                                                                  |
 | 6    | Cerrado | Sin registrar                                        | CI E2E/axe en verde; barrido local de 192 cargas sin hallazgos                                                                                                                                                                                                       |
-| 7    | Cerrado | Sin registrar                                        | Fusionados #311, #312, #314 y #323–#329                                                                                                                                                                                                                              |
+| 7    | Cerrado | Sin registrar                                        | Fusionados #311, #312, #314 y #323–#329; #339 y #340 (dependencias)                                                                                                                                                                                                  |
 
 ## Estado y punto de reanudación (17-dic, cierre de jornada)
 
@@ -467,12 +467,14 @@ Drive: pestaña «O2-T estado» de la planilla «Iroko · QA local».
 - Evidencia pendiente tras el deploy: 1 h sin 429 del worker (O2T-04),
   eventos de Sentry con release (O2T-05) e IROKO-5 sin eventos (O2T-06).
 
-### Pendiente de decisión del propietario
+### Pendiente del propietario
 
-- O2T-14: credenciales de Supabase Cloud legibles en el entorno Development
-  de Vercel (quitar o marcar sensibles).
-- O2T-20: revisar en el dashboard de Vercel qué ruta consume la Fluid
-  Active CPU (75 % del plan Hobby).
+- O2T-14: desactivar Development en la integración Supabase ↔ Vercel. Las siete
+  credenciales se borraron el 22-dic con su autorización y pueden volver si la
+  integración sigue activa en ese entorno.
+- O2T-20: ver Usage → Fluid Active CPU en Vercel. El 22-dic autorizó bajar el
+  monitor de Sentry de 60 a 300 s.
+- O2T-22: ver `Secure` en la cookie `sb-` con sesión iniciada en Production.
 - Confirmación visual de O2T-13: `preview.chelipe.com/es/login` debe mostrar
   solo correo + «Continuar».
 - O2T-09 verificado por el propietario (21-dic): Google entra a la cuenta
@@ -483,16 +485,17 @@ Drive: pestaña «O2-T estado» de la planilla «Iroko · QA local».
 Lista operativa acordada con el propietario. No sustituye la revisión de los
 criterios de aceptación de este plan, que se recorre ítem por ítem al final.
 
-- [ ] Revisar consumo de Vercel por ruta (O2T-20): el propietario lo consulta
-      en el dashboard (MCP 403); el agente interpreta y corrige la ruta.
-- [ ] Parcial. Verificar O2T-04, O2T-05 y O2T-06 después del deploy. 18-dic: O2T-04
-      verificado (6 h, 360 × 200, 0 × 429). O2T-05 sin evento de Vercel aún
-      (el único en 24 h es `ci-smoke`, build local sin SHA, esperado).
+- [ ] Parcial. Revisar consumo de Vercel por ruta (O2T-20): el propietario lo
+      consulta en el dashboard (MCP 403). 22-dic: monitor de Sentry de 60 a 300 s.
+- [x] Verificar O2T-04, O2T-05 y O2T-06 después del deploy. 18-dic: O2T-04
+      verificado (6 h, 360 × 200, 0 × 429). O2T-05 verificado el 22-dic: dos
+      eventos de Production (IROKO-V) llevan la release `67c8f14`.
       O2T-06 verificado: `staging` sincronizada (`86664be`) y visita real a
       `preview.chelipe.com/es/login` sin eventos nuevos en IROKO-5. O2T-13
       verificado por el propietario: el login de Preview muestra solo correo
       y «Continuar».
-- [ ] O2T-14: comprobar dependencias, decisión del propietario y ejecución.
+- [ ] Parcial. O2T-14: siete credenciales borradas de Development el 22-dic con
+      autorización del propietario; falta ajustar la integración de Supabase.
 - [x] PR B: bienvenida Google (O2T-19), FIX-11 (O2T-10) y PostHog (O2T-07).
       PR #325 mergeado 21-dic; migración `20261221120000` y plantilla de
       cambio de email publicadas en Cloud (`db push` y `config push` autorizados).
@@ -508,11 +511,12 @@ criterios de aceptación de este plan, que se recorre ítem por ítem al final.
       `main` `7040ed0` (Next 16.5.3, #323–#329), paridad completa hasta
       `20261221120000`, `staging` sincronizada con `main`. Correo OTP solo con
       código (#328, O2T-23) y lint sin advertencias (#329).
-- [ ] Parcial. Documentación: repo (`current-state.md`, auditoría, consumo por lote,
+- [x] Documentación: repo (`current-state.md`, auditoría, consumo por lote,
       riesgos residuales), Drive y Linear (con autorización). 21-dic: auditoría,
       matriz de capacidades de auth (`system-overview.md`) y hoja de Drive
       actualizadas; Linear sin issues de O2. 22-dic: Mercado Pago y suscripciones
-      en el repo (#333, #336), la hoja y los registros de Drive 00, 02 y 08.
+      en el repo (#333, #336, #339), la hoja y los registros de Drive 00, 02 y 08.
+      El estatus final está en la sección 14 del documento 00.
 - [x] Reset de Supabase Cloud antes de la QA humana (pedido por el
       propietario el 18-dic; motivo confirmado y ejecución autorizada el 21-dic:
       pasada limpia en Vercel y Supabase Cloud, incluida la compra sandbox de
@@ -524,10 +528,11 @@ criterios de aceptación de este plan, que se recorre ítem por ítem al final.
 - [x] Una única pasada de QA humana. El propietario la dio por cerrada el 22-dic:
       contraseña, correo, invitaciones, roles y compra sandbox. Sin resultado por
       escenario; no equivale a un aprobado individual de cada uno.
-- [ ] Recorrer los criterios de aceptación del plan ítem por ítem.
+- [x] Recorrer los criterios de aceptación del plan ítem por ítem: ver
+      [T01–T15](../../audits/2026-12-17-o2t-cierre-tecnico.md#recorrido-de-tareas-t01t15-22-dic).
 - [ ] Cerrar formalmente O2. El registro operativo 02 recoge el 22-dic la
-      autorización del propietario para pasar a O3; faltan O2T-14, O2T-20 y el
-      recorrido de criterios.
+      autorización del propietario para pasar a O3; falta su confirmación
+      explícita del cierre. O2T-14, O2T-20 y O2T-22 quedan como seguimiento.
 
 Riesgos residuales a registrar al cierre: H14 opción C (entrega autenticada de
 webhooks, requisito antes del primer endpoint real), O2T-03 (opcional), O2T-08
@@ -631,10 +636,10 @@ la evidencia técnica.
 
 ## Decisiones abiertas
 
-- O2T-14: confirmar el alcance de la retirada una vez identificados los
-  consumidores.
-- O2T-20: frecuencia del monitor de uptime de Sentry y consumo de CPU en Vercel.
+Ninguna. El cierre formal de O2 espera la confirmación del propietario.
 
-Resueltas: O2T-13 (Preview muestra solo correo y Continuar, verificado el 18-dic),
+Resueltas: O2T-14 (credenciales retiradas de Development, 22-dic), O2T-20 (monitor
+de Sentry a 300 s, 22-dic), C3 (ZAP, Browser Mode, fast-check y Stryker a O3/O4),
+O2T-13 (Preview muestra solo correo y Continuar, verificado el 18-dic),
 O2T-09 (Google entra a la cuenta existente, verificado el 21-dic), O2T-19 (bienvenida uniforme e idempotente), O2T-17 (respetar
 `noindex`), O2T-06 (sin `unsafe-eval`), selección de modelos.
