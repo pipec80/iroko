@@ -1,8 +1,8 @@
 # Execution Plan Lifecycle
 
-[O2-T — cierre técnico previo a aceptación funcional, 17 dic](active/2026-12-17-o2t-cierre-tecnico.md).
+[O2-T — cierre técnico previo a aceptación funcional, 17 dic](completed/2026-12-17-o2t-cierre-tecnico.md).
 Único plan de O2-T: lotes con punto de control, solo lectura sobre Cloud salvo
-autorización. No inicia O3. Revisión 3: lotes técnicos cerrados e integrados el 21-dic; reset de Cloud hecho y QA humana general cerrada por el propietario el 22-dic; falta el cierre formal.
+autorización. No inicia O3. Revisión 3: lotes técnicos cerrados e integrados el 21-dic; reset de Cloud hecho y QA humana general cerrada por el propietario el 22-dic, que ese día confirmó el cierre formal de O2.
 
 [Remediación PostgreSQL y Supabase del 27 de noviembre](active/2026-11-27-remediacion-postgresql-supabase.md).
 Correcciones entregadas en local y Cloud. El plan conserva la cobertura residual
