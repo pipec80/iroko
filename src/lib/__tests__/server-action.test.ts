@@ -1,3 +1,4 @@
+import { notFound, redirect } from 'next/navigation';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -48,24 +49,14 @@ describe('withServerAction', () => {
   });
 
   it('re-throws Next.js redirect errors WITHOUT sending to Sentry', async () => {
-    const redirectErr = Object.assign(new Error('redirect'), {
-      digest: 'NEXT_REDIRECT:replace:/es/dashboard',
-    });
-    const wrapped = withServerAction(async () => {
-      throw redirectErr;
-    });
-    await expect(wrapped()).rejects.toThrow('redirect');
+    const wrapped = withServerAction(async () => redirect('/es/dashboard'));
+    await expect(wrapped()).rejects.toThrow('NEXT_REDIRECT');
     expect(mocks.withScope).not.toHaveBeenCalled();
   });
 
   it('re-throws Next.js notFound errors WITHOUT sending to Sentry', async () => {
-    const notFoundErr = Object.assign(new Error('not found'), {
-      digest: 'NEXT_NOT_FOUND',
-    });
-    const wrapped = withServerAction(async () => {
-      throw notFoundErr;
-    });
-    await expect(wrapped()).rejects.toThrow();
+    const wrapped = withServerAction(async () => notFound());
+    await expect(wrapped()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
     expect(mocks.withScope).not.toHaveBeenCalled();
   });
 

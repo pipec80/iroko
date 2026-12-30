@@ -1,5 +1,10 @@
 # Iroko Engineering Documentation
 
+[Estado de O3 · Perfeccionamiento de Next.js](current-state.md#o3--perfeccionamiento-de-nextjs--2026-12-23)
+resume las correcciones verificadas, las cifras de validación y el orden de trabajo pendiente.
+El [plan de ejecución](exec-plans/active/2026-12-23-o3-nextjs-remediation.md)
+conserva la evidencia y las verificaciones por ID.
+
 [Configuración y QA de acceso de Iroko](history/ContinuidadSupabase/06-configuracion-y-qa-acceso.md)
 reúne los perfiles de contraseña, MFA, OTP y enlace por correo, y el recorrido local de SAML.
 

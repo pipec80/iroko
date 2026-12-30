@@ -1,7 +1,12 @@
 import * as Sentry from '@sentry/nextjs';
 import { z } from 'zod';
 
-import { shouldFilterClientEvent } from '@/lib/sentry-filters';
+import {
+  sanitizeSentryErrorUrls,
+  sentryDataCollection,
+  shouldFilterClientEvent,
+} from '@/lib/sentry-filters';
+import { sentryTraceOriginTargets } from '@/lib/sentry-trace-targets';
 
 // Zod 4 probes `new Function` to enable its JIT; our CSP has no unsafe-eval,
 // so every probe raised a CSP violation report (O2T-06). Never relax the CSP.
@@ -10,6 +15,7 @@ z.config({ jitless: true });
 if (process.env.NEXT_PUBLIC_LOCAL_VALIDATION !== 'true') {
   Sentry.init({
     dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+    dataCollection: sentryDataCollection,
 
     // Separa production / preview / development en issues y alertas.
     // Fallback 'local' (no NODE_ENV): los builds de producción locales (E2E de
@@ -22,9 +28,11 @@ if (process.env.NEXT_PUBLIC_LOCAL_VALIDATION !== 'true') {
 
     tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
 
-    // Same-origin paths match whatever host serves the app (canonical domain,
-    // legacy alias or preview), so no deployment hostname is hardcoded here.
-    tracePropagationTargets: ['localhost', /^\/(?!\/)/, /^https:\/\/[^/]+\.supabase\.co/],
+    // Sentry tests pathnames only for same-origin browser requests.
+    tracePropagationTargets: [
+      /^\/(?!\/)/,
+      ...sentryTraceOriginTargets(process.env.NEXT_PUBLIC_SUPABASE_URL),
+    ],
 
     // GDPR: mask all inputs and text in Session Replay
     replaysSessionSampleRate: 0.05,
@@ -38,7 +46,7 @@ if (process.env.NEXT_PUBLIC_LOCAL_VALIDATION !== 'true') {
 
     // Drop noise: network errors and chunk load failures are not actionable
     beforeSend(event) {
-      return shouldFilterClientEvent(event) ? null : event;
+      return shouldFilterClientEvent(event) ? null : sanitizeSentryErrorUrls(event);
     },
 
     debug: false,

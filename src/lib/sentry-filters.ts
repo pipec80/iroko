@@ -12,6 +12,58 @@ const NOISE_PATTERNS = /ChunkLoadError|Loading chunk|NetworkError/;
 const NEXT_PRERENDER_INTERRUPT_PATTERNS =
   /During prerendering, `cookies\(\)` rejects|HangingPromiseRejectionError/;
 
+// In SDK 10 a dataCollection object opts into broader defaults. Explicitly
+// keep identity, bodies and other payload data out when disabling URL queries.
+export const sentryDataCollection = {
+  userInfo: false,
+  cookies: false,
+  httpHeaders: false,
+  httpBodies: [],
+  urlQueryParams: false,
+  graphQL: { document: true, variables: false },
+  genAI: { inputs: false, outputs: false },
+  databaseQueryData: false,
+  stackFrameVariables: false,
+  frameContextLines: 7,
+};
+
+function urlWithoutParameters(value: string): string {
+  return value.split(/[?#]/, 1)[0] ?? '';
+}
+
+/** Keeps diagnostic paths while removing query/fragment values from error metadata. */
+export function sanitizeSentryErrorUrls(event: ErrorEvent): ErrorEvent {
+  const sanitized = { ...event };
+  if (event.request) {
+    const request = { ...event.request };
+    delete request.query_string;
+    if (request.url) request.url = urlWithoutParameters(request.url);
+    if (request.headers) {
+      const headers = { ...request.headers };
+      for (const name of Object.keys(headers)) {
+        const value = headers[name];
+        if (value !== undefined && /^(?:referer|referrer)$/i.test(name)) {
+          headers[name] = urlWithoutParameters(value);
+        }
+      }
+      request.headers = headers;
+    }
+    sanitized.request = request;
+  }
+  if (event.breadcrumbs) {
+    sanitized.breadcrumbs = event.breadcrumbs.map((breadcrumb) => {
+      if (!breadcrumb.data) return breadcrumb;
+      const data = { ...breadcrumb.data };
+      for (const key of ['from', 'to', 'url']) {
+        const value: unknown = data[key];
+        if (typeof value === 'string') data[key] = urlWithoutParameters(value);
+      }
+      return { ...breadcrumb, data };
+    });
+  }
+  return sanitized;
+}
+
 function eventMessage(event: ErrorEvent): string {
   return event.exception?.values?.[0]?.value ?? '';
 }

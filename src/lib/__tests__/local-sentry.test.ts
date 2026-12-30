@@ -8,6 +8,7 @@ const sentry = vi.hoisted(() => ({
   captureRouterTransitionStart: vi.fn(),
 }));
 vi.mock('@sentry/nextjs', () => sentry);
+vi.mock('@sentry/nextjs/config', () => ({ withSentryConfig: sentry.withSentryConfig }));
 vi.mock('@next/bundle-analyzer', () => ({ default: () => (config: unknown) => config }));
 vi.mock('next-intl/plugin', () => ({ default: () => (config: unknown) => config }));
 

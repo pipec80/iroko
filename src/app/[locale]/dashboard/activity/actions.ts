@@ -1,6 +1,6 @@
 'use server';
 
-import { getActiveAccountId } from '@/lib/active-account';
+import { readActiveAccountId } from '@/lib/active-account';
 import { logger } from '@/lib/logger';
 import { withServerAction } from '@/lib/server-action';
 import { createClient } from '@/lib/supabase/server';
@@ -42,7 +42,8 @@ export const getAccountAuditLogs = withServerAction(async function getAccountAud
     return { data: null, error: 'validation_error' };
   }
 
-  const accountId = await getActiveAccountId();
+  const { accountId, failed } = await readActiveAccountId();
+  if (failed) return { data: null, error: 'fetch_failed' };
   if (!accountId) return { data: null, error: 'no_account' };
 
   const { limit, cursor, action, resourceType } = parsed.data;
@@ -62,7 +63,10 @@ export const getAccountAuditLogs = withServerAction(async function getAccountAud
       { action: 'audit_log.list', code: error.code, message: error.message },
       'get_account_audit_logs failed',
     );
-    return { data: null, error: error.message ?? 'fetch_failed' };
+    return {
+      data: null,
+      error: error.message === 'not_authorized' ? 'not_authorized' : 'fetch_failed',
+    };
   }
 
   const entries: AuditLogEntry[] = (data ?? []).map((row) => ({

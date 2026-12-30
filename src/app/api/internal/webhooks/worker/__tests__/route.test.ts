@@ -54,6 +54,17 @@ describe('internal webhook worker route', () => {
     expect((await POST(request({ url: 'https://private.internal' }))).status).toBe(400);
     expect(mocks.run).not.toHaveBeenCalled();
   });
+  it('rejects an oversized wakeup body before running the worker', async () => {
+    const oversized = new Request('https://iroko.test/api/internal/webhooks/worker', {
+      method: 'POST',
+      body: '{}'.padEnd(4097),
+      headers: { authorization: 'Bearer ' + mocks.env.WEBHOOK_WORKER_SECRET },
+    });
+    const response = await POST(oversized);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'invalid_body' });
+    expect(mocks.run).not.toHaveBeenCalled();
+  });
   it('returns counts only after an authenticated empty wakeup', async () => {
     const response = await POST(request());
     expect(response.status).toBe(200);

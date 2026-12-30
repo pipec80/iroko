@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { env } from '@/env';
 import { supabaseCookieOptions } from '@/lib/supabase/cookie-options';
 import { captureServer } from '@/lib/analytics/server';
+import { ACCOUNT_SESSION_RECOVERY_PATH, refreshAccountSession } from '@/lib/auth/account-session';
 import { logger } from '@/lib/logger';
 import { notify } from '@/lib/notifications';
 import { invitationReturn } from '@/lib/auth/invitation-return';
@@ -106,18 +107,7 @@ export async function GET(
     );
   }
 
-  // El RPC dejó el team como cuenta activa en profiles, pero el JWT actual
-  // todavía trae la anterior: sin este refresh el usuario aterriza en el
-  // dashboard de su cuenta previa y tendría que recargar para ver el team.
-  const { error: refreshError } = await supabase.auth.refreshSession();
-  if (refreshError) {
-    // No es bloqueante: la membresía ya existe y el proxy refresca la sesión
-    // en la siguiente navegación. Solo se retrasa el cambio de contexto.
-    logger.warn(
-      { userId: user.id, action: 'accept_invitation.refresh', code: refreshError.code },
-      refreshError.message,
-    );
-  }
+  const session = await refreshAccountSession(supabase.auth);
 
   logger.info({ userId: user.id, action: 'accept_invitation' }, 'Invitation accepted');
   try {
@@ -142,5 +132,10 @@ export async function GET(
     });
   }
 
-  return response;
+  return session === 'ready' ? response : (
+      redirectPreservingSession(
+        response,
+        `${env.SITE_URL}/${locale}${ACCOUNT_SESSION_RECOVERY_PATH}`,
+      )
+    );
 }

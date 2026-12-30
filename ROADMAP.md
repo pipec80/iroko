@@ -1,5 +1,13 @@
 # Iroko MVP Freeze Roadmap
 
+## O3 en ejecución — 2026-12-23
+
+El candidato de Next.js tiene correcciones locales verificadas, incluida la
+admisión de Contacto. La siguiente prioridad es la verificación de acceso y
+Realtime, seguida por las mediciones de rendimiento y la integración del
+candidato en CI y Preview.
+[Estado de O3](docs/current-state.md#o3--perfeccionamiento-de-nextjs--2026-12-23)
+
 ## Estado — 2026-12-22
 
 O2 está cerrado formalmente: el propietario cerró la QA humana general y confirmó el

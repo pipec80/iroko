@@ -185,6 +185,22 @@ describe('startImpersonation', () => {
     expect(mocks.verifyOtp).toHaveBeenCalledWith({ type: 'magiclink', token_hash: 'target-token' });
     expect(mocks.redirect).toHaveBeenCalled();
   });
+  it('closes the new row before swapping identities when the return cookie exceeds the header budget', async () => {
+    mocks.getSession.mockResolvedValue({
+      data: { session: { ...adminSession, access_token: 'fixture'.repeat(600) } },
+      error: null,
+    });
+
+    expect((await startImpersonation(TARGET, 'support ticket')).error).toBe('start_failed');
+    expect(mocks.cookieSet.mock.calls).toHaveLength(0);
+    expect(mocks.generateLink).not.toHaveBeenCalled();
+    expect(mocks.verifyOtp).not.toHaveBeenCalled();
+    expect(mocks.rpc).toHaveBeenCalledWith('end_impersonation_session', {
+      p_session_id: SESSION,
+      p_reason: 'manual',
+    });
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
   it.each(['lookup', 'link', 'throw'])('compensates the opened row on %s failure', async (kind) => {
     if (kind === 'lookup')
       mocks.getUserById.mockResolvedValue({ data: { user: null }, error: null });

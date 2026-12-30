@@ -44,13 +44,13 @@ export function WebhooksTab() {
   const [formError, setFormError] = useState(false);
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
 
-  const { data: entitlements } = useOrgEntitlements();
+  const { data: entitlements, isError: entitlementsError } = useOrgEntitlements();
 
   const { data, isPending, error } = useQuery({
     queryKey: ENDPOINTS_KEY,
     enabled: !!scope,
     queryFn: async () => {
-      const result = await listWebhookEndpoints();
+      const result = await listWebhookEndpoints(scope?.accountId ?? '');
       if (result.error || !result.data) throw new Error(result.error ?? 'fetch_failed');
       return result.data;
     },
@@ -59,7 +59,7 @@ export function WebhooksTab() {
 
   const create = useMutation({
     mutationFn: async () => {
-      const result = await createWebhookEndpoint({
+      const result = await createWebhookEndpoint(scope?.accountId ?? '', {
         url,
         description: description || undefined,
         events,
@@ -129,6 +129,11 @@ export function WebhooksTab() {
       )}
 
       <div className="card space-y-5 p-6">
+        {entitlementsError && (
+          <p role="status" className="text-muted-foreground text-[13px]">
+            {t('entitlements_error')}
+          </p>
+        )}
         <div className="space-y-1">
           <h2 className="text-foreground text-[14px] font-semibold">{t('webhooks_title')}</h2>
           <p className="text-muted-foreground text-[12px]">{t('webhooks_lead')}</p>
@@ -199,7 +204,7 @@ export function WebhooksTab() {
 
           <button
             type="submit"
-            disabled={create.isPending}
+            disabled={!entitlements || create.isPending}
             className="rounded-lg px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
             style={{ background: 'var(--color-cobalt)' }}>
             {t('webhooks_create_btn')}
@@ -367,7 +372,7 @@ function DeliveriesTable({ endpointId }: { endpointId: string }) {
       queryKey: [...queryKey, endpointId],
       enabled: !!scope,
       queryFn: async ({ pageParam }) => {
-        const result = await listWebhookDeliveries({
+        const result = await listWebhookDeliveries(scope?.accountId ?? '', {
           endpointId,
           cursor: pageParam ?? undefined,
         });

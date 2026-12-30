@@ -38,15 +38,30 @@ describe('getOrgLogo', () => {
       data: [{ account_id: 'acc-1', logo_url: 'org-assets/acc-1/logo.png' }],
       error: null,
     });
-    const res = await getOrgLogo();
+    const res = await getOrgLogo('acc-1');
     expect(res.data?.logoUrl).toBe('org-assets/acc-1/logo.png');
   });
 
   it('should return an error when there is no active account', async () => {
     mocks.getActiveAccountId.mockResolvedValue(null);
-    const res = await getOrgLogo();
+    const res = await getOrgLogo('acc-1');
     expect(res.data).toBeNull();
     expect(res.error).toBe('no_active_account');
+  });
+
+  it('does not read the logo for a different active account', async () => {
+    mocks.getActiveAccountId.mockResolvedValue('acc-2');
+    await expect(getOrgLogo('acc-1')).resolves.toEqual({ data: null, error: 'fetch_failed' });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes an absent membership from an account with no logo', async () => {
+    mocks.getActiveAccountId.mockResolvedValue('acc-1');
+    mocks.rpc
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [{ account_id: 'acc-1', logo_url: null }], error: null });
+    await expect(getOrgLogo('acc-1')).resolves.toEqual({ data: null, error: 'not_found' });
+    await expect(getOrgLogo('acc-1')).resolves.toEqual({ data: { logoUrl: null } });
   });
 });
 
@@ -84,8 +99,18 @@ describe('updateOrgLogo', () => {
       value: async () => Uint8Array.from(contents).buffer,
     });
     fd.set('logo', file);
+    fd.set('accountId', 'acc-1');
     return fd;
   }
+
+  it('rejects a logo selected for a different account before uploading', async () => {
+    mocks.getActiveAccountId.mockResolvedValue('acc-2');
+    mocks.storageUpload.mockResolvedValue({ error: null });
+    mocks.rpc.mockResolvedValue({ error: null });
+    expect(await updateOrgLogo({}, makeLogoForm())).toEqual({ error: 'update_failed' });
+    expect(mocks.storageUpload).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
 
   it('rejects declared PNG bytes that are not an image', async () => {
     mocks.getActiveAccountId.mockResolvedValue('acc-1');
@@ -251,10 +276,16 @@ describe('updateOrgLogo', () => {
 describe('removeOrgLogo', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('rejects removing a logo when the form account is no longer active', async () => {
+    mocks.getActiveAccountId.mockResolvedValue('acc-2');
+    expect(await removeOrgLogo('acc-1')).toEqual({ error: 'update_failed' });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
   it('should clear the logo path', async () => {
     mocks.getActiveAccountId.mockResolvedValue('acc-1');
     mocks.rpc.mockResolvedValue({ error: null });
-    const res = await removeOrgLogo();
+    const res = await removeOrgLogo('acc-1');
     expect(mocks.rpc).toHaveBeenCalledWith('set_account_logo', {
       p_account_id: 'acc-1',
     });

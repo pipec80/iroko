@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { sendNotificationEmail } = vi.hoisted(() => ({ sendNotificationEmail: vi.fn() }));
+const { sendNotificationEmail, admitContactSubmission } = vi.hoisted(() => ({
+  sendNotificationEmail: vi.fn(),
+  admitContactSubmission: vi.fn(),
+}));
 vi.mock('@/lib/email', () => ({ sendNotificationEmail }));
+vi.mock('@/lib/contact/admission', () => ({ admitContactSubmission }));
 
 vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -27,6 +31,8 @@ function formData(fields: Record<string, string>): FormData {
 describe('submitContactForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sendNotificationEmail.mockResolvedValue(undefined);
+    admitContactSubmission.mockResolvedValue('allowed');
   });
 
   it('sends a notification email to the support address and returns success', async () => {
@@ -41,6 +47,7 @@ describe('submitContactForm', () => {
     );
 
     expect(result).toEqual({ success: true });
+    expect(admitContactSubmission).toHaveBeenCalledBefore(sendNotificationEmail);
     expect(sendNotificationEmail).toHaveBeenCalledWith(
       'support@example.com',
       expect.objectContaining({
@@ -57,7 +64,22 @@ describe('submitContactForm', () => {
       formData({ name: '', email: 'ada@example.com', message: 'Hola' }),
     );
 
-    expect(result.error).toBe('name_required');
+    expect(result.fieldErrors).toEqual({ name: ['name_required'] });
+    expect(admitContactSubmission).not.toHaveBeenCalled();
+    expect(sendNotificationEmail).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['limited', 'rate_limited'],
+    ['unavailable', 'send_failed'],
+  ])('does not send when admission is %s', async (decision, error) => {
+    admitContactSubmission.mockResolvedValue(decision);
+    const result = await submitContactForm(
+      {},
+      formData({ name: 'Ada', email: 'ada@example.com', message: 'Hola' }),
+    );
+
+    expect(result).toEqual({ error });
     expect(sendNotificationEmail).not.toHaveBeenCalled();
   });
 
@@ -67,7 +89,7 @@ describe('submitContactForm', () => {
       formData({ name: 'Ada', email: 'not-an-email', message: 'Hola' }),
     );
 
-    expect(result.error).toBe('invalid_email_format');
+    expect(result.fieldErrors).toEqual({ email: ['invalid_email_format'] });
   });
 
   it('returns send_failed and logs a warning when the email provider throws', async () => {

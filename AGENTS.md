@@ -239,7 +239,11 @@ files and historical previews are not authoritative.
 ## Testing
 
 - Vitest config: `vitest.config.ts` — jsdom environment, globals enabled, setup in `src/test/setup.ts`
-- Playwright config: `playwright.config.ts` — tests in `src/test/e2e/`, auto-starts dev server on port 3000
+- Playwright config: `playwright.config.ts` — tests in `src/test/e2e/`. By default,
+  builds and starts a production-mode server on port 3000. An occupied port fails
+  the run. For a resource-constrained local run, use `pnpm test:e2e --workers=1`.
+  An explicit `PLAYWRIGHT_BASE_URL` skips startup and uses the configured destination
+  under the existing environment and fixture guards.
 - Path alias `@` maps to `src/` in both test configs
 - **Test roadmap: `TESTING-PLAN.md`** — per-folder inventory of what needs tests, priorities (P0-P2), conventions (mock patterns, assertion rules), and phase prompts. Read it before writing or modifying tests.
 
@@ -272,3 +276,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

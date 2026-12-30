@@ -227,6 +227,36 @@ describe('updateSession', () => {
   });
 
   describe('refreshed response cookies', () => {
+    it('redirects an expired dashboard form to the GET cleanup handler', async () => {
+      mocks.getClaims.mockImplementation(async () => {
+        mocks.writeCookies?.(
+          [{ name: 'audit-session', value: 'refreshed', options: { path: '/', httpOnly: true } }],
+          { 'Cache-Control': 'private, no-store' },
+        );
+        return {
+          data: {
+            claims: {
+              sub: 'user',
+              app_metadata: { impersonation_expires_at: '2000-01-01T00:00:00Z' },
+            },
+          },
+        };
+      });
+      const request = new NextRequest('http://localhost:3000/es/dashboard/account', {
+        method: 'POST',
+        body: 'fixture',
+      });
+
+      const response = await updateSession(request);
+
+      expect(response.status).toBe(303);
+      expect(response.headers.get('location')).toBe(
+        'http://localhost:3000/api/impersonation/expire?returnTo=%2Fes%2Fdashboard%2Faccount',
+      );
+      expect(response.cookies.get('audit-session')?.value).toBe('refreshed');
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+    });
+
     it.each([
       ['/es/dashboard', null],
       ['/es/dashboard', { sub: 'user', aal: 'aal1', app_metadata: { mfa_enrolled: true } }],

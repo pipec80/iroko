@@ -14,7 +14,7 @@ import {
   readEmailOtpContext,
   writeEmailOtpContext,
 } from '@/lib/auth/email-otp-context';
-import { safeRedirectPath } from '@/lib/auth/safe-redirect';
+import { dashboardLoginReturn, safeRedirectPath } from '@/lib/auth/safe-redirect';
 import { scheduleWelcomeEmail } from '@/lib/auth/welcome-email';
 import { logger } from '@/lib/logger';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -388,13 +388,14 @@ export async function magicLinkAction(
 
   const captchaToken = formData.get('captchaToken') as string | undefined;
   const locale = await getLocale();
-  const invite = invitationReturn(formData.get('next'), locale);
+  const requestedNext = formData.get('next');
+  const invite = invitationReturn(requestedNext, locale);
   const next = invite ? encodeURIComponent(invite) : `/${locale}/dashboard`;
   if (otpEnabled) {
     await writeEmailOtpContext('login', {
       email: parsed.data.email,
       locale,
-      next: invite ?? `/${locale}/dashboard`,
+      next: invite ?? dashboardLoginReturn(requestedNext, locale) ?? `/${locale}/dashboard`,
     });
   }
   const recipient = await lookupEmailAuthState(parsed.data.email);
@@ -688,13 +689,17 @@ export async function verifyRecoveryAction(
 export async function oauthAction(provider: 'google' | 'azure', returnTo?: string): Promise<void> {
   const supabase = await createClient();
   const locale = await getLocale();
-  const invite = invitationReturn(returnTo, locale);
-  const next = invite ? encodeURIComponent(invite) : `/${locale}/dashboard`;
+  const next =
+    invitationReturn(returnTo, locale) ??
+    dashboardLoginReturn(returnTo, locale) ??
+    `/${locale}/dashboard`;
+  const callback = new URL(`/${locale}/auth/callback`, env.SITE_URL);
+  callback.searchParams.set('next', next);
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider,
     options: {
-      redirectTo: `${env.SITE_URL}/${locale}/auth/callback?next=${next}`,
+      redirectTo: callback.toString(),
     },
   });
 

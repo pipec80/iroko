@@ -7,7 +7,7 @@ export interface Entitlements {
   limits: Record<string, number>;
 }
 
-async function readEntitlements(accountId: string): Promise<Entitlements | null> {
+export async function readEntitlements(accountId: string): Promise<Entitlements | null> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('get_account_entitlements', {
     p_account_id: accountId,

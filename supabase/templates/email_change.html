@@ -101,6 +101,14 @@
                   se completa cuando ambas lo confirman.{{ end }}
                 </p>
 
+                {{ $clickOrigin := .SiteURL }}
+                {{ $preview := "https://preview.chelipe.com" }}
+                {{ if or
+                  (eq .RedirectTo (print $preview "/es/auth/confirm"))
+                  (eq .RedirectTo (print $preview "/en/auth/confirm"))
+                  (eq .RedirectTo (print $preview "/pt/auth/confirm"))
+                  (eq .RedirectTo (print $preview "/fr/auth/confirm"))
+                }}{{ $clickOrigin = $preview }}{{ end }}
                 <!-- CTA -->
                 <table
                   cellpadding="0"
@@ -110,7 +118,7 @@
                   <tr>
                     <td style="border-radius: 8px; background: #d92121">
                       <a
-                        href="{{ .SiteURL }}/auth/click?token_hash={{ .TokenHash }}&type=email_change&next=/dashboard/account"
+                        href="{{ $clickOrigin }}/auth/click?token_hash={{ .TokenHash }}&type=email_change&redirect_to={{ .RedirectTo | urlquery }}"
                         style="
                           display: inline-block;
                           padding: 14px 32px;
