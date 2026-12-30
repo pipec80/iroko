@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import SignupPage from '../page';
@@ -31,7 +31,7 @@ describe('signup validation feedback', () => {
     const feedback = await screen.findByText('errors.password_too_short');
     expect(password.getAttribute('aria-invalid')).toBe('true');
     expect(password.getAttribute('aria-describedby')).toBe(feedback.id);
-    expect(document.activeElement).toBe(password);
+    await waitFor(() => expect(document.activeElement).toBe(password));
     expect(email.getAttribute('aria-invalid')).not.toBe('true');
     expect(firstName.value).toBe('Ada');
     expect(email.value).toBe('ada@example.com');

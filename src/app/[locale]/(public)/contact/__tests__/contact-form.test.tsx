@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ContactForm } from '../contact-form';
@@ -27,7 +27,7 @@ describe('ContactForm', () => {
     const name = screen.getByLabelText<HTMLInputElement>('form_name_label');
     expect(email.getAttribute('aria-invalid')).toBe('true');
     expect(email.getAttribute('aria-describedby')).toBe(feedback.id);
-    expect(document.activeElement).toBe(email);
+    await waitFor(() => expect(document.activeElement).toBe(email));
     expect(name.getAttribute('aria-invalid')).not.toBe('true');
     expect(name.value).toBe('Ada');
     expect(email.value).toBe('ada@example.com');
