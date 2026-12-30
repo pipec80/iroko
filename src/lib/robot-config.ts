@@ -99,8 +99,10 @@ export async function uploadRobotConfigAction(
     return { error: 'not_authorized' };
   }
 
+  const path = `${accountId}/${randomUUID()}.xlsx`;
+  let isOrphan = false;
+
   try {
-    const path = `${accountId}/${randomUUID()}.xlsx`;
     const { error: uploadError } = await supabase.storage
       .from('robot_configs')
       .upload(path, file, { cacheControl: 'no-store', contentType: file.type });
@@ -109,6 +111,7 @@ export async function uploadRobotConfigAction(
       logger.error({ userId, accountId, error: uploadError.message }, 'Config upload failed');
       return { error: 'upload_failed' };
     }
+    isOrphan = true;
 
     const workbook = new ExcelJS.Workbook();
     const stream = Readable.from(Buffer.from(await file.arrayBuffer()));
@@ -166,6 +169,8 @@ export async function uploadRobotConfigAction(
       return { error: 'processing_failed' };
     }
 
+    isOrphan = false;
+
     // Prune previous raw uploads so the bucket doesn't grow unbounded (Free-tier
     // storage cost). Best-effort: a cleanup failure must not fail the upload.
     await pruneOldConfigs(supabase, accountId, path);
@@ -179,6 +184,26 @@ export async function uploadRobotConfigAction(
       'Error parsing/inserting robot config',
     );
     return { error: 'processing_failed' };
+  } finally {
+    // The config was never applied: drop the file so it doesn't linger unowned.
+    if (isOrphan) await removeConfigs(supabase, accountId, [path]);
+  }
+}
+
+/**
+ * Deletes raw uploads from Storage. Best-effort: failures are logged, never
+ * propagated, so a cleanup cannot change the outcome of the upload.
+ */
+async function removeConfigs(
+  supabase: SupabaseServerClient,
+  accountId: string,
+  paths: string[],
+): Promise<void> {
+  try {
+    const { error } = await supabase.storage.from('robot_configs').remove(paths);
+    if (error) logger.warn({ accountId, error: error.message }, 'robot config remove failed');
+  } catch (err: unknown) {
+    logger.warn({ accountId, error: (err as Error).message }, 'robot config remove failed');
   }
 }
 
@@ -192,20 +217,17 @@ async function pruneOldConfigs(
   accountId: string,
   keepPath: string,
 ): Promise<void> {
-  const { data: files, error } = await supabase.storage.from('robot_configs').list(accountId);
-  if (error || !files) {
-    if (error) logger.warn({ accountId, error: error.message }, 'robot config prune list failed');
-    return;
-  }
-
-  const keepName = keepPath.split('/').pop();
-  const stale = files.filter((f) => f.name !== keepName).map((f) => `${accountId}/${f.name}`);
-
-  if (stale.length > 0) {
-    const { error: removeError } = await supabase.storage.from('robot_configs').remove(stale);
-    if (removeError) {
-      logger.warn({ accountId, error: removeError.message }, 'robot config prune remove failed');
+  try {
+    const { data: files, error } = await supabase.storage.from('robot_configs').list(accountId);
+    if (error) {
+      logger.warn({ accountId, error: error.message }, 'robot config prune list failed');
+      return;
     }
+
+    const stale = files.map((f) => `${accountId}/${f.name}`).filter((p) => p !== keepPath);
+    if (stale.length > 0) await removeConfigs(supabase, accountId, stale);
+  } catch (err: unknown) {
+    logger.warn({ accountId, error: (err as Error).message }, 'robot config prune list failed');
   }
 }
 
