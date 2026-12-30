@@ -101,14 +101,11 @@
                   se completa cuando ambas lo confirman.{{ end }}
                 </p>
 
-                {{ $clickOrigin := .SiteURL }}
-                {{ $preview := "https://preview.chelipe.com" }}
-                {{ if or
-                  (eq .RedirectTo (print $preview "/es/auth/confirm"))
-                  (eq .RedirectTo (print $preview "/en/auth/confirm"))
-                  (eq .RedirectTo (print $preview "/pt/auth/confirm"))
-                  (eq .RedirectTo (print $preview "/fr/auth/confirm"))
-                }}{{ $clickOrigin = $preview }}{{ end }}
+                {{ $clickOrigin := .SiteURL }} {{ $preview := "https://preview.chelipe.com" }} {{ if
+                or (eq .RedirectTo (print $preview "/es/auth/confirm")) (eq .RedirectTo (print
+                $preview "/en/auth/confirm")) (eq .RedirectTo (print $preview "/pt/auth/confirm"))
+                (eq .RedirectTo (print $preview "/fr/auth/confirm")) }}{{ $clickOrigin = $preview
+                }}{{ end }}
                 <!-- CTA -->
                 <table
                   cellpadding="0"
