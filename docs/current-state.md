@@ -2,17 +2,16 @@
 
 ## O3 · Perfeccionamiento de Next.js — 2026-12-23
 
-O3 está en ejecución. El candidato vive en la rama local `codex/o3-nextjs`,
-basada en `ac31db9`, el cierre de O2 del PR #341. El snapshot integrado quedó
-listo en Preview como `dpl_FyFruXXrJZuth8HxgrrgVWRZAoJ6`. La instalación y el
-build de Vercel pasaron. CI de GitHub Actions sobre la revisión integrada sigue
-[NO VERIFICADO]. El plan activo conserva los 45 IDs del backlog, las pruebas
+O3 está en ejecución en `codex/o3-nextjs`. El último candidato integrado
+verificado es `4215971`, con CI y regresión focal en Preview registrados en el
+[PR borrador #347](https://github.com/pipec80/iroko/pull/347). El árbol local
+contiene ajustes posteriores. El plan activo conserva los 45 IDs, las pruebas
 por sublote y los criterios pendientes.
 [Plan de ejecución O3](exec-plans/active/2026-12-23-o3-nextjs-remediation.md)
 
 La [reconciliación tecnológica](exec-plans/active/2026-12-23-o3-nextjs-remediation.md#reconciliación-tecnológica-del-candidato) cruza los 28 frentes, los 113 criterios aplicables, los siete N/A y los 45 trabajos con la evidencia del árbol local y de los Preview por sublote. La prioridad pendiente es la baseline L11 de acceso a datos, RSC, caché y rendimiento, seguida de la revisión por consumidor. Las pruebas funcionales conservan su alcance de regresión. L14 permanece opcional bajo DevOps.
 
-El corte actual registra 151/226 (66,81 %) y la disposición individual de los 70 criterios que estaban abiertos en el corte de entrada. La inspección de las Server Actions acreditó DS12. L03 corrigió en local cuatro lecturas y dos altas de Configuración que podían ejecutarse bajo una cuenta distinta a la del panel. L11 incorporó muestras comparables de transporte HTTP y tamaño de scripts declarados para dos rutas públicas en Preview. La medición de navegación real, recursos cargados y streaming por sección sigue pendiente.
+El corte actual registra 153/226 (67,70 %) y la disposición individual de los 70 criterios que estaban abiertos en el corte de entrada. La inspección de las Server Actions acreditó DS12. L03 corrigió cuatro lecturas y dos altas de Configuración que podían ejecutarse bajo una cuenta distinta a la del panel. L11 completó su baseline local representativa de caché, streaming, interacción y carga raster en Chrome. Conserva las mediciones de Preview en su propio entorno. Quedan la reconciliación final en la matriz original y la validación del candidato integrado.
 
 La verificación posterior de L11 confirmó que Auth, público y Dashboard muestran el fallback localizado y recuperan el segmento con el mecanismo `retry` de Next 16.5.3. En L03 se revisaron los consumidores de Cuenta y Equipo y se corrigió la validación del nombre de sesión antes de procesarlo. La revisión de Cuentas de administración corrigió en local un fallo de primera carga que se mostraba como una lista vacía. Se conservan el vacío válido y los 404 por falta de autorización o MFA. El cambio es posterior al candidato de Preview.
 

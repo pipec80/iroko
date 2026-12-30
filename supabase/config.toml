@@ -414,7 +414,7 @@ enabled = true
 [auth.webauthn]
 rp_display_name = "Iroko QA"
 rp_id = "localhost"
-rp_origins = ["http://localhost:3001"]
+rp_origins = ["http://localhost:3000"]
 
 # ============================================================================
 # OAuth Providers — REQUIEREN Client ID y Secret de cada provider.
