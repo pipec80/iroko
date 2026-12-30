@@ -1,6 +1,7 @@
 import { getLocale } from 'next-intl/server';
 
 import { createClient } from '@/lib/supabase/server';
+import { getDashboardAccounts } from '@/lib/supabase/dashboard-accounts';
 import { storageUrl } from '@/lib/storage';
 
 import { AppTopbarClient, type TopbarUser } from './app-topbar-client';
@@ -49,7 +50,7 @@ export async function AppTopbar() {
     };
   }
 
-  const { data: accounts } = await supabase.rpc('get_my_accounts');
+  const { data: accounts } = await getDashboardAccounts();
   const metadata = claimsData?.claims.app_metadata;
   const activeAccountId = (metadata?.account_id as string | undefined) ?? null;
   const orgs: OrgAccount[] = (accounts ?? [])

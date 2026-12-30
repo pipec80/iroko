@@ -14,7 +14,10 @@ export default async function AdminAccountDetailPage({
 
   const t = await getTranslations('Admin');
   const { data: account, error } = await getAdminAccount(accountId);
-  if (error === 'not_platform_admin' || error === 'mfa_required') notFound();
+  if (error === 'not_platform_admin' || error === 'mfa_required' || error === 'validation_error') {
+    notFound();
+  }
+  if (error) throw new Error('Could not load admin account');
   if (!account) notFound();
 
   return (

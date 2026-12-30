@@ -1,3 +1,4 @@
+import { AuthRetryableFetchError, AuthSessionMissingError } from '@supabase/supabase-js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -5,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   adminRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
   features: { saml: false },
   getClaims: vi.fn(),
+  refreshSession: vi.fn(),
+  redirect: vi.fn(),
   revalidatePath: vi.fn(),
   captureServer: vi.fn(),
   notify: vi.fn(async () => {}),
@@ -18,12 +21,17 @@ const { mockSendInvitationEmail, mockGetUser, mockAdminFrom } = vi.hoisted(() =>
 
 vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn().mockResolvedValue({
-    auth: { getClaims: mocks.getClaims, getUser: mockGetUser },
+    auth: {
+      getClaims: mocks.getClaims,
+      getUser: mockGetUser,
+      refreshSession: mocks.refreshSession,
+    },
     rpc: mocks.rpc,
   }),
 }));
 
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
+vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 vi.mock('@/config/app.config', () => ({ appConfig: { features: mocks.features } }));
 
 vi.mock('next-intl/server', () => ({ getLocale: vi.fn().mockResolvedValue('en') }));
@@ -67,7 +75,15 @@ vi.mock('@/lib/notifications', () => ({
   notify: mocks.notify,
 }));
 
-import { getTeamMembers, inviteMembers, removeMember } from '../actions';
+import {
+  changeMemberRole,
+  getTeamMembers,
+  inviteMembers,
+  leaveTeam,
+  removeMember,
+  revokeInvitation,
+  transferOwnership,
+} from '../actions';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -91,6 +107,94 @@ function mockNoAccount() {
   });
 }
 
+describe('team lifecycle action boundaries', () => {
+  const resourceId = '550e8400-e29b-41d4-a716-446655440000';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAuthenticatedWithAccount();
+  });
+
+  it.each<{
+    action: typeof changeMemberRole;
+    valid: Record<string, string>;
+    invalid: Record<string, string>;
+    rpc: string;
+    args: Record<string, string>;
+    error: string;
+  }>([
+    {
+      action: changeMemberRole,
+      valid: { userId: resourceId, role: 'viewer' },
+      invalid: { userId: resourceId, role: 'owner' },
+      rpc: 'change_member_role',
+      args: { p_account_id: ACCOUNT_ID, p_user_id: resourceId, p_role: 'viewer' },
+      error: 'not_authorized',
+    },
+    {
+      action: transferOwnership,
+      valid: { newOwnerUserId: resourceId },
+      invalid: { newOwnerUserId: 'invalid' },
+      rpc: 'transfer_ownership',
+      args: { p_account_id: ACCOUNT_ID, p_new_owner: resourceId },
+      error: 'target_not_a_member',
+    },
+    {
+      action: revokeInvitation,
+      valid: { invitationId: resourceId },
+      invalid: { invitationId: 'invalid' },
+      rpc: 'revoke_invitation',
+      args: { p_invitation_id: resourceId },
+      error: 'invitation_not_pending',
+    },
+  ])('$rpc validates input, maps denial and revalidates only on success', async (contract) => {
+    await expect(contract.action(makeFormData(contract.invalid))).resolves.toEqual({
+      error: 'invalid_input',
+    });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+
+    mocks.rpc.mockResolvedValueOnce({ error: { message: contract.error } });
+    await expect(contract.action(makeFormData(contract.valid))).resolves.toEqual({
+      error: contract.error,
+    });
+    expect(mocks.rpc).toHaveBeenLastCalledWith(contract.rpc, contract.args);
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+
+    mocks.rpc.mockResolvedValueOnce({ error: null });
+    await expect(contract.action(makeFormData(contract.valid))).resolves.toEqual({ success: true });
+    expect(mocks.rpc).toHaveBeenLastCalledWith(contract.rpc, contract.args);
+    expect(mocks.revalidatePath).toHaveBeenCalledExactlyOnceWith(
+      '/[locale]/dashboard/members',
+      'page',
+    );
+  });
+
+  it('does not call account-scoped RPCs without an active account', async () => {
+    mockNoAccount();
+    await expect(
+      changeMemberRole(makeFormData({ userId: resourceId, role: 'viewer' })),
+    ).resolves.toEqual({ error: 'no_account' });
+    await expect(transferOwnership(makeFormData({ newOwnerUserId: resourceId }))).resolves.toEqual({
+      error: 'no_account',
+    });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('leaveTeam', () => {
+  it('offers session recovery after leaving the team when refresh fails', async () => {
+    vi.clearAllMocks();
+    mockAuthenticatedWithAccount();
+    mocks.rpc.mockResolvedValue({ error: null });
+    mocks.refreshSession.mockResolvedValue({ error: { code: 'network' } });
+
+    await leaveTeam();
+
+    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith('leave_team', { p_account_id: ACCOUNT_ID });
+    expect(mocks.redirect).toHaveBeenCalledWith('/en/auth/refresh-account');
+  });
+});
+
 // ─── getTeamMembers ───────────────────────────────────────────────────────────
 
 describe('getTeamMembers', () => {
@@ -103,12 +207,33 @@ describe('getTeamMembers', () => {
     expect(result.error).toBe('no_account');
   });
 
-  it('should return empty array and error code when RPC fails', async () => {
+  it.each([
+    ['fetch_failed', new AuthRetryableFetchError('service unavailable', 503)],
+    ['no_account', new AuthSessionMissingError()],
+  ] as const)('returns %s when Supabase returns an Auth error', async (expected, error) => {
+    mocks.getClaims.mockResolvedValue({ data: null, error });
+    await expect(getTeamMembers()).resolves.toEqual({ data: [], error: expected });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('should return an empty array and a generic error when the RPC fails', async () => {
     mockAuthenticatedWithAccount();
-    mocks.rpc.mockResolvedValue({ data: null, error: { code: 'fetch_failed' } });
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: { code: 'P0001', message: 'database error' },
+    });
     const result = await getTeamMembers();
     expect(result.data).toEqual([]);
     expect(result.error).toBe('fetch_failed');
+  });
+
+  it('should distinguish an explicit membership denial from other RPC errors', async () => {
+    mockAuthenticatedWithAccount();
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: { code: 'P0001', message: 'Not a member of this account' },
+    });
+    await expect(getTeamMembers()).resolves.toEqual({ data: [], error: 'not_authorized' });
   });
 
   it('should return team members array on success', async () => {

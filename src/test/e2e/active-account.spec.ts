@@ -22,6 +22,17 @@ import { test, expect } from './fixtures/auth';
 test.describe('Active account — switch and create', () => {
   test.setTimeout(localE2eBudget(60_000));
 
+  test('locale switch preserves the selected account tab', async ({ authenticatedPage: page }) => {
+    await page.goto('/es/dashboard/account?tab=security#main-content');
+    await page.getByRole('button', { name: /^e2e\+settings\+/ }).click();
+    await page.getByRole('menuitem', { name: /idioma/i }).press('ArrowRight');
+    await page.getByRole('menuitemradio', { name: 'Français' }).click();
+
+    await expect(page).toHaveURL(/\/fr\/dashboard\/account\?tab=security#main-content$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+    await expect(page.getByRole('tab', { name: 'Sécurité', selected: true })).toBeVisible();
+  });
+
   test('user creates a second team, switches between accounts, survives reload', async ({
     authenticatedPage: page,
   }) => {

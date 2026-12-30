@@ -47,7 +47,7 @@ const params = Promise.resolve({ locale: 'es' });
 function arrangeAcceptedInvitation(invitedBy: string | null = 'inviter-1') {
   getUser.mockResolvedValue({ data: { user: { id: 'user-1', email: 'a@test.com' } } });
   single.mockResolvedValue({ data: { account_id: 'acc-1', invited_by: invitedBy }, error: null });
-  refreshSession.mockResolvedValue({ error: null });
+  refreshSession.mockResolvedValue({ data: { session: {} }, error: null });
 }
 
 describe('GET /[locale]/auth/accept-invitation', () => {
@@ -157,15 +157,25 @@ describe('GET /[locale]/auth/accept-invitation', () => {
     expect(refreshSession).toHaveBeenCalledTimes(1);
   });
 
-  it('should still redirect to dashboard when the session refresh fails', async () => {
-    arrangeAcceptedInvitation();
-    refreshSession.mockResolvedValue({ error: { code: 'network', message: 'refresh failed' } });
+  it.each(['returned', 'thrown'] as const)(
+    'keeps invitation acceptance confirmed on a %s refresh failure',
+    async (kind) => {
+      arrangeAcceptedInvitation();
+      if (kind === 'returned') {
+        refreshSession.mockResolvedValue({ error: { code: 'network' } });
+      } else {
+        refreshSession.mockRejectedValueOnce(new Error('network fixture'));
+      }
 
-    const response = await GET(makeRequest('tok_123'), { params });
-
-    expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/es/dashboard');
-    expect(notify).toHaveBeenCalled();
-  });
+      const response = await GET(makeRequest('tok_123'), { params });
+      const location = new URL(response.headers.get('location') ?? '');
+      expect(location.pathname).toBe('/es/auth/refresh-account');
+      expect(location.search).toBe('');
+      expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+      expect(single).toHaveBeenCalledOnce();
+      expect(notify).toHaveBeenCalledOnce();
+    },
+  );
 
   it('should not notify when the invitation has no inviter on record', async () => {
     arrangeAcceptedInvitation(null);

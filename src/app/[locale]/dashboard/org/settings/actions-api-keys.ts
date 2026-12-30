@@ -1,5 +1,6 @@
 'use server';
 
+import { after } from 'next/server';
 import { z } from 'zod';
 
 import { getActiveAccountId } from '@/lib/active-account';
@@ -28,6 +29,7 @@ const revokeInputSchema = z.object({ id: z.uuid() });
  * La autorización (owner/admin) la aplica el RPC create_api_key.
  */
 export const createApiKey = withServerAction(async function createApiKey(
+  expectedAccountId: string,
   input: ApiKeyCreateInput,
 ): Promise<ActionResult<{ id: string; key: string }>> {
   const parsed = apiKeyCreateSchema.safeParse(input);
@@ -37,8 +39,15 @@ export const createApiKey = withServerAction(async function createApiKey(
 
   const accountId = await getActiveAccountId();
   if (!accountId) return { data: null, error: 'no_account' };
+  if (accountId !== expectedAccountId) return { data: null, error: 'account_changed' };
 
   const supabase = await createClient();
+  const { data: claimsData } = await supabase.auth.getClaims().catch(() => {
+    logger.warn({ action: 'api_key.create_analytics' }, 'Could not read analytics actor');
+    return { data: null };
+  });
+  const userId = claimsData?.claims.sub;
+
   const { data, error } = await supabase.rpc('create_api_key', {
     p_account_id: accountId,
     p_name: parsed.data.name,
@@ -59,26 +68,28 @@ export const createApiKey = withServerAction(async function createApiKey(
   const row = data?.[0];
   if (!row) return { data: null, error: 'create_failed' };
 
-  const { data: claimsData } = await supabase.auth.getClaims();
-  const userId = claimsData?.claims.sub;
   if (userId) {
-    await captureServer({
-      event: 'api_key_created',
-      properties: { has_expiration: Boolean(parsed.data.expiresAt) },
-      distinctId: userId,
-      accountId,
-    });
+    const hasExpiration = Boolean(parsed.data.expiresAt);
+    after(() =>
+      captureServer({
+        event: 'api_key_created',
+        properties: { has_expiration: hasExpiration },
+        distinctId: userId,
+        accountId,
+      }),
+    );
   }
 
   return { data: { id: row.id, key: row.key } };
 });
 
 /** Lista las API keys de la cuenta activa (owner/admin, sin hash). */
-export const listApiKeys = withServerAction(async function listApiKeys(): Promise<
-  ActionResult<ApiKey[]>
-> {
+export const listApiKeys = withServerAction(async function listApiKeys(
+  expectedAccountId: string,
+): Promise<ActionResult<ApiKey[]>> {
   const accountId = await getActiveAccountId();
   if (!accountId) return { data: null, error: 'no_account' };
+  if (accountId !== expectedAccountId) return { data: null, error: 'account_changed' };
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('list_api_keys', { p_account_id: accountId });

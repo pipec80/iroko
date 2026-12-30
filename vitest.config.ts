@@ -31,8 +31,8 @@ export default defineConfig({
       // cubre vía E2E, no con coverage unitario.
       include: [
         'src/lib/**/*.{ts,tsx}',
-        'src/app/**/actions.ts',
-        'src/app/api/**/route.ts',
+        'src/app/**/{actions,actions-*,*-actions}.ts',
+        'src/app/**/route.ts',
         'src/proxy.ts',
       ],
       exclude: [

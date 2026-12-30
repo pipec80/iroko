@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useRef } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/ui/button';
@@ -13,31 +13,74 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { submitContactForm } from './actions';
+import type { ContactFormInput } from '@/lib/validation/contact';
+import { submitContactForm, type ContactFormResult } from './actions';
 
-const ERROR_KEYS: Record<string, string> = {
+const ERROR_KEYS = {
   name_required: 'error_name_required',
   name_too_long: 'error_name_too_long',
   email_required: 'error_email_required',
   invalid_email_format: 'error_invalid_email_format',
   message_required: 'error_message_required',
   message_too_long: 'error_message_too_long',
-  validation_error: 'error_generic',
-  send_failed: 'error_generic',
-};
+} as const;
+
+const EMPTY_CONTACT = { name: '', email: '', companySize: '', message: '' };
+
+function ContactFieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="text-destructive text-sm">
+      {message}
+    </p>
+  );
+}
 
 export function ContactForm() {
   const t = useTranslations('PublicContact');
+  const [fields, setFields] = useState(EMPTY_CONTACT);
   const formRef = useRef<HTMLFormElement>(null);
 
   const [state, action, isPending] = useActionState(
-    async (_prev: { error?: string; success?: boolean }, formData: FormData) => {
-      const result = await submitContactForm(_prev, formData);
-      if (result.success) formRef.current?.reset();
+    async (previous: ContactFormResult, formData: FormData) => {
+      const result = await submitContactForm(previous, formData);
+      if (result.success) setFields(EMPTY_CONTACT);
       return result;
     },
     {},
   );
+
+  useEffect(() => {
+    if (state.fieldErrors)
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [state.fieldErrors]);
+
+  function updateField(field: keyof ContactFormInput, value: string) {
+    setFields((current) => ({ ...current, [field]: value }));
+  }
+
+  function describeError(field: keyof ContactFormInput) {
+    const id = `contact-${field}-error`;
+    const code = state.fieldErrors?.[field]?.[0];
+    const message =
+      code ?
+        t(
+          Object.hasOwn(ERROR_KEYS, code) ?
+            ERROR_KEYS[code as keyof typeof ERROR_KEYS]
+          : 'error_generic',
+        )
+      : undefined;
+    return {
+      id,
+      message,
+      aria: { 'aria-invalid': Boolean(message), 'aria-describedby': message ? id : undefined },
+    };
+  }
+
+  const nameError = describeError('name');
+  const emailError = describeError('email');
+  const companySizeError = describeError('companySize');
+  const messageError = describeError('message');
 
   return (
     <form ref={formRef} action={action} noValidate className="space-y-6">
@@ -53,8 +96,11 @@ export function ContactForm() {
             placeholder="Jane Doe"
             type="text"
             required
-            aria-invalid={!!state.error}
+            value={fields.name}
+            onChange={(event) => updateField('name', event.target.value)}
+            {...nameError.aria}
           />
+          <ContactFieldError id={nameError.id} message={nameError.message} />
         </div>
         <div className="space-y-1.5">
           <Label className="text-foreground block text-sm font-semibold" htmlFor="email">
@@ -67,8 +113,11 @@ export function ContactForm() {
             placeholder="jane@company.com"
             type="email"
             required
-            aria-invalid={!!state.error}
+            value={fields.email}
+            onChange={(event) => updateField('email', event.target.value)}
+            {...emailError.aria}
           />
+          <ContactFieldError id={emailError.id} message={emailError.message} />
         </div>
       </div>
 
@@ -76,8 +125,11 @@ export function ContactForm() {
         <Label className="text-foreground block text-sm font-semibold" htmlFor="company_size">
           {t('form_size_label')}
         </Label>
-        <Select name="company_size">
-          <SelectTrigger id="company_size" className="h-11 w-full">
+        <Select
+          name="company_size"
+          value={fields.companySize}
+          onValueChange={(value) => updateField('companySize', value)}>
+          <SelectTrigger id="company_size" className="h-11 w-full" {...companySizeError.aria}>
             <SelectValue placeholder={t('form_size_placeholder')} />
           </SelectTrigger>
           <SelectContent>
@@ -87,6 +139,7 @@ export function ContactForm() {
             <SelectItem value="20+">{t('form_size_20_plus')}</SelectItem>
           </SelectContent>
         </Select>
+        <ContactFieldError id={companySizeError.id} message={companySizeError.message} />
       </div>
 
       <div className="space-y-1.5">
@@ -100,15 +153,18 @@ export function ContactForm() {
           placeholder={t('form_message_placeholder')}
           rows={5}
           required
-          aria-invalid={!!state.error}
+          value={fields.message}
+          onChange={(event) => updateField('message', event.target.value)}
+          {...messageError.aria}
         />
+        <ContactFieldError id={messageError.id} message={messageError.message} />
       </div>
 
       {state.error && (
         <p
           role="alert"
           className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm font-medium">
-          {t((ERROR_KEYS[state.error] ?? 'error_generic') as never)}
+          {t(state.error === 'rate_limited' ? 'error_rate_limited' : 'error_generic')}
         </p>
       )}
       {state.success && (

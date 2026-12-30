@@ -1832,7 +1832,7 @@ BEGIN
     family_name  = COALESCE(p_family_name,  family_name),
     locale       = COALESCE(p_locale,       locale),
     timezone     = COALESCE(p_timezone,     timezone),
-    phone_number = COALESCE(p_phone_number, phone_number),
+    phone_number = CASE WHEN p_phone_number IS NULL THEN phone_number ELSE NULLIF(p_phone_number, '') END,
     avatar_url   = COALESCE(p_avatar_url,   avatar_url),
     -- Clearable fields: NULL = keep, '' = set NULL, 'value' = update
     birth_date   = CASE WHEN p_birth_date  IS NULL THEN birth_date  ELSE NULLIF(p_birth_date,  '')::date END,

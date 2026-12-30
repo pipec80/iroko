@@ -12,7 +12,7 @@ import {
 
 import { Button } from '@/components/ui/button';
 import { Link } from '@/i18n/routing';
-import { publicPageMetadata } from '@/lib/seo/public-routes';
+import { publicPageMetadata } from '@/lib/public-metadata';
 
 export const generateMetadata = publicPageMetadata('/product');
 

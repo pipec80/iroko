@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { env } from '@/env';
 import { routing } from './i18n/routing';
+import { isPrivateIndexingPath } from './lib/seo/public-routes';
 import { updateSession } from './lib/supabase/middleware';
 
 const intlMiddleware = createMiddleware(routing);
@@ -186,8 +187,9 @@ export function isCanonicalHost(host: string | null, siteUrl: string): boolean {
   return host.toLowerCase() === new URL(siteUrl).host;
 }
 
-function applyIndexingPolicy(response: { headers: Headers }, host: string | null): void {
-  if (isCanonicalHost(host, env.SITE_URL)) return;
+function applyIndexingPolicy(response: { headers: Headers }, request: NextRequest): void {
+  const canonical = isCanonicalHost(request.headers.get('host'), env.SITE_URL);
+  if (canonical && !isPrivateIndexingPath(request.nextUrl.pathname)) return;
   response.headers.set('X-Robots-Tag', 'noindex');
 }
 
@@ -285,7 +287,7 @@ export async function proxy(request: NextRequest) {
     }
     forwardNonce(response, nonce, csp);
     applySecurityHeaders(response, csp, report);
-    applyIndexingPolicy(response, request.headers.get('host'));
+    applyIndexingPolicy(response, request);
     return response;
   }
 
@@ -302,7 +304,7 @@ export async function proxy(request: NextRequest) {
   );
   forwardNonce(response, nonce, csp);
   applySecurityHeaders(response, csp, report);
-  applyIndexingPolicy(response, request.headers.get('host'));
+  applyIndexingPolicy(response, request);
   return response;
 }
 

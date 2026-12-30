@@ -1,5 +1,6 @@
 'use server';
 import { cookies } from 'next/headers';
+import { NextResponse } from 'next/server';
 import { getLocale } from 'next-intl/server';
 import { z } from 'zod';
 
@@ -22,6 +23,7 @@ type CookieStore = Awaited<ReturnType<typeof cookies>>;
 const RETURN_COOKIE = 'admin_return_session';
 const SESSION_COOKIE = 'impersonation_session_id';
 const RETURN_TTL_SECONDS = 35 * 60;
+const RETURN_COOKIE_MAX_BYTES = 4096;
 const uuid = z.string().uuid();
 
 function clearReturnCookies(store: CookieStore): void {
@@ -118,15 +120,23 @@ export const startImpersonation = withServerAction(async function startImpersona
   let swapAttempted = false;
   let failure: string | null = null;
   try {
-    store.set({
+    const returnCookie = {
       name: RETURN_COOKIE,
       value: signImpersonationCookie(payload),
       httpOnly: true,
       secure: true,
-      sameSite: 'lax',
+      sameSite: 'lax' as const,
       maxAge: RETURN_TTL_SECONDS,
       path: '/',
-    });
+    };
+    // Use Next's cookie serializer so the budget includes the name and attributes.
+    const probe = new NextResponse();
+    probe.cookies.set(returnCookie);
+    const header = probe.headers.get('set-cookie');
+    if (!header || Buffer.byteLength(header) > RETURN_COOKIE_MAX_BYTES) {
+      throw new StartFailure('start_failed');
+    }
+    store.set(returnCookie);
     store.set({
       name: SESSION_COOKIE,
       value: session.id,

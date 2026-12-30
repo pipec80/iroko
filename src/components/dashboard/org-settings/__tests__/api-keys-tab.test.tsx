@@ -19,7 +19,9 @@ vi.mock('@/app/[locale]/dashboard/org/settings/actions-api-keys', () => ({
 vi.mock('@/components/providers/query-provider', () => ({
   useIdentityQueryKey: () => ({ scope: 'test-account', queryKey: ['api-keys', 'test-account'] }),
 }));
-vi.mock('@/hooks/use-org-entitlements', () => ({ useOrgEntitlements: () => ({}) }));
+vi.mock('@/hooks/use-org-entitlements', () => ({
+  useOrgEntitlements: () => ({ isError: true }),
+}));
 vi.mock('@/i18n/routing', () => ({ Link: 'a' }));
 
 it('revokes the key only after confirmation and refreshes its status', async () => {
@@ -44,6 +46,10 @@ it('revokes the key only after confirmation and refreshes its status', async () 
   );
 
   const trigger = await screen.findByRole('button', { name: 'Revocar' });
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Nueva clave' } });
+  const create = screen.getByRole('button', { name: es.OrgSettings.api_keys_create_btn });
+  expect(create.hasAttribute('disabled')).toBe(true);
+  expect(screen.getByRole('status').textContent).toBe(es.OrgSettings.entitlements_error);
   fireEvent.click(trigger);
   const dialog = within(await screen.findByRole('dialog'));
   fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));

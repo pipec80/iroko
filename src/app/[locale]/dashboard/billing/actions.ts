@@ -1,5 +1,6 @@
 'use server';
 
+import { after } from 'next/server';
 import { getLocale } from 'next-intl/server';
 import { z } from 'zod';
 import { appConfig } from '@/config/app.config';
@@ -166,12 +167,14 @@ export const startCheckout = withServerAction(async function startCheckout(input
   }
 
   if (userId) {
-    await captureServer({
-      event: 'checkout_started',
-      properties: { plan_slug: parsed.data.planSlug, interval: parsed.data.interval },
-      distinctId: userId,
-      accountId,
-    });
+    after(() =>
+      captureServer({
+        event: 'checkout_started',
+        properties: { plan_slug: parsed.data.planSlug, interval: parsed.data.interval },
+        distinctId: userId,
+        accountId,
+      }),
+    );
   }
 
   return { data: checkout };
@@ -231,11 +234,18 @@ function publicReadError(error: { message: string }): 'not_authorized' | 'fetch_
   return error.message === 'not_authorized' ? 'not_authorized' : 'fetch_failed';
 }
 
+const cancellationSchema = z.object({
+  timing: z.enum(['immediate', 'period_end']).default('period_end'),
+});
+
 /** Cancela inmediatamente o al cierre del período, según la capacidad del proveedor. */
 export const cancelSubscription = withServerAction(async function cancelSubscription(
-  input: { timing?: 'immediate' | 'period_end' } = {},
+  input: z.input<typeof cancellationSchema> = {},
 ): Promise<ActionResult<true>> {
-  const timing = input.timing ?? 'period_end';
+  const parsed = cancellationSchema.safeParse(input);
+  if (!parsed.success) return { data: null, error: 'validation_error' };
+
+  const { timing } = parsed.data;
   const accountId = await getActiveAccountId();
   if (!accountId) return { data: null, error: 'no_account' };
 
@@ -272,12 +282,14 @@ export const cancelSubscription = withServerAction(async function cancelSubscrip
       return { data: null, error: 'cancel_failed' };
     }
     if (userId) {
-      await captureServer({
-        event: 'subscription_cancel_requested',
-        properties: {},
-        distinctId: userId,
-        accountId,
-      });
+      after(() =>
+        captureServer({
+          event: 'subscription_cancel_requested',
+          properties: {},
+          distinctId: userId,
+          accountId,
+        }),
+      );
     }
     return { data: true };
   }
@@ -310,12 +322,14 @@ export const cancelSubscription = withServerAction(async function cancelSubscrip
   const res = await handleProviderWebhook('mock', signed, 'mock');
   if (res.status >= 400) return { data: null, error: 'cancel_failed' };
   if (userId) {
-    await captureServer({
-      event: 'subscription_cancel_requested',
-      properties: {},
-      distinctId: userId,
-      accountId,
-    });
+    after(() =>
+      captureServer({
+        event: 'subscription_cancel_requested',
+        properties: {},
+        distinctId: userId,
+        accountId,
+      }),
+    );
   }
   return { data: true };
 });
