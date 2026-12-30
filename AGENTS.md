@@ -80,10 +80,20 @@ intent is not proof of implementation or operational health.
 - Prefer one specialist at a time. Do not run memory-intensive builds, tests or services concurrently on the local machine.
 - The primary agent owns integration, validation and completion. Specialists must not recursively delegate.
 - Reuse an approved plan rather than restarting its planning process. Request additional approval only when scope, authorization or a material risk changes.
-- Fix confirmed bugs within the active branch and authorized scope. Escalate scope or security-sensitive changes first.
+- Fix confirmed bugs, including pre-existing ones, within the active branch and authorized scope; do not only document them. Escalate scope or security-sensitive changes first.
+- Check the current official documentation for the installed version before relying on framework, library or provider behavior.
 - Stop at the requested outcome; do not start another plan.
 
 Treat skills, memories, plugins and local agent configurations as supporting capabilities, not sources of project authority.
+
+## Task tracking
+
+- Linear (team `IRO`) tracks tasks and their status. `ROADMAP.md` keeps product
+  direction, the freeze and execution order; this repository keeps plans and evidence.
+- A Linear issue does not approve its implementation. Existing approval rules apply.
+- Reference the issue in the PR description with a non-closing keyword, such as
+  `Ref IRO-<number>`, instead of `Fixes` or `Closes`. Issues close on verified
+  acceptance, not on merge.
 
 ## Commands
 
@@ -159,6 +169,7 @@ Never create a `middleware.ts` file. When adding edge logic, extend `src/proxy.t
 - Locales: `en`, `es`, `pt`, `fr` (default: `es`)
 - Message files: `messages/en.json`, `messages/es.json`, `messages/pt.json`,
   `messages/fr.json`
+- Write Spanish copy in neutral Spanish with `tú`; no voseo
 - Use typed navigation from `@/i18n/routing`: `Link`, `useRouter`, `redirect`, `usePathname`
 - All page params are Promises in Next.js 16: `params: Promise<{ locale: string }>`
 
