@@ -199,7 +199,7 @@ test.describe('Analytics — signup to project funnel', () => {
       const { confirmUrl } = await fetchLatestMessageTo(request, email);
       expect(confirmUrl).not.toBeNull();
       await page.goto(confirmUrl as string);
-      const confirmAccount = page.getByRole('button', { name: /confirmar cuenta/i });
+      const confirmAccount = page.getByRole('link', { name: /confirmar cuenta/i });
       await expect(confirmAccount).toBeVisible({ timeout: 10_000 });
       await confirmAccount.click();
       await page.waitForURL(/\/es\/dashboard/, { timeout: localE2eBudget(20_000, 'navigation') });

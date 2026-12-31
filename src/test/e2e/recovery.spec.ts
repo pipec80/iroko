@@ -69,10 +69,10 @@ test.describe('Password recovery flow', () => {
         const { confirmUrl } = await fetchLatestMessageTo(request, email);
         expect(confirmUrl).not.toBeNull();
 
-        // 4. /auth/click renders the "Restablecer contraseña" button (type=recovery).
+        // 4. /auth/click renders the "Restablecer contraseña" link (type=recovery).
         await page.goto(confirmUrl as string);
-        await expect(page.getByRole('button', { name: /restablecer contraseña/i })).toBeVisible();
-        await page.getByRole('button', { name: /restablecer contraseña/i }).click();
+        await expect(page.getByRole('link', { name: /restablecer contraseña/i })).toBeVisible();
+        await page.getByRole('link', { name: /restablecer contraseña/i }).click();
 
         // 5. /auth/confirm calls verifyOtp(type=recovery) → redirects to /es/reset-password.
         await page.waitForURL(/\/es\/reset-password/, { timeout: 20_000 });
