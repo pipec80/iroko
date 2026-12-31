@@ -3736,6 +3736,7 @@ DECLARE
   v_account_type public.account_type;
   v_target_role  public.membership_role;
 BEGIN
+  PERFORM private.assert_session_mfa();
   -- Account is always locked before membership authorization or mutation.
   PERFORM 1 FROM public.accounts WHERE id=p_account_id FOR UPDATE;
   SELECT type INTO v_account_type

@@ -636,6 +636,23 @@ REVOKE ALL ON FUNCTION "private"."session_meets_mfa"() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION "private"."session_meets_mfa"() TO "authenticated";
 
 
+CREATE OR REPLACE FUNCTION private.assert_session_mfa() RETURNS void
+LANGUAGE plpgsql
+STABLE
+SET search_path = ''
+AS $$
+BEGIN
+  IF NOT private.session_meets_mfa() THEN
+    RAISE EXCEPTION 'mfa_required' USING ERRCODE = '42501';
+  END IF;
+END;
+$$;
+
+COMMENT ON FUNCTION private.assert_session_mfa() IS 'Segundo control dentro de las RPC irreversibles o que sacan datos. Lanza mfa_required aunque PostgREST pierda pgrst.db_pre_request.';
+
+REVOKE ALL ON FUNCTION private.assert_session_mfa() FROM PUBLIC;
+
+
 -- ============================================================================
 -- Super-admin back-office guard functions (F3-C1)
 -- ============================================================================

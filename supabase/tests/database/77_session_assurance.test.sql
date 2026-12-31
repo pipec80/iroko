@@ -1,7 +1,7 @@
 -- pgTAP: session assurance for people with a verified second factor (IRO-29)
 -- Run with: pnpm supa:test
 BEGIN;
-SELECT plan(36);
+SELECT plan(48);
 
 -- a001: verified TOTP. b002: no factor. c003: unverified TOTP. d004: verified phone.
 INSERT INTO auth.users (id, email, raw_user_meta_data, created_at, updated_at,
@@ -183,6 +183,33 @@ SELECT is_empty($$
         AND pg_get_expr(p.polqual, p.polrelid) = '( SELECT private.session_meets_mfa() AS session_meets_mfa)'
         AND pg_get_expr(p.polwithcheck, p.polrelid) = '( SELECT private.session_meets_mfa() AS session_meets_mfa)')
 $$, 'every table authenticated can reach requires session assurance');
+
+-- Second check inside the most harmful RPC --------------------------------------
+-- Called directly, so it holds even if PostgREST loses its db_pre_request setting.
+SELECT ok(NOT has_function_privilege('authenticated', 'private.assert_session_mfa()', 'execute'), 'clients cannot call the assertion');
+
+SELECT pg_temp.sign_in('a001', 'aal1');
+SET LOCAL ROLE authenticated;
+SELECT throws_ok('SELECT public.export_my_data()', '42501', 'mfa_required', 'export needs the second factor');
+SELECT throws_ok($$SELECT public.create_api_key('00000000-0000-0000-0000-000000771000', 'Key')$$, '42501', 'mfa_required', 'an API key needs the second factor');
+SELECT throws_ok($$SELECT public.transfer_ownership('00000000-0000-0000-0000-000000771000', '00000000-0000-0000-0000-00000077b002')$$, '42501', 'mfa_required', 'a transfer needs the second factor');
+SELECT throws_ok('SELECT public.delete_my_account()', '42501', 'mfa_required', 'deletion needs the second factor');
+SELECT throws_ok('SELECT public.request_account_deletion()', '42501', 'mfa_required', 'the other deletion entry point needs it too');
+RESET ROLE;
+SELECT is((SELECT count(*)::int FROM public.profiles WHERE id = '00000000-0000-0000-0000-00000077a001' AND deleted_at IS NULL), 1, 'refused deletions leave the account active');
+
+SELECT pg_temp.sign_in('b002', 'aal1');
+SET LOCAL ROLE authenticated;
+SELECT is(public.export_my_data() #>> '{auth,email}', 'assurance-none@example.test', 'a person without factors still exports');
+SELECT isnt_empty($$SELECT * FROM public.create_api_key('00000000-0000-0000-0000-000000771000', 'Key')$$, 'a person without factors still creates keys');
+RESET ROLE;
+
+SELECT pg_temp.sign_in('a001', 'aal2');
+SET LOCAL ROLE authenticated;
+SELECT is(public.export_my_data() #>> '{auth,email}', 'assurance-totp@example.test', 'aal2 exports');
+SELECT lives_ok($$SELECT public.transfer_ownership('00000000-0000-0000-0000-000000771000', '00000000-0000-0000-0000-00000077b002')$$, 'aal2 transfers');
+SELECT lives_ok('SELECT public.delete_my_account()', 'aal2 deletes the account');
+RESET ROLE;
 
 SELECT * FROM finish();
 ROLLBACK;
