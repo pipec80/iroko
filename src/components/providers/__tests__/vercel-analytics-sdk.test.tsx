@@ -43,9 +43,12 @@ it('injects one script per real SDK and blocks their events after revocation', a
   act(() => writeConsentCookie({ analytics: true, marketing: false }));
   await waitFor(() => expect(vercelScripts()).toHaveLength(2));
   await waitFor(() => expect(guard('vaq') && guard('siq')).toBeTruthy());
-  const event = { type: 'pageview', url: 'http://localhost/es?token_hash=SYNTHETIC' };
+  const event = {
+    type: 'pageview',
+    url: 'http://localhost/es?token_hash=SYNTHETIC&email=SYNTHETIC#SYNTHETIC',
+  };
   for (const queue of ['vaq', 'siq'] as const)
-    expect(guard(queue)?.(event)).toMatchObject({ url: '/es' });
+    expect(guard(queue)?.(event)).toEqual({ type: 'pageview', url: '/es' });
 
   act(() => writeConsentCookie({ analytics: false, marketing: false }));
   for (const queue of ['vaq', 'siq'] as const) expect(guard(queue)?.(event)).toBeNull();

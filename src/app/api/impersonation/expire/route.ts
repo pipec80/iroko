@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { env } from '@/env';
 import { routing } from '@/i18n/routing';
+import { publicOrigin } from '@/lib/config/public-origin';
 import { getSupabaseAuthCookieNames } from '@/lib/impersonation-cookie';
 import { logger } from '@/lib/logger';
 import { createClient } from '@/lib/supabase/server';
@@ -81,11 +82,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
   const target = returnDestination(request.nextUrl.searchParams.get('returnTo'));
   if (!impersonationEvidence && normalIdentityVerified) {
-    return NextResponse.redirect(new URL(target.next, request.url));
+    return NextResponse.redirect(new URL(target.next, publicOrigin(request)));
   }
-  const url = request.nextUrl.clone();
-  url.pathname = `/${target.locale}/login`;
-  url.search = '';
+  const url = new URL(`/${target.locale}/login`, publicOrigin(request));
   url.searchParams.set('next', target.next);
   if (impersonationEvidence) url.searchParams.set('impersonation', 'expired');
   const response = NextResponse.redirect(url);

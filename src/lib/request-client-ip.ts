@@ -20,12 +20,12 @@ function normalizeIp(value: string | null): string | null {
   return [high >> 8, high & 255, low >> 8, low & 255].join('.');
 }
 
-const reportedProblems = new Set<string>();
+let reported = false;
 
-// Once per process: the cause is configuration, so repeating it per request adds nothing.
+// Once per loaded module, not per request: the cause is configuration.
 function reportOnce(message: string): void {
-  if (reportedProblems.has(message)) return;
-  reportedProblems.add(message);
+  if (reported) return;
+  reported = true;
   logger.warn({ action: 'client_ip.resolve' }, message);
 }
 

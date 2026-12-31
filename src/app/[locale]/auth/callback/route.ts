@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { appConfig } from '@/config/app.config';
 import { env } from '@/env';
+import { publicOrigin } from '@/lib/config/public-origin';
 import { supabaseCookieOptions } from '@/lib/supabase/cookie-options';
 import { getRecentIdentitySession, verifyLinkIntent } from '@/lib/auth/identity-linking';
 import { getIdentityLinkingConfig } from '@/lib/auth/identity-linking-server';
@@ -87,7 +88,8 @@ export async function GET(
   { params }: { params: Promise<{ locale: string }> },
 ) {
   const { locale } = await params;
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
+  const origin = publicOrigin(request);
   const linkIntent = searchParams.get('linkIntent');
   if (linkIntent !== null) return finishGoogleLink(request, locale, linkIntent);
   const samlProvider = searchParams.get('samlProvider');

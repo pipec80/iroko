@@ -28,44 +28,40 @@ function readSections(toml) {
   for (const line of toml.split(/\r?\n/)) {
     const header = /^\[([^[\]]+)\]\s*(?:#.*)?$/.exec(line);
     if (header) current = sections[header[1]] ??= {};
-    const entry = /^(\w+)\s*=\s*"([^"]*)"\s*(?:#.*)?$/.exec(line);
-    if (entry) current[entry[1]] = entry[2];
+    const entry = /^\s*(\w+)\s*=\s*(["'])(.*?)\2\s*(?:#.*)?$/.exec(line);
+    if (entry) current[entry[1]] = entry[3];
   }
   return sections;
 }
 
 const envName = (value) => /^env\((\w+)\)$/.exec(value ?? '')?.[1];
 
-/** Destinos declarados en los bloques [remotes.<nombre>] de config.toml. */
-export function readTargets(toml) {
+/** Destino declarado en el bloque [remotes.<nombre>] de config.toml. */
+export function readTarget(toml, name) {
   const sections = readSections(toml);
-  const names = Object.keys(sections)
-    .map((section) => /^remotes\.([\w-]+)$/.exec(section)?.[1])
-    .filter(Boolean);
-  return Object.fromEntries(
-    names.map((name) => {
-      const block = `remotes.${name}`;
-      const vault = sections[`${block}.db.vault`] ?? {};
-      const smtp = sections[`${block}.auth.email.smtp`] ?? {};
-      const required = (value, key) => {
-        if (!value) throw new Error(`Falta en [${block}] de config.toml: ${key}`);
-        return value;
-      };
-      return [
-        name,
-        {
-          ref: required(sections[block].project_id, 'project_id'),
-          fromEmail: required(smtp.admin_email, 'auth.email.smtp.admin_email'),
-          resendKey: required(envName(smtp.pass), 'auth.email.smtp.pass = "env(...)"'),
-          emailWorkerSecret: required(
-            envName(vault.email_worker_secret),
-            'db.vault.email_worker_secret = "env(...)"',
-          ),
-          vaultSecrets: Object.values(vault).map(envName).filter(Boolean),
-        },
-      ];
-    }),
-  );
+  const block = `remotes.${name}`;
+  if (!sections[block]) {
+    const names = Object.keys(sections).flatMap(
+      (section) => /^remotes\.([\w-]+)$/.exec(section)?.[1] ?? [],
+    );
+    throw new Error(`Destino desconocido: ${name}. Usa: ${names.join(', ')}`);
+  }
+  const vault = sections[`${block}.db.vault`] ?? {};
+  const smtp = sections[`${block}.auth.email.smtp`] ?? {};
+  const required = (value, key) => {
+    if (!value) throw new Error(`Falta en [${block}] de config.toml: ${key}`);
+    return value;
+  };
+  return {
+    ref: required(sections[block].project_id, 'project_id'),
+    fromEmail: required(smtp.admin_email, 'auth.email.smtp.admin_email'),
+    resendKey: required(envName(smtp.pass), 'auth.email.smtp.pass = "env(...)"'),
+    emailWorkerSecret: required(
+      envName(vault.email_worker_secret),
+      'db.vault.email_worker_secret = "env(...)"',
+    ),
+    vaultSecrets: Object.values(vault).map(envName).filter(Boolean),
+  };
 }
 
 export const STEPS = ['db', 'buckets', 'functions', 'secrets', 'config', 'postgres'];
@@ -85,10 +81,7 @@ function requiredEnv(target, step) {
 }
 
 /** Arma el plan y lista las variables faltantes, sin ejecutar nada. */
-export function planBootstrap(targets, name, steps, env) {
-  const target = targets[name];
-  if (!target)
-    throw new Error(`Destino desconocido: ${name}. Usa: ${Object.keys(targets).join(', ')}`);
+export function planBootstrap(target, steps, env) {
   const unknown = steps.filter((step) => !STEPS.includes(step));
   if (unknown.length > 0)
     throw new Error(`Pasos desconocidos: ${unknown.join(', ')}. Usa: ${STEPS.join(', ')}`);
@@ -172,8 +165,8 @@ function runCli(args) {
 
 function main() {
   const options = parseArgs(process.argv.slice(2));
-  const targets = readTargets(readFileSync(CONFIG_FILE, 'utf8'));
-  const plan = planBootstrap(targets, options.target, options.steps, process.env);
+  const target = readTarget(readFileSync(CONFIG_FILE, 'utf8'), options.target);
+  const plan = planBootstrap(target, options.steps, process.env);
   process.stdout.write(
     `Destino: ${options.target} (${plan.ref})\nPasos: ${plan.steps.join(' → ')}\n`,
   );
@@ -191,8 +184,7 @@ function main() {
     return;
   }
   for (const step of plan.steps) {
-    const secrets =
-      step === 'secrets' ? writeSecretsFile(targets[options.target], process.env) : undefined;
+    const secrets = step === 'secrets' ? writeSecretsFile(target, process.env) : undefined;
     try {
       for (const args of commandsFor(step, plan.ref, secrets?.file ?? '')) runCli(args);
     } finally {

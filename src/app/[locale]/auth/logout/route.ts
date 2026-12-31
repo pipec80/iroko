@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { publicOrigin } from '@/lib/config/public-origin';
 import { logger } from '@/lib/logger';
 import { createClient } from '@/lib/supabase/server';
 import { invitationReturn } from '@/lib/auth/invitation-return';
@@ -9,7 +10,7 @@ export async function POST(
   { params }: { params: Promise<{ locale: string }> },
 ) {
   const { locale } = await params;
-  const { origin } = new URL(request.url);
+  const origin = publicOrigin(request);
 
   // CSRF: reject cross-origin logout requests (SECURITY_AUDIT F-07)
   const requestOrigin = request.headers.get('origin');

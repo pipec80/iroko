@@ -100,13 +100,18 @@ explica cada variable; estas deciden si la app funciona completa:
   sesión y `upgrade-insecure-requests` en la CSP.
 - `TRUSTED_CLIENT_IP_HEADER` con la cabecera que el proxy sobrescribe siempre,
   por ejemplo `x-real-ip`. Sin ella, `/api/v1/*` responde 503 y Contacto rechaza
-  los envíos; el registro lo indica una vez. El puerto de Node.js no debe ser
+  los envíos; el registro explica la causa. El puerto de Node.js no debe ser
   accesible sin pasar por el proxy.
 - `NEXT_PUBLIC_APP_ENV=production` si usas Sentry o PostHog. Se fija al compilar,
   igual que `POSTHOG_HOST` para el proxy `/ingest`.
 
-El proxy debe conservar `Host` o enviar `X-Forwarded-Host`: Next.js lo compara
-con `Origin` y rechaza los formularios si no coinciden.
+`SITE_URL` debe estar presente al compilar y al ejecutar: `robots.txt` y
+`sitemap.xml` se generan en la compilación.
+
+El proxy debe conservar la cabecera `Host`; en nginx, con
+`proxy_set_header Host $host`. Si la cambia, los formularios fallan o las
+páginas salen con `X-Robots-Tag: noindex`, porque el host no coincide con
+`SITE_URL`.
 
 ## Configuración y primer resultado
 

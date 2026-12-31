@@ -10,7 +10,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock('next/headers', () => ({ cookies: mocks.cookies }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: mocks.createClient }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
-vi.mock('@/env', () => ({ env: { NEXT_PUBLIC_SUPABASE_URL: 'http://localhost:54321' } }));
+const env = vi.hoisted(() => ({
+  NEXT_PUBLIC_SUPABASE_URL: 'http://localhost:54321',
+  SITE_URL: 'http://localhost:3000',
+}));
+vi.mock('@/env', () => ({ env }));
 vi.mock('@/i18n/routing', () => ({
   routing: { locales: ['es', 'en', 'pt', 'fr'], defaultLocale: 'es' },
 }));
@@ -48,6 +52,22 @@ beforeEach(() => {
   mocks.signOut.mockResolvedValue({ error: null });
 });
 describe('expired impersonation route', () => {
+  it('returns to the public origin behind a proxy', async () => {
+    env.SITE_URL = 'https://www.example.com';
+    try {
+      const expired = await GET(request());
+      expect(new URL(expired.headers.get('location') ?? '').origin).toBe(env.SITE_URL);
+
+      mocks.getClaims.mockResolvedValue({
+        data: { claims: { sub: ADMIN, app_metadata: {} } },
+        error: null,
+      });
+      const normal = await GET(new NextRequest('http://localhost:3000/api/impersonation/expire'));
+      expect(normal.headers.get('location')).toBe(`${env.SITE_URL}/es/dashboard`);
+    } finally {
+      env.SITE_URL = 'http://localhost:3000';
+    }
+  });
   it('preserves an unrelated normal session when a top-level GET has no impersonation evidence', async () => {
     mocks.getClaims.mockResolvedValue({
       data: { claims: { sub: ADMIN, app_metadata: {} } },

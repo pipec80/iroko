@@ -47,7 +47,7 @@ Cada una: prueba que falla por la razón correcta, arreglo, pruebas del área y 
   `TRUSTED_CLIENT_IP_HEADER` y exige una única IP válida.
 - `src/env.ts` rechaza `x-forwarded-for` y `forwarded`: son listas que el
   cliente puede iniciar, y `next start` conserva la que llega.
-- El registro explica una vez por proceso si falta la variable o si la cabecera
+- El registro explica una vez por ruta cargada si falta la variable o si la cabecera
   no trae una IP válida. Nunca escribe el valor recibido.
 - Pruebas: `request-client-ip.test.ts` (nueva), admisión de API y de Contacto.
 
@@ -71,7 +71,18 @@ Cada una: prueba que falla por la razón correcta, arreglo, pruebas del área y 
   no son secretos quedan escritos ahí, no en `env(...)`: así `config diff` los
   muestra y un `config push` sin variables cargadas no publica un valor vacío.
 
-### 5. Motivo de `cacheComponents: false` y documentación
+### 5. Origen público detrás de un proxy
+
+Lo encontró la revisión y se reprodujo con `next start`: `request.url` lleva la
+dirección del servidor de Node.js. El retorno de OAuth y la suplantación vencida
+redirigían a `localhost`, y el cierre de sesión por formulario respondía 403.
+
+- `src/lib/config/public-origin.ts`: `publicOrigin(request)` devuelve `SITE_URL`
+  fuera de Vercel y el origen de la petición en Vercel, para que los previews
+  sigan en su propio host.
+- Lo usan `auth/callback`, `auth/logout` e `impersonation/expire`.
+
+### 6. Motivo de `cacheComponents: false` y documentación
 
 - Se conserva `false`. El motivo vigente es el nonce: la guía de CSP de Next.js
   dice que Partial Prerendering es incompatible porque los scripts del shell
@@ -88,6 +99,7 @@ sin `vercel.json`. Se comprueba de nuevo al cerrar.
 - [ ] Detrás de HTTPS local, la cookie de sesión lleva `Secure`.
 - [ ] Con la cabecera configurada, `/api/v1/account` responde y Contacto envía.
 - [ ] Sin la cabecera, ambos fallan cerrados y el registro dice qué configurar.
+- [ ] El retorno de OAuth y el cierre de sesión usan el dominio público.
 - [ ] Al aceptar cookies no se pide ningún archivo de Vercel.
 - [ ] Por HTTP no se envía `upgrade-insecure-requests`.
 - [ ] Typecheck, lint, knip, suite completa, build y E2E del área.

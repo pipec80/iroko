@@ -48,11 +48,13 @@ it('keeps the current PostHog and Sentry destinations by default', async () => {
 it('sends the browser proxy to the configured PostHog region', async () => {
   vi.stubEnv('POSTHOG_HOST', 'https://eu.i.posthog.com');
   const { config, rewrites } = await loadConfig();
-  expect(JSON.stringify(rewrites)).not.toContain('us.i.posthog.com');
-  expect(rewrites).toContainEqual({
-    source: '/ingest/static/:path*',
-    destination: 'https://eu-assets.i.posthog.com/static/:path*',
-  });
+  expect(rewrites).toEqual([
+    {
+      source: '/ingest/static/:path*',
+      destination: 'https://eu-assets.i.posthog.com/static/:path*',
+    },
+    { source: '/ingest/:path*', destination: 'https://eu.i.posthog.com/:path*' },
+  ]);
   expect(config.env?.NEXT_PUBLIC_POSTHOG_UI_HOST).toBe('https://eu.posthog.com');
 });
 

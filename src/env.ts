@@ -1,7 +1,7 @@
 import { createEnv } from '@t3-oss/env-nextjs';
 import { z } from 'zod';
 import { appConfig } from '@/config/app.config';
-import { DEFAULT_POSTHOG_HOST, posthogHosts } from '@/lib/analytics/posthog-hosts';
+import { DEFAULT_POSTHOG_HOST } from '@/lib/analytics/posthog-hosts';
 import { isMockBillingOptedIn } from '@/lib/billing/mock-policy';
 import { missingIntegrationRequirements } from '@/lib/config/integration-requirements';
 import { LOCAL_SITE_ORIGIN, isSiteOrigin, parseSiteOrigin } from '@/lib/config/site-origin';
@@ -143,7 +143,7 @@ export const env = createEnv({
     // the raw PostHog host, so events aren't blocked by tracker blockers.
     NEXT_PUBLIC_POSTHOG_HOST: z.string().default('/ingest'),
     // Derived from POSTHOG_HOST by next.config.ts; never set manually.
-    NEXT_PUBLIC_POSTHOG_UI_HOST: z.string().url().default(posthogHosts(DEFAULT_POSTHOG_HOST).ui),
+    NEXT_PUBLIC_POSTHOG_UI_HOST: z.string().url().optional(),
     // Deployment environment outside Vercel. Unset runs count as `local`.
     NEXT_PUBLIC_APP_ENV: z.enum(['production', 'preview']).optional(),
     // O2T-07: `local` runs send no browser analytics unless
