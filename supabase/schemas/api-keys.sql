@@ -101,6 +101,7 @@ AS $$
 DECLARE
   v_key text;
 BEGIN
+  PERFORM private.assert_session_mfa();
   -- Serialize quota reads and admission; recheck authorization after waiting.
   PERFORM pg_advisory_xact_lock(hashtextextended('api-key-account:' || p_account_id::text, 0));
   PERFORM private.assert_account_admin(p_account_id);

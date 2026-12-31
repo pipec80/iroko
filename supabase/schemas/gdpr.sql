@@ -30,6 +30,7 @@ BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'not_authenticated' USING ERRCODE = '42501';
   END IF;
+  PERFORM private.assert_session_mfa();
 
   SELECT jsonb_build_object(
     'exported_at', now(),
@@ -122,6 +123,7 @@ BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'not_authenticated' USING ERRCODE = '42501';
   END IF;
+  PERFORM private.assert_session_mfa();
 
   SELECT string_agg(a.name || ' (' || a.slug || ')', ', ' ORDER BY a.name)
   INTO v_blocking_accounts

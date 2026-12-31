@@ -59,6 +59,26 @@ describe('webhook registration authorization boundary', () => {
     ).rejects.toMatchObject({ code: 'not_authenticated' });
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
+  it('rejects a pending second factor before privileged access or DNS', async () => {
+    mocks.claims.mockResolvedValue({
+      data: { claims: { sub: actor, aal: 'aal1', app_metadata: { mfa_enrolled: true } } },
+      error: null,
+    });
+    await expect(
+      prepareWebhookUrlValidation({ accountId, operation: 'create', url: 'https://example.com' }),
+    ).rejects.toMatchObject({ code: 'not_authorized' });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.resolve).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['a completed second factor', { aal: 'aal2', app_metadata: { mfa_enrolled: true } }],
+    ['no enrolled factor', { aal: 'aal1', app_metadata: { mfa_enrolled: false } }],
+  ])('accepts a session with %s', async (_label, claims) => {
+    mocks.claims.mockResolvedValue({ data: { claims: { sub: actor, ...claims } }, error: null });
+    await expect(
+      prepareWebhookUrlValidation({ accountId, operation: 'create', url: 'https://example.com' }),
+    ).resolves.toMatchObject({ ticket });
+  });
   it('reserves authorized durable budget before DNS, then issues a URL-bound ticket', async () => {
     mocks.resolve.mockImplementation(async () => {
       expect(mocks.rpc).toHaveBeenCalledWith(

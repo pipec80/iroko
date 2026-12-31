@@ -169,3 +169,9 @@ CREATE POLICY "Accounts can update their own robot configs" ON storage.objects
       (SELECT auth.uid())
     )) IN ('owner', 'admin', 'member')
   );
+
+-- Storage does not run public.check_request(), so this policy is its only session assurance check (IRO-29).
+CREATE POLICY require_session_assurance ON storage.objects
+  AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT private.session_meets_mfa()))
+  WITH CHECK ((SELECT private.session_meets_mfa()));

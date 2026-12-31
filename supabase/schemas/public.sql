@@ -156,7 +156,26 @@ DECLARE
   v_total   integer;
   v_now     timestamptz;
 BEGIN
-  -- GET/HEAD run on read replicas and never reach this hook.
+  -- Closed by default: a new table or RPC is protected without being listed.
+  -- The exceptions must work before the code is entered.
+  IF NOT private.session_meets_mfa()
+     AND COALESCE(current_setting('request.path', true), '') NOT IN (
+       '/rpc/begin_mfa_recovery',
+       '/rpc/end_impersonation_session',
+       '/rpc/get_active_plans',
+       '/rpc/saml_admission_status'
+     ) THEN
+    RAISE SQLSTATE 'PGRST' USING
+      message = json_build_object(
+        'code',    '42501',
+        'message', 'mfa_required')::text,
+      detail = json_build_object(
+        'status',      403,
+        'status_text', 'Forbidden',
+        'headers',     json_build_object())::text;
+  END IF;
+
+  -- Reads do reach this hook; only writes consume the per-IP budget.
   IF v_method IN ('GET', 'HEAD') OR v_method IS NULL THEN
     RETURN;
   END IF;
@@ -243,7 +262,7 @@ $$;
 ALTER FUNCTION "public"."check_request"() OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "public"."check_request"() IS 'Hook db_pre_request registrado en el rol authenticator. Limita POST/PUT/PATCH/DELETE a 100 peticiones por IP en 5 minutos. GET/HEAD están exentos. IP resuelta desde CF-Connecting-IP (Cloudflare, no falsificable) o, si falta, desde el último hop de X-Forwarded-For (tampoco falsificable por el cliente). Umbral ajustable en producción según la carga real.';
+COMMENT ON FUNCTION "public"."check_request"() IS 'Hook db_pre_request registrado en el rol authenticator. Corre en cada petición de la Data API, no en Storage ni Realtime. Primero rechaza con 403 mfa_required a quien tiene un factor verificado y no llegó a aal2, salvo cuatro RPC. Después limita POST/PUT/PATCH/DELETE a 100 peticiones por IP en 5 minutos; GET/HEAD no consumen ese límite. IP resuelta desde CF-Connecting-IP (Cloudflare, no falsificable) o, si falta, desde el último hop de X-Forwarded-For. Umbral ajustable en producción según la carga real.';
 
 
 
@@ -2381,6 +2400,11 @@ ALTER TABLE "public"."auth_recovery_codes" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "public"."documents" ENABLE ROW LEVEL SECURITY;
 
+CREATE POLICY require_session_assurance ON public.documents
+  AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT private.session_meets_mfa()))
+  WITH CHECK ((SELECT private.session_meets_mfa()));
+
 
 ALTER TABLE "public"."invitations" ENABLE ROW LEVEL SECURITY;
 
@@ -2403,8 +2427,18 @@ CREATE POLICY "owners_can_delete_projects" ON "public"."projects" FOR DELETE TO 
 
 ALTER TABLE "public"."profiles" ENABLE ROW LEVEL SECURITY;
 
+CREATE POLICY require_session_assurance ON public.profiles
+  AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT private.session_meets_mfa()))
+  WITH CHECK ((SELECT private.session_meets_mfa()));
+
 
 ALTER TABLE "public"."projects" ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY require_session_assurance ON public.projects
+  AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT private.session_meets_mfa()))
+  WITH CHECK ((SELECT private.session_meets_mfa()));
 
 
 GRANT USAGE ON SCHEMA "public" TO "postgres";
@@ -3306,6 +3340,22 @@ COMMENT ON COLUMN public.webhook_deliveries.created_at IS
 COMMENT ON COLUMN public.webhook_deliveries.delivered_at IS
   'Timestamp en que se confirmó la entrega exitosa. NULL si todavía no se entregó.';
 
+-- Session assurance for the example "robot" tables (IRO-29).
+CREATE POLICY require_session_assurance ON public.robot_contacts
+  AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT private.session_meets_mfa()))
+  WITH CHECK ((SELECT private.session_meets_mfa()));
+
+CREATE POLICY require_session_assurance ON public.robot_memories
+  AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT private.session_meets_mfa()))
+  WITH CHECK ((SELECT private.session_meets_mfa()));
+
+CREATE POLICY require_session_assurance ON public.robot_routines
+  AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT private.session_meets_mfa()))
+  WITH CHECK ((SELECT private.session_meets_mfa()));
+
 -- Columnas genéricas faltantes en las tablas del vertical de ejemplo "robot"
 -- (F1, ya tenían comentarios de negocio en sus columnas específicas).
 COMMENT ON COLUMN public.robot_routines.id IS
@@ -3687,6 +3737,7 @@ DECLARE
   v_account_type public.account_type;
   v_target_role  public.membership_role;
 BEGIN
+  PERFORM private.assert_session_mfa();
   -- Account is always locked before membership authorization or mutation.
   PERFORM 1 FROM public.accounts WHERE id=p_account_id FOR UPDATE;
   SELECT type INTO v_account_type

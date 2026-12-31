@@ -21,3 +21,9 @@ CREATE POLICY "presence_realtime_insert"
     topic LIKE 'account:%:presence' AND
     private.user_is_member(SPLIT_PART(topic, ':', 2)::uuid, (SELECT auth.uid()))
   );
+
+-- Covers every topic, not only presence. Realtime does not run public.check_request() (IRO-29).
+CREATE POLICY require_session_assurance ON realtime.messages
+  AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT private.session_meets_mfa()))
+  WITH CHECK ((SELECT private.session_meets_mfa()));

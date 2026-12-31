@@ -52,6 +52,11 @@ CREATE INDEX IF NOT EXISTS idx_announcements_created_by
 
 ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
 
+CREATE POLICY require_session_assurance ON public.announcements
+  AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT private.session_meets_mfa()))
+  WITH CHECK ((SELECT private.session_meets_mfa()));
+
 -- Cualquier usuario autenticado ve el historial completo de anuncios
 CREATE POLICY "announcements_select_all"
   ON public.announcements

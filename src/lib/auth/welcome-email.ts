@@ -24,6 +24,8 @@ export async function scheduleWelcomeEmail(
   const { email, id } = user;
 
   const { data: claimed, error } = await supabase.rpc('claim_welcome_email');
+  // Expected while the second factor is pending; new accounts claim before enrolling one.
+  if (error?.message === 'mfa_required') return;
   if (error) {
     logger.error({ userId: id, action: 'welcome_email', code: error.code }, 'Welcome claim failed');
     return;
