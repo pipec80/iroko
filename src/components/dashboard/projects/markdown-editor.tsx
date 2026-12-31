@@ -164,7 +164,7 @@ export function MarkdownEditor({
       )}
       <p
         className="border-border flex shrink-0 items-center gap-2 border-b px-5 py-2.5 text-[12px]"
-        style={{ background: 'var(--surface-base)', color: 'var(--text-secondary)' }}>
+        style={{ background: 'var(--surface-1)', color: 'var(--text-secondary)' }}>
         <Info size={14} strokeWidth={1.75} aria-hidden className="shrink-0" />
         {t('memoryOnly')}
       </p>
@@ -203,7 +203,7 @@ export function MarkdownEditor({
               ref={setPreviewEl}
               data-testid="markdown-preview"
               className="markdown-preview min-h-0 flex-1 overflow-y-auto p-5"
-              style={{ background: 'var(--surface-base)' }}>
+              style={{ background: 'var(--surface-1)' }}>
               {content.trim() ?
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
               : <p className="text-muted-foreground text-[13px] italic">{t('emptyPreview')}</p>}

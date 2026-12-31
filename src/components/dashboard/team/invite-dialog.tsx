@@ -42,7 +42,7 @@ export function InviteDialog({ allowAdmin = false }: { allowAdmin?: boolean }) {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="border-outline-variant/30 text-on-surface hover:bg-surface-container-high rounded-lg border px-4 py-2 text-sm font-medium transition-colors">
+              className="border-border-strong text-on-surface hover:bg-surface-3 rounded-lg border px-4 py-2 text-sm font-medium transition-colors">
               {t('cancel')}
             </button>
           }
