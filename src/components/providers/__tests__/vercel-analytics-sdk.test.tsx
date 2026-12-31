@@ -27,6 +27,8 @@ afterEach(() => vi.unstubAllEnvs());
 it('injects one script per real SDK and blocks their events after revocation', async () => {
   vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', 'production');
   vi.stubEnv('NODE_ENV', 'production');
+  // Loaded up front: a cold import can outlast waitFor's one second.
+  await Promise.all([import('@vercel/analytics/next'), import('@vercel/speed-insights/next')]);
   render(
     <PathnameContext value="/es">
       <PathParamsContext value={{ locale: 'es' }}>
