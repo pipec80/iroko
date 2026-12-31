@@ -111,7 +111,7 @@ action boundary, not only in documentation
 | ---------------- | ---------------------- | -------------- | ---------------------------------- | ------------------------------------------------------------- |
 | Email + password | On                     | On             | —                                  | `[auth.email]`                                                |
 | Email OTP        | On                     | On (primary)   | —                                  | `AUTH_EMAIL_OTP_ENABLED` + `otp/` templates                   |
-| Google OAuth     | On                     | On             | —                                  | `[auth.external.google]`                                      |
+| Google OAuth     | Off until enabled      | On             | —                                  | `[auth.external.google]`                                      |
 | TOTP MFA         | On                     | On             | —                                  | `[auth.mfa.totp]`                                             |
 | Magic link       | On                     | Off            | Product choice: OTP replaces it    | `AUTH_MAGIC_LINK_ENABLED`                                     |
 | Passkeys         | On (`rp_id` localhost) | Off            | Beta in Cloud                      | `[auth.passkey]`, `NEXT_PUBLIC_AUTH_PASSKEYS_ENABLED`         |

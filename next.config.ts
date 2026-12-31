@@ -4,15 +4,20 @@ import { withSentryConfig } from '@sentry/nextjs/config';
 import createNextIntlPlugin from 'next-intl/plugin';
 
 import { DEFAULT_POSTHOG_HOST, posthogHosts } from './src/lib/analytics/posthog-hosts';
+import { assertServices, isBillingConfigured } from './src/lib/config/services';
 import { isLocalValidation } from './src/lib/local-validation';
 import { isSentryUploadAuthorized } from './src/lib/sentry-build-policy';
 
 const withNextIntl = createNextIntlPlugin();
+// `next dev`, `next build` and `next start` all load this file, so a half configured
+// service stops here. Required variables wait for src/instrumentation.ts: type
+// generation loads this file without them.
+assertServices(process.env);
 const localValidation = isLocalValidation(process.env);
 // Absent when only types are generated; src/env.ts requires it to run the app.
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 if (
-  process.env.SENTRY_UPLOAD_SOURCE_MAPS !== undefined &&
+  process.env.SENTRY_UPLOAD_SOURCE_MAPS &&
   !['true', 'false'].includes(process.env.SENTRY_UPLOAD_SOURCE_MAPS)
 ) {
   throw new Error('SENTRY_UPLOAD_SOURCE_MAPS must be true, false or absent.');
@@ -31,12 +36,13 @@ const sentryUploadAuthorized = isSentryUploadAuthorized({
   trustedGithubRepository: process.env.SENTRY_UPLOAD_GITHUB_REPOSITORY,
   trustedVercelProjectId: process.env.SENTRY_UPLOAD_VERCEL_PROJECT_ID,
 });
-const posthog = posthogHosts(process.env.POSTHOG_HOST ?? DEFAULT_POSTHOG_HOST);
+const posthog = posthogHosts(process.env.POSTHOG_HOST || DEFAULT_POSTHOG_HOST);
 
 const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_LOCAL_VALIDATION: String(localValidation),
     NEXT_PUBLIC_POSTHOG_UI_HOST: posthog.ui,
+    NEXT_PUBLIC_BILLING_ENABLED: String(isBillingConfigured(process.env)),
   },
   // Off because the CSP in src/proxy.ts uses a per-request nonce: scripts in a
   // prerendered static shell have no access to it, so the browser would block them

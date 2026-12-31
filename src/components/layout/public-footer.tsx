@@ -13,7 +13,7 @@ export async function PublicFooter() {
       title: t('section_product'),
       links: [
         { label: t('link_features'), href: '/product' },
-        { label: t('link_pricing'), href: '/pricing' },
+        ...(appConfig.features.billing ? [{ label: t('link_pricing'), href: '/pricing' }] : []),
       ],
     },
     {

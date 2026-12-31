@@ -6,13 +6,17 @@ import type { SupabaseClient, User } from '@supabase/supabase-js';
 
 const mocks = vi.hoisted(() => ({
   after: vi.fn(),
+  emailEnabled: vi.fn(),
   send: vi.fn(),
   error: vi.fn(),
   rpc: vi.fn(),
 }));
 
 vi.mock('next/server', () => ({ after: mocks.after }));
-vi.mock('@/lib/email', () => ({ sendWelcomeEmail: mocks.send }));
+vi.mock('@/lib/email', () => ({
+  emailEnabled: mocks.emailEnabled,
+  sendWelcomeEmail: mocks.send,
+}));
 vi.mock('@/lib/logger', () => ({ logger: { error: mocks.error } }));
 
 import { scheduleWelcomeEmail } from '../welcome-email';
@@ -32,6 +36,7 @@ async function runScheduled() {
 describe('scheduleWelcomeEmail', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.emailEnabled.mockReturnValue(true);
     mocks.send.mockResolvedValue(undefined);
   });
 
@@ -43,6 +48,17 @@ describe('scheduleWelcomeEmail', () => {
 
     expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith('claim_welcome_email');
     expect(mocks.send).toHaveBeenCalledExactlyOnceWith('new@example.com', 'Ana');
+  });
+
+  it('should consume the claim without sending when the app cannot send email', async () => {
+    mocks.emailEnabled.mockReturnValue(false);
+    mocks.rpc.mockResolvedValue({ data: true, error: null });
+
+    await scheduleWelcomeEmail(supabase, user);
+
+    // Turning email on later must not greet an old account.
+    expect(mocks.rpc).toHaveBeenCalledOnce();
+    expect(mocks.after).not.toHaveBeenCalled();
   });
 
   it('should stay silent on a recurring login when the account was already greeted', async () => {

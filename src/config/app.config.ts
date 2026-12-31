@@ -25,7 +25,7 @@ export type AppConfig = {
   locales: typeof routing.locales;
   /**
    * Feature toggles — set to false to hide a module or vertical.
-   * These are build-time constants; never read process.env here.
+   * These are build-time constants: only inlined NEXT_PUBLIC_ variables may feed them.
    */
   features: {
     /** Show the Billing module (plan + invoices page). */
@@ -76,7 +76,8 @@ export const appConfig: AppConfig = {
   defaultLocale: routing.defaultLocale,
   locales: routing.locales,
   features: {
-    billing: true,
+    // Off when no payment provider was chosen; next.config.ts derives it at build time.
+    billing: process.env.NEXT_PUBLIC_BILLING_ENABLED !== 'false',
     // The reference Projects/editor surface is opt-in for acceptance (ADR 0005).
     projects: process.env.NEXT_PUBLIC_PROJECTS_ENABLED === 'true',
     members: true,

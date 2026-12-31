@@ -2,6 +2,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Mail, MapPin, Phone } from 'lucide-react';
 
 import { appConfig } from '@/config/app.config';
+import { emailEnabled } from '@/lib/email';
 import { publicPageMetadata } from '@/lib/public-metadata';
 
 import { ContactForm } from './contact-form';
@@ -29,11 +30,13 @@ export default async function ContactPage({ params }: { params: Promise<{ locale
         {/* Split layout */}
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-16">
           {/* Form */}
-          <div className="lg:col-span-7">
-            <div className="border-border rounded-2xl border p-6 sm:p-8">
-              <ContactForm />
+          {emailEnabled() && (
+            <div className="lg:col-span-7">
+              <div className="border-border rounded-2xl border p-6 sm:p-8">
+                <ContactForm />
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Contact details */}
           <div className="flex flex-col justify-start space-y-6 lg:col-span-5">

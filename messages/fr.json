@@ -459,6 +459,7 @@
     "error_already_invited": "Ces personnes ont déjà une invitation en attente. Aucune nouvelle invitation n'a été envoyée.",
     "warning_delivery_failed": "{count, plural, one {# invitation n'a pas pu être remise} other {# invitations n'ont pas pu être remises}}. L'invitation a bien été créée, mais l'e-mail n'est pas parti — vérifiez la configuration de messagerie.",
     "error_no_new_invitation": "Aucune nouvelle invitation n’a été envoyée.",
+    "error_email_unavailable": "Cette installation ne peut pas envoyer d’e-mails : aucune invitation n’a été créée. Prévenez la personne qui l’administre.",
     "error_admin_invitation_requires_owner": "Seul le propriétaire peut inviter une personne comme administratrice.",
     "warning_existing_members": "{count, plural, one {# adresse fait déjà partie de l’équipe} other {# adresses font déjà partie de l’équipe}}.",
     "warning_duplicates": "{count, plural, one {# adresse avait déjà une invitation en attente et a été ignorée} other {# adresses avaient déjà une invitation en attente et ont été ignorées}}.",

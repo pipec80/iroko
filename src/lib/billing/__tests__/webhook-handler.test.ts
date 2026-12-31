@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { appConfig } from '@/config/app.config';
+
 const mocks = vi.hoisted(() => ({
   reduceBillingEvent: vi.fn(),
   resolvePlanByExternalPrice: vi.fn(),
@@ -728,6 +730,21 @@ describe('handleProviderWebhook', () => {
       link: '/dashboard/billing',
       emailDelivery: true,
     });
+  });
+
+  it('does not link the notice to the billing page when payments are off', async () => {
+    mocks.verifyWebhook.mockResolvedValue(validEvent);
+    mocks.reduceBillingEvent.mockResolvedValue({ status: 'applied' });
+    appConfig.features.billing = false;
+    try {
+      await handleProviderWebhook('mock', JSON.stringify(validEvent), 'mock');
+    } finally {
+      appConfig.features.billing = true;
+    }
+    expect(mocks.notify).toHaveBeenCalledWith(
+      'owner-1',
+      expect.objectContaining({ link: undefined }),
+    );
   });
 
   it('still returns 200 when a post-commit notification fails', async () => {

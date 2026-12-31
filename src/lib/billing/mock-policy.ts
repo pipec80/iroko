@@ -5,7 +5,7 @@ type MockBillingConfig = {
   allowMockBilling?: string;
 };
 
-export function isMockBillingOptedIn(input: MockBillingConfig): boolean {
+function isMockBillingOptedIn(input: MockBillingConfig): boolean {
   return input.nodeEnv !== 'production' || input.allowMockBilling === 'true';
 }
 

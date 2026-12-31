@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { appConfig } from '@/config/app.config';
 import { env } from '@/env';
 import { createClient } from '@/lib/supabase/server';
 import { logger } from '@/lib/logger';
@@ -45,7 +46,7 @@ function publicRecord<T extends boolean | number>(
 
 /** Reads without persistent caching; account state remains independent of checkout availability. */
 export async function readBillingCatalog(): Promise<BillingCatalog> {
-  let provider: string = env.BILLING_DEFAULT_PROVIDER;
+  let provider: string = env.BILLING_DEFAULT_PROVIDER ?? 'none';
   let providerConfigured = false;
   try {
     provider = getPaymentProvider().name;
@@ -115,6 +116,8 @@ export async function readBillingCatalog(): Promise<BillingCatalog> {
 
 /** Projects an explicit allowlist; never sends provider identifiers or account data to public pages. */
 export async function getPublicCatalog(): Promise<PublicCatalogResult> {
+  if (!appConfig.features.billing)
+    return { status: 'unavailable', provider: 'none', plans: [], checkoutAvailable: false };
   const catalog = await readBillingCatalog();
   if (catalog.error || !catalog.checkoutAvailable) {
     return {

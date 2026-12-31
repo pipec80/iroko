@@ -459,6 +459,7 @@
     "error_already_invited": "Esas personas ya tienen una invitación pendiente. No se envió ninguna nueva.",
     "warning_delivery_failed": "{count, plural, one {No se pudo entregar # invitación} other {No se pudieron entregar # invitaciones}}. La invitación quedó creada, pero el correo no salió: revisa la configuración de email.",
     "error_no_new_invitation": "No se enviaron invitaciones nuevas.",
+    "error_email_unavailable": "Esta instalación no puede enviar correos, así que no se creó ninguna invitación. Avisa a la persona que la administra.",
     "error_admin_invitation_requires_owner": "Solo el propietario puede invitar a una persona como administradora.",
     "warning_existing_members": "{count, plural, one {# dirección ya pertenece al equipo} other {# direcciones ya pertenecen al equipo}}.",
     "warning_duplicates": "{count, plural, one {# dirección ya tenía invitación pendiente y se omitió} other {# direcciones ya tenían invitación pendiente y se omitieron}}.",

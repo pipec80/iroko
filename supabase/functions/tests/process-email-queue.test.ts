@@ -100,6 +100,25 @@ Deno.test('returns 500 and never opens the queue when an env var is missing', as
   }
 });
 
+Deno.test('answers 200 and keeps the queued messages when email is off', async () => {
+  for (const cron of [REQUIRED_ENV.CRON_SECRET, undefined]) {
+    const { deps, fetches, openQueueCalls } = makeDeps({
+      env: { RESEND_API_KEY: undefined, FROM_EMAIL: '', CRON_SECRET: cron },
+    });
+    const res = await handleRequest(dummyRequest, deps);
+    assertEquals(res.status, 200);
+    assertEquals(await res.json(), { disabled: true });
+    assertEquals(openQueueCalls(), 0);
+    assertEquals(fetches.length, 0);
+  }
+});
+
+Deno.test('checks the cron secret before saying that email is off', async () => {
+  const { deps } = makeDeps({ env: { RESEND_API_KEY: undefined, FROM_EMAIL: undefined } });
+  const res = await handleRequest(new Request('http://localhost/'), deps);
+  assertEquals(res.status, 401);
+});
+
 Deno.test(
   'returns 401 and never opens the queue when the cron secret header is missing',
   async () => {

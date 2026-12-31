@@ -53,6 +53,11 @@ Expected state:
 - The health query has a recent `invoked_at`, `status_code` in the 2xx range,
   `timed_out = false` and no error message.
 
+With neither `RESEND_API_KEY` nor `FROM_EMAIL` among the function secrets, email
+is off: the worker answers `200` with `{"disabled":true}`, so the health check
+passes while messages wait in the queue. Setting both sends them. With only one of
+the two it keeps answering `500`.
+
 The health query is authoritative for the HTTP response. `cron.job_run_details`
 alone only proves that pg_net queued the request, not that the worker answered.
 

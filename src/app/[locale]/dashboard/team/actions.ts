@@ -8,7 +8,7 @@ import { appConfig } from '@/config/app.config';
 import { env } from '@/env';
 import { readActiveAccountId } from '@/lib/active-account';
 import { captureServer } from '@/lib/analytics/server';
-import { sendInvitationEmail } from '@/lib/email';
+import { emailEnabled, sendInvitationEmail } from '@/lib/email';
 import { ACCOUNT_SESSION_RECOVERY_PATH, refreshAccountSession } from '@/lib/auth/account-session';
 import { logger } from '@/lib/logger';
 import { notify } from '@/lib/notifications';
@@ -116,6 +116,9 @@ export const inviteMembers = withServerAction(async function inviteMembers(
   const accountId = await getAccountId();
   if (!accountId) return { error: 'no_account' };
 
+  // The link travels only in the email: an invitation nobody receives cannot be accepted.
+  if (!emailEnabled()) return { error: 'email_unavailable' };
+
   const supabase = await createClient();
   const {
     data: { user: caller },
@@ -148,7 +151,7 @@ export const inviteMembers = withServerAction(async function inviteMembers(
       await notify(caller.id, {
         type: 'warning',
         title: 'Alcanzaste el límite de miembros de tu plan',
-        link: `/${locale}/dashboard/billing`,
+        link: appConfig.features.billing ? `/${locale}/dashboard/billing` : undefined,
       }).catch((err: unknown) => {
         logger.error(
           { action: 'team.invite.notify', accountId },

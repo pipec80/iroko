@@ -1,6 +1,6 @@
 import { after } from 'next/server';
 
-import { sendWelcomeEmail } from '@/lib/email';
+import { emailEnabled, sendWelcomeEmail } from '@/lib/email';
 import { logger } from '@/lib/logger';
 import type { Database } from '@/types/database';
 
@@ -30,7 +30,8 @@ export async function scheduleWelcomeEmail(
     logger.error({ userId: id, action: 'welcome_email', code: error.code }, 'Welcome claim failed');
     return;
   }
-  if (!claimed) return;
+  // Claimed even with email off, so turning it on later does not greet old accounts.
+  if (!claimed || !emailEnabled()) return;
 
   const givenName = user.user_metadata?.given_name;
   after(() =>

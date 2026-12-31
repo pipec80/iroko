@@ -196,6 +196,9 @@ jobs:
       - name: Test Supabase bootstrap commands
         run: pnpm test:cloud-bootstrap
 
+      - name: Test the setup check
+        run: pnpm test:setup-check
+
       - name: Run unit tests with coverage
         run: pnpm test:coverage
 
@@ -469,6 +472,7 @@ jobs:
           MOCK_BILLING_SECRET: 'cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd'
           # E2E ejecuta `next build && next start`, por lo que requiere opt-in
           # explícito para el fixture MockProvider en NODE_ENV=production.
+          BILLING_DEFAULT_PROVIDER: mock
           ALLOW_MOCK_BILLING: 'true'
           # Sin token, initAnalytics() no hace nada — 5 de los 7 escenarios de
           # analytics.spec.ts esperan tráfico de captura real hacia /ingest.
@@ -641,6 +645,7 @@ jobs:
           FROM_EMAIL: ${{ secrets.FROM_EMAIL || 'ci@example.com' }}
           MOCK_BILLING_SECRET: 'cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd'
           # WebKit también arranca Next en modo producción contra Supabase local.
+          BILLING_DEFAULT_PROVIDER: mock
           ALLOW_MOCK_BILLING: 'true'
 
       - name: Upload Playwright report
@@ -701,6 +706,7 @@ jobs:
       MOCK_BILLING_SECRET: 'cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd'
       # El build de CI valida la app con el fixture mock; los deploys reales
       # siguen requiriendo su provider configurado en el entorno del proveedor.
+      BILLING_DEFAULT_PROVIDER: mock
       ALLOW_MOCK_BILLING: 'true'
     steps:
       - name: Checkout

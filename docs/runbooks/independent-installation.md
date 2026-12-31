@@ -67,7 +67,8 @@ necesita frontera Git y raíz Turbopack verificadas.
    stack oficial comprobado. Elegir configuración de referencia según
    `src/config/app.config.ts`: proveedor ofrecido o sin nuevas compras. La
    selección de correo local se deriva de `MAILPIT_URL`; no añadir una env
-   `MAIL_TRANSPORT` paralela. Cuando billing está apagado en una instalación
+   `MAIL_TRANSPORT` paralela. Comprobar el resultado con `pnpm setup:check`
+   ([servicios externos](../architecture/external-services.md)). Cuando billing está apagado en una instalación
    nueva, no exigir credenciales de pago; una instalación con suscripciones
    previas conserva firma de callbacks, worker y soporte operacional.
 4. Aplicar historia de migraciones y seed desde el derivado sólo sobre el
@@ -106,7 +107,8 @@ explica cada variable; estas deciden si la app funciona completa:
   igual que `POSTHOG_HOST` para el proxy `/ingest`.
 
 `SITE_URL` debe estar presente al compilar y al ejecutar: `robots.txt` y
-`sitemap.xml` se generan en la compilación.
+`sitemap.xml` se generan en la compilación. `BILLING_DEFAULT_PROVIDER` también: el
+módulo de pagos se enciende al compilar.
 
 El proxy debe conservar la cabecera `Host`; en nginx, con
 `proxy_set_header Host $host`. Si la cambia, los formularios fallan o las

@@ -17,6 +17,15 @@ describe('buildSitemap', () => {
     }
   });
 
+  it('lists only the pages it is given', () => {
+    const withoutPricing = buildSitemap(
+      ORIGIN,
+      PUBLIC_PATHS.filter((path) => path !== '/pricing'),
+    );
+    expect(withoutPricing.some(({ url }) => url.endsWith('/pricing'))).toBe(false);
+    expect(withoutPricing).toHaveLength(LOCALES.length * (PUBLIC_PATHS.length - 1));
+  });
+
   it('never exposes private, Auth or loopback URLs', () => {
     expect(
       urls.every((url) => !/dashboard|login|signup|confirmation|reset-password|\/auth\//.test(url)),

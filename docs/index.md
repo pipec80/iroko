@@ -184,6 +184,8 @@ plan directory or parallel status inventory is introduced.
 - [Product strategy](architecture/product-strategy.md) — target promise,
   minimal complete integrations, adaptation boundaries and evidence required
   before making product claims.
+- [Servicios externos](architecture/external-services.md) — qué pasa con cada
+  servicio apagado o a medias, y la regla para sumar uno nuevo.
 - [System overview](architecture/system-overview.md) — system context,
   architectural boundaries and change map.
 - [External services/connector map follow-up](exec-plans/deferred/external-services-map.md) — deferred until after 012.4; consolidate actual services, connections, automation and verification evidence.

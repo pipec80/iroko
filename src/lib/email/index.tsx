@@ -4,6 +4,7 @@ import { Resend } from 'resend';
 
 import { appConfig } from '@/config/app.config';
 import { env } from '@/env';
+import { isEmailConfigured } from '@/lib/config/services';
 import { logger } from '@/lib/logger';
 
 import { InvitationEmail } from './templates/invitation';
@@ -31,6 +32,11 @@ export type NotificationEmailOpts = {
   /** URL de acción opcional. */
   link?: string;
 };
+
+/** False when this installation has no mail service: check it before promising an email. */
+export function emailEnabled(): boolean {
+  return isEmailConfigured(env);
+}
 
 let resendClient: Resend | null = null;
 
@@ -117,6 +123,7 @@ async function sendViaMailpit(
  * @param to - Dirección de email del destinatario
  * @param subject - Asunto del email
  * @param react - Template React Email
+ * @throws `email_not_configured` sin servicio de correo; ver `emailEnabled()`
  * @throws si el proveedor devuelve un error — quien llama debe reportarlo, no
  *   tragárselo: un fallo de entrega invisible es indistinguible del éxito
  */
@@ -125,13 +132,15 @@ export async function sendEmail(
   subject: string,
   react: React.ReactElement,
 ): Promise<void> {
+  const from = env.FROM_EMAIL;
+  if (!from || !emailEnabled()) throw new Error('email_not_configured');
   if (env.MAILPIT_URL) {
     await sendViaMailpit(to, subject, react);
     return;
   }
 
   const { error } = await withTimeout(
-    getResend().emails.send({ from: env.FROM_EMAIL, to, subject, react }),
+    getResend().emails.send({ from, to, subject, react }),
     'Resend',
   ).catch(() => {
     logger.error({ action: 'send_email', provider: 'resend' }, 'Email delivery failed');

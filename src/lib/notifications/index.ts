@@ -2,7 +2,7 @@ import { after } from 'next/server';
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/lib/logger';
-import { sendNotificationEmail } from '@/lib/email';
+import { emailEnabled, sendNotificationEmail } from '@/lib/email';
 import { normalizeNavigationLink } from '@/lib/validation/navigation-link';
 
 /** Tipo de notificación. Controla el color del ícono en el cliente. */
@@ -52,7 +52,7 @@ export async function notify(userId: string, payload: NotificationPayload): Prom
   }
 
   // Entrega por email — después de responder para garantizar ejecución en serverless.
-  if (payload.emailDelivery) {
+  if (payload.emailDelivery && emailEnabled()) {
     after(async () => {
       try {
         const {

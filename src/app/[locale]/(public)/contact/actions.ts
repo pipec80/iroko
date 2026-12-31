@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { logger } from '@/lib/logger';
 import { withServerAction } from '@/lib/server-action';
-import { sendNotificationEmail } from '@/lib/email';
+import { emailEnabled, sendNotificationEmail } from '@/lib/email';
 import { appConfig } from '@/config/app.config';
 import { admitContactSubmission } from '@/lib/contact/admission';
 import { contactFormSchema, type ContactFormInput } from '@/lib/validation/contact';
@@ -30,6 +30,8 @@ export const submitContactForm = withServerAction(async function submitContactFo
   if (!parsed.success) {
     return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
   }
+
+  if (!emailEnabled()) return { error: 'send_failed' };
 
   const admission = await admitContactSubmission();
   if (admission !== 'allowed') {

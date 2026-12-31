@@ -30,7 +30,7 @@ export function PublicNavbar() {
 
   const navLinks = [
     { label: t('link_product'), href: '/product' },
-    { label: t('link_pricing'), href: '/pricing' },
+    ...(appConfig.features.billing ? [{ label: t('link_pricing'), href: '/pricing' }] : []),
   ];
 
   return (

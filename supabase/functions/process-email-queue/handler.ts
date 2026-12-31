@@ -34,15 +34,21 @@ export async function handleRequest(req: Request, deps: Deps): Promise<Response>
   const resendApiKey = deps.env('RESEND_API_KEY');
   const fromEmail = deps.env('FROM_EMAIL');
   const cronSecret = deps.env('CRON_SECRET');
-  if (!dbUrl || !resendApiKey || !fromEmail || !cronSecret) {
-    return new Response('missing required env vars', { status: 500 });
-  }
-
   // Solo el cron interno (pg_net) puede invocar este worker — nunca un end
   // user. verify_jwt está apagado (config.toml) porque las secret keys
   // nuevas de Supabase no son JWT; el secreto compartido se valida acá.
-  if (req.headers.get('X-Cron-Secret') !== cronSecret) {
+  if (cronSecret && req.headers.get('X-Cron-Secret') !== cronSecret) {
     return new Response('unauthorized', { status: 401 });
+  }
+
+  // Email is optional: with none of its values the cron must not fail every
+  // minute. The messages stay in the queue.
+  if (!resendApiKey && !fromEmail) {
+    return Response.json({ disabled: true });
+  }
+
+  if (!dbUrl || !resendApiKey || !fromEmail || !cronSecret) {
+    return new Response('missing required env vars', { status: 500 });
   }
 
   const queue = deps.openQueue(dbUrl);

@@ -48,9 +48,12 @@ export function localizedAlternates(path: PublicPath, locale: string) {
   } satisfies NonNullable<Metadata['alternates']>;
 }
 
-export function buildSitemap(origin: string): MetadataRoute.Sitemap {
+export function buildSitemap(
+  origin: string,
+  paths: readonly PublicPath[] = PUBLIC_PATHS,
+): MetadataRoute.Sitemap {
   return routing.locales.flatMap((locale) =>
-    PUBLIC_PATHS.map((path) => ({
+    paths.map((path) => ({
       url: `${origin}/${locale}${path}`,
       alternates: { languages: localizedUrls(path, origin) },
     })),

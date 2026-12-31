@@ -14,6 +14,8 @@ from `docs/exec-plans/` (bounded, time-boxed implementation plans) and from
 
 - [System overview](system-overview.md) — context, building blocks, runtime
   boundaries, and a change map.
+- [External services](external-services.md) — how optional services turn on, off or
+  stop startup, and the rule to add a new one.
 - [Billing Platform v2 design](billing-platform-v2-design.md) — target billing
   domain and provider architecture; its active implementation status is owned
   by Plan 011.

@@ -11,6 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { appConfig } from '@/config/app.config';
 import { inviteMembers } from '@/app/[locale]/dashboard/team/actions';
 import { Link } from '@/i18n/routing';
 import { INVITABLE_ROLES } from '@/lib/validation/team';
@@ -24,6 +25,7 @@ const ERROR_KEYS: Record<string, string> = {
   max_10_emails: 'error_max_10_emails',
   no_account: 'error_generic',
   invite_failed: 'error_generic',
+  email_unavailable: 'error_email_unavailable',
   already_invited: 'error_already_invited',
   no_new_invitation: 'error_no_new_invitation',
   admin_invitation_requires_owner: 'error_admin_invitation_requires_owner',
@@ -124,9 +126,11 @@ export function InviteForm({
           {state.error === 'seat_limit_reached' ?
             <>
               {t('error_seat_limit')}{' '}
-              <Link href="/dashboard/billing" className="font-semibold underline">
-                {tOrgSettings('plan_gate_cta')}
-              </Link>
+              {appConfig.features.billing && (
+                <Link href="/dashboard/billing" className="font-semibold underline">
+                  {tOrgSettings('plan_gate_cta')}
+                </Link>
+              )}
             </>
           : t((ERROR_KEYS[state.error] ?? 'error_generic') as never)}
         </p>
