@@ -424,15 +424,17 @@ rp_origins = ["http://localhost:3000"]
 #   1. Crear OAuth App en el provider (Google Cloud Console, Azure Portal, etc)
 #   2. Redirect URI: http://127.0.0.1:54321/auth/v1/callback
 #   3. Agregar Client ID + Secret a .env.local
-#   4. Descomentar el bloque [auth.external.<provider>] correspondiente
+#   4. Encender el bloque [auth.external.<provider>] correspondiente
 #   5. supabase stop && supabase start
 # ============================================================================
 
 # ----------------------------------------------------------------------------
-# Google — Descomentar y configurar:
+# Google — apagado de base; cada proyecto Cloud lo enciende en su bloque
+# [remotes.<nombre>.auth.external.google]. En local: enabled = true y las dos
+# variables en .env.local.
 # ----------------------------------------------------------------------------
 [auth.external.google]
-enabled = true
+enabled = false
 client_id = "env(GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 redirect_uri = "http://127.0.0.1:54321/auth/v1/callback"
@@ -674,4 +676,5 @@ enabled = false
 enable_confirmations = true
 
 [remotes.iroko.auth.external.google]
+enabled = true
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
