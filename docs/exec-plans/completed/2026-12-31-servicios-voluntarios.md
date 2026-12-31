@@ -20,6 +20,8 @@ Con las reglas de `src/env.ts` y sin leer `.env.local`:
 | Plantilla con lo básico, producción | No arranca | Las mismas y `BILLING_DEFAULT_PROVIDER`                                                           |
 | Solo lo básico, producción          | No arranca | `RESEND_API_KEY`, `FROM_EMAIL`, `BILLING_DEFAULT_PROVIDER`                                        |
 
+Después del cambio, los tres casos arrancan.
+
 ## Decisiones
 
 - **Básico:** las tres variables de Supabase e `IMPERSONATION_COOKIE_SECRET`. `SITE_URL` conserva su
@@ -83,14 +85,14 @@ Reglas (vacío o solo espacios cuenta como ausente):
 | Captcha, SMTP de Auth                  | —                                  | siempre «revisar a mano»                                                                                | no      |
 | Webhooks salientes, revisión de cobros | su secreto                         | — (la otra mitad vive en Vault: «revisar a mano»)                                                       | no      |
 
-- [ ] Pruebas que fallan: una por cada fila «a medias», apagado total, valores nunca en el mensaje.
-- [ ] `env.test.ts` con el `createEnv` real: solo lo básico arranca en producción; líneas vacías
+- [x] Pruebas que fallan: una por cada fila «a medias», apagado total, valores nunca en el mensaje.
+- [x] `env.test.ts` con el `createEnv` real: solo lo básico arranca en producción; líneas vacías
       cuentan como ausentes; `.env.example` con lo básico arranca en desarrollo y producción.
-- [ ] `emptyStringAsUndefined: true`; `RESEND_API_KEY`, `FROM_EMAIL` y `BILLING_DEFAULT_PROVIDER`
+- [x] `emptyStringAsUndefined: true`; `RESEND_API_KEY`, `FROM_EMAIL` y `BILLING_DEFAULT_PROVIDER`
       opcionales; sin reglas cruzadas en `env.ts`.
-- [ ] Vacío como ausente también en lecturas directas: `POSTHOG_HOST` y `SENTRY_UPLOAD_SOURCE_MAPS`
+- [x] Vacío como ausente también en lecturas directas: `POSTHOG_HOST` y `SENTRY_UPLOAD_SOURCE_MAPS`
       en `next.config.ts`, y `src/lib/deployment-environment.ts`.
-- [ ] `next.config.ts` llama a `assertServices(process.env)`; `register()` llama a
+- [x] `next.config.ts` llama a `assertServices(process.env)`; `register()` llama a
       `assertServices(process.env, { includeRequired: true })`, importa `@/env` y registra los
       servicios apagados. `SKIP_ENV_VALIDATION=1` omite ambas.
 
@@ -100,11 +102,11 @@ Archivos: `src/lib/email/index.tsx`, `src/lib/auth/welcome-email.ts`, `src/lib/n
 `src/app/[locale]/dashboard/team/actions.ts`, `src/components/dashboard/team/invite-form.tsx`,
 `src/app/[locale]/(public)/contact/{page,actions}.tsx`, `messages/*.json` y sus pruebas.
 
-- [ ] `emailEnabled(): boolean` en `src/lib/email`. Bienvenida y notificación no intentan enviar ni
+- [x] `emailEnabled(): boolean` en `src/lib/email`. Bienvenida y notificación no intentan enviar ni
       registran un error.
-- [ ] `inviteMembers` responde `email_unavailable` antes de llamar a `invite_members`; texto en es,
+- [x] `inviteMembers` responde `email_unavailable` antes de llamar a `invite_members`; texto en es,
       en, pt y fr.
-- [ ] Contacto muestra sus datos sin el formulario, y la acción responde `send_failed` sin gastar
+- [x] Contacto muestra sus datos sin el formulario, y la acción responde `send_failed` sin gastar
       el límite de envíos.
 
 ### 3. Pagos apagados
@@ -112,25 +114,25 @@ Archivos: `src/lib/email/index.tsx`, `src/lib/auth/welcome-email.ts`, `src/lib/n
 Archivos: `src/config/app.config.ts`, `next.config.ts`, `src/lib/billing/{registry,public-catalog}.ts`,
 los enlaces a `/dashboard/billing` y `/pricing`, `src/app/sitemap.ts` y sus pruebas.
 
-- [ ] `features.billing` es falso cuando `NEXT_PUBLIC_BILLING_ENABLED === 'false'`.
-- [ ] Sin pagos no aparecen la sección de planes de la portada, `/pricing` (404), sus enlaces y su
+- [x] `features.billing` es falso cuando `NEXT_PUBLIC_BILLING_ENABLED === 'false'`.
+- [x] Sin pagos no aparecen la sección de planes de la portada, `/pricing` (404), sus enlaces y su
       entrada en el sitemap, ni los botones «Ver planes» del dashboard.
-- [ ] El catálogo no registra una advertencia cuando los pagos están apagados a propósito.
+- [x] El catálogo no registra una advertencia cuando los pagos están apagados a propósito.
 
 ### 4. Cola de correos y Google en Supabase
 
 Archivos: `supabase/functions/process-email-queue/handler.ts`, su prueba y `supabase/config.toml`.
 
-- [ ] Sin `RESEND_API_KEY` ni `FROM_EMAIL`: 200 `{"disabled":true}` sin abrir la cola; los mensajes
+- [x] Sin `RESEND_API_KEY` ni `FROM_EMAIL`: 200 `{"disabled":true}` sin abrir la cola; los mensajes
       quedan guardados. Con una sola de las dos: 500, como hoy.
-- [ ] `[auth.external.google] enabled = false` y `enabled = true` en
+- [x] `[auth.external.google] enabled = false` y `enabled = true` en
       `[remotes.iroko.auth.external.google]`.
 
 ### 5. `pnpm setup:check`
 
 Archivos: `scripts/setup-check.mjs`, su prueba, `package.json`.
 
-- [ ] Lee `.env.development.local`, `.env.local`, `.env.development` y `.env` con el orden de Next.js, usa
+- [x] Lee `.env.development.local`, `.env.local`, `.env.development` y `.env` con el orden de Next.js, usa
       `inspectServices` y muestra activo, apagado, incompleto o revisar a mano. Nunca muestra
       valores. Sale con 1 si algo está incompleto.
 
@@ -139,15 +141,25 @@ Archivos: `scripts/setup-check.mjs`, su prueba, `package.json`.
 Archivos: `.env.example`, `.github/workflows/ci.yml`, `docs/architecture/external-services.md`,
 `docs/index.md`, `docs/runbooks/{independent-installation,email-queue}.md`.
 
-- [ ] `.env.example` en tres bloques: solo Next.js, solo Supabase, en ambos lados. Lo básico primero;
+- [x] `.env.example` en tres bloques: solo Next.js, solo Supabase, en ambos lados. Lo básico primero;
       lo voluntario, comentado. Suma `WEBHOOK_WORKER_SECRET` y `SUPABASE_AUTH_CAPTCHA_SECRET`.
       Corrige los comentarios de Google y `MAILPIT_URL`.
-- [ ] Los trabajos E2E de CI declaran `BILLING_DEFAULT_PROVIDER: mock`, que antes era implícito.
-- [ ] La regla para sumar servicios queda en `docs/architecture/external-services.md`.
+- [x] Los trabajos E2E de CI declaran `BILLING_DEFAULT_PROVIDER: mock`, que antes era implícito.
+- [x] La regla para sumar servicios queda en `docs/architecture/external-services.md`.
 
 ## Aceptación
 
-- [ ] Con solo lo básico, la app compila y arranca en modo producción; portada, acceso y Contacto
+- [x] Con solo lo básico, la app compila y arranca en modo producción; portada, acceso y Contacto
       responden 200 y `/es/pricing`, 404.
-- [ ] Un servicio a medias detiene la compilación y el arranque con un mensaje claro.
-- [ ] `pnpm typecheck`, `pnpm lint`, `pnpm knip`, suite completa, scripts, Deno y E2E del área.
+- [x] Un servicio a medias detiene la compilación y el arranque con un mensaje claro.
+- [x] `pnpm typecheck`, `pnpm lint`, `pnpm knip`, suite completa, scripts, Deno y E2E del área.
+
+## Diferencias con el plan
+
+- Google con sus dos claves sale como «revisar a mano»: la app no puede saber si Supabase lo tiene
+  encendido.
+- `setup:check` también ejecuta `src/env.ts`, para avisar de valores mal escritos sin repetir reglas.
+- La bienvenida se da por hecha aunque el correo esté apagado: al encenderlo después, no se saluda a
+  cuentas antiguas.
+- Next.js solo registra un fallo de `register()` y deja vivo el proceso. `src/instrumentation.ts`
+  escribe el aviso y lo termina con salida 1.
