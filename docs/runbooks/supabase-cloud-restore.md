@@ -15,6 +15,25 @@ secretos.
 Pasar siempre `--remote=<ref>` explícito: `supabase/.temp` del repo está
 enlazado a producción.
 
+### Usar un proyecto propio
+
+Los datos del proyecto están solo en los bloques `[remotes.iroko*]` de
+`supabase/config.toml`; el script los lee de ahí. Para otro proyecto, cambia en
+esos bloques:
+
+1. el nombre `iroko` en todos los encabezados: es el valor de `--target`;
+2. `project_id` y `project_url`, con la referencia de tu proyecto;
+3. `webhook_worker_url` y `billing_worker_url`, con el dominio de tu app;
+4. `site_url` y `additional_redirect_urls`;
+5. `admin_email` (remitente de los correos) y `sender_name`;
+6. los nombres dentro de `env(...)`, si quieres otros. Los secretos van siempre
+   en la shell, nunca en el archivo.
+
+Los valores que no son secretos van escritos y no como `env(...)`: así
+`config diff` los muestra y un `config push` sin variables cargadas no los
+reemplaza por un texto sin resolver. Comprueba el resultado con `--dry-run`, que
+no escribe nada.
+
 ## Qué está como código y qué no
 
 | Elemento                                                                                                                       | Fuente                                                         | Cómo se aplica                          |
@@ -23,7 +42,7 @@ enlazado a producción.
 | Secretos de Vault                                                                                                              | `[remotes.*.db.vault]` en `config.toml`                        | script, paso `db` (`db push`)           |
 | Buckets de Storage                                                                                                             | `[storage.buckets.*]`                                          | script, paso `buckets`                  |
 | Edge Function `process-email-queue` (`verify_jwt = false`)                                                                     | `supabase/functions/` + `[functions.*]`                        | script, paso `functions`                |
-| Secretos de la Edge Function: `CRON_SECRET`, `RESEND_API_KEY`, `FROM_EMAIL`                                                    | variables de la shell                                          | script, paso `secrets`                  |
+| Secretos de la Edge Function: `CRON_SECRET`, `RESEND_API_KEY`, `FROM_EMAIL`                                                    | variables de la shell; remitente en `config.toml`              | script, paso `secrets`                  |
 | Auth (URLs, captcha, SMTP, plantillas, notificaciones, MFA, contraseñas, rate limits, hook, Google), API, pooler, SSL, Storage | `config.toml` base + `[remotes.*]`                             | script, paso `config`                   |
 | Overrides de Postgres sin clave en `config.toml` (`log_connections`, `log_disconnections`)                                     | `scripts/supabase-cloud-bootstrap.mjs`                         | script, paso `postgres`                 |
 | Cron jobs de billing (`billing-recovery-worker`, `billing-reconciliation-worker`)                                              | [billing-reconciliation.md](billing-reconciliation.md)         | A mano, por etapas (decisión operativa) |

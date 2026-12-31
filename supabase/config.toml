@@ -569,6 +569,8 @@ enabled = false
 # ============================================================================
 # Proyectos Cloud — perfiles [remotes.*]
 # ============================================================================
+# Para usar tu propio proyecto, cambia el nombre, la referencia, los dominios y el
+# remitente de un bloque: scripts/supabase-cloud-bootstrap.mjs los lee de aquí.
 # Cada bloque se combina con la base de arriba cuando el comando apunta a su
 # project_id (`config push`, `db push`, `config diff`). Hay un solo proyecto
 # Cloud (iroko): el MVP no separa datos de Preview (decisión O2.0, 2026-12-16;

@@ -91,6 +91,23 @@ runner atestado acepta ese argumento y valida el proyecto local exacto; no
 sustituirlo por consultas ad hoc que omitan sus guards. Registrar comandos,
 resultado y limpieza en la evidencia T3.
 
+### Publicar fuera de Vercel
+
+`pnpm build && pnpm start` detrás de un proxy inverso con HTTPS. `.env.example`
+explica cada variable; estas deciden si la app funciona completa:
+
+- `SITE_URL` con el origen `https://` público: activa `Secure` en la cookie de
+  sesión y `upgrade-insecure-requests` en la CSP.
+- `TRUSTED_CLIENT_IP_HEADER` con la cabecera que el proxy sobrescribe siempre,
+  por ejemplo `x-real-ip`. Sin ella, `/api/v1/*` responde 503 y Contacto rechaza
+  los envíos; el registro lo indica una vez. El puerto de Node.js no debe ser
+  accesible sin pasar por el proxy.
+- `NEXT_PUBLIC_APP_ENV=production` si usas Sentry o PostHog. Se fija al compilar,
+  igual que `POSTHOG_HOST` para el proxy `/ingest`.
+
+El proxy debe conservar `Host` o enviar `X-Forwarded-Host`: Next.js lo compara
+con `Origin` y rechaza los formularios si no coinciden.
+
 ## Configuración y primer resultado
 
 **Instalador:** registrar ruta, revisión, puertos, migraciones, variables no
