@@ -45,6 +45,7 @@ export default function ResetPasswordPage() {
           <PasswordInput
             id="password"
             name="password"
+            autoComplete="new-password"
             placeholder="••••••••"
             required
             minLength={8}
@@ -68,6 +69,7 @@ export default function ResetPasswordPage() {
           <PasswordInput
             id="confirm_password"
             name="confirm_password"
+            autoComplete="new-password"
             placeholder="••••••••"
             required
             minLength={8}

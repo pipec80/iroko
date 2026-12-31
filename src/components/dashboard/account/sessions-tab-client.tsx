@@ -202,7 +202,7 @@ export function SessionsTabClient({
   };
 
   return (
-    <Card className="border-outline-variant/10 rounded-3xl">
+    <Card className="border-border rounded-3xl">
       <CardHeader className="flex flex-col items-start justify-between gap-4 sm:flex-row">
         <div>
           <CardTitle>{labels.heading}</CardTitle>
@@ -233,7 +233,7 @@ export function SessionsTabClient({
         : <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
-                <tr className="border-outline-variant/10 text-on-surface-variant border-b text-left text-xs uppercase">
+                <tr className="border-border text-on-surface-variant border-b text-left text-xs uppercase">
                   <th className="py-2 pr-4">{labels.device}</th>
                   <th className="py-2 pr-4">{labels.location}</th>
                   <th className="py-2 pr-4">{labels.last_active}</th>
@@ -254,7 +254,7 @@ export function SessionsTabClient({
                     <tr
                       key={s.id}
                       data-testid="session-item"
-                      className="border-outline-variant/5 border-b last:border-b-0">
+                      className="border-border border-b last:border-b-0">
                       <td className="py-3 pr-4 align-top">
                         {isEditing ?
                           <form

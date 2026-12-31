@@ -147,11 +147,11 @@ test.describe('Auth flow', () => {
     expect(subject.toLowerCase()).toMatch(/confirm/);
     expect(confirmUrl).not.toBeNull();
 
-    // 4. Follow the OTP link: /auth/click (click shield) → button click
+    // 4. Follow the OTP link: /auth/click (click shield) → confirmation link
     //    → /auth/confirm (verifyOtp) → /es/dashboard (session established).
     await page.goto(confirmUrl as string);
-    await expect(page.getByRole('button', { name: /confirmar cuenta/i })).toBeVisible();
-    await page.getByRole('button', { name: /confirmar cuenta/i }).click();
+    await expect(page.getByRole('link', { name: /confirmar cuenta/i })).toBeVisible();
+    await page.getByRole('link', { name: /confirmar cuenta/i }).click();
     await page.waitForURL(/\/es\/dashboard$/, { timeout: 20_000 });
     await expect(page.getByRole('button', { name: /cambiar de organización/i })).toContainText(
       'Mi organización',

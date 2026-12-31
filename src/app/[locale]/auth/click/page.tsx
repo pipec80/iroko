@@ -49,18 +49,24 @@ export default async function AuthClickPage({
 
   if (!tokenHash || !type || !VALID_TYPES.has(type)) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center px-4">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex min-h-screen flex-col items-center justify-center px-4">
         <div className="w-full max-w-sm text-center">
+          <h1 className="text-foreground mb-4 text-2xl font-bold tracking-tight">
+            {t('click_title')}
+          </h1>
           <p
             role="alert"
-            className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm font-medium">
+            className="bg-destructive/10 rounded-md px-3 py-2 text-sm font-medium text-(--text-error)">
             {t('errors.confirmation_failed')}
           </p>
           <Link href="/login" className="text-primary mt-4 block text-sm font-semibold">
             {t('back_to_login')}
           </Link>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -71,7 +77,10 @@ export default async function AuthClickPage({
   const confirmHref = `/${confirmationLocale}/auth/confirm?${confirmParams.toString()}`;
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-4">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="flex min-h-screen flex-col items-center justify-center px-4">
       <Link href="/" className="mb-10 flex items-center gap-2">
         <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true">
           <rect width="32" height="32" rx="6" fill="var(--color-ink)" />
@@ -96,10 +105,10 @@ export default async function AuthClickPage({
           {t(keys.desc as Parameters<typeof t>[0])}
         </p>
 
-        <a href={confirmHref}>
-          <Button className="h-11 w-full">{t(keys.btn as Parameters<typeof t>[0])}</Button>
-        </a>
+        <Button asChild className="h-11 w-full">
+          <a href={confirmHref}>{t(keys.btn as Parameters<typeof t>[0])}</a>
+        </Button>
       </div>
-    </div>
+    </main>
   );
 }
