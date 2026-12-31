@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   storageRemove: vi.fn().mockResolvedValue({ error: null }),
   revalidatePath: vi.fn(),
   redirect: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -28,6 +30,10 @@ vi.mock('@/lib/supabase/server', () => ({
       from: () => ({ upload: mocks.storageUpload, remove: mocks.storageRemove }),
     },
   }),
+}));
+
+vi.mock('@/lib/logger', () => ({
+  logger: { info: vi.fn(), warn: mocks.warn, error: mocks.error },
 }));
 
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
@@ -56,6 +62,7 @@ vi.mock('@sentry/nextjs', () => ({
 
 import {
   updateProfileAction,
+  updateLocalePreferenceAction,
   updateEmailAction,
   updatePasswordFromSettingsAction,
   uploadAvatarAction,
@@ -86,6 +93,7 @@ function mockUnauthenticated() {
 }
 
 const PREV = {};
+const DATABASE_TEXT = 'duplicate key value violates unique constraint "accounts_private_idx"';
 
 const validProfileData = {
   given_name: 'Ana',
@@ -231,12 +239,12 @@ describe('deleteAccountAction', () => {
     expect(result.error).toBe('not_authenticated');
   });
 
-  it('should return the RPC error message (not the SQLSTATE code) when delete_my_account fails', async () => {
+  it('should return a stable code when delete_my_account fails', async () => {
     mockAuthenticated();
-    mocks.rpc.mockResolvedValue({ error: { code: '42501', message: 'permission_denied' } });
+    mocks.rpc.mockResolvedValue({ error: { code: '42501', message: DATABASE_TEXT } });
     const fd = makeFormData({ confirmation: 'ELIMINAR' });
     const result = await deleteAccountAction(PREV, fd);
-    expect(result.error).toBe('permission_denied');
+    expect(result.error).toBe('delete_failed');
   });
 
   it('should surface the blocking account names when the caller is a sole team owner', async () => {
@@ -293,11 +301,11 @@ describe('exportMyDataAction', () => {
     expect(result.data).toBeNull();
   });
 
-  it('should return the RPC error message when export_my_data fails', async () => {
+  it('should return a stable code when export_my_data fails', async () => {
     mockAuthenticated();
-    mocks.rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'boom' } });
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: '42501', message: DATABASE_TEXT } });
     const result = await exportMyDataAction();
-    expect(result.error).toBe('boom');
+    expect(result.error).toBe('export_failed');
     expect(result.data).toBeNull();
   });
 
@@ -675,5 +683,54 @@ describe('listMySessions', () => {
     mocks.rpc.mockResolvedValue({ data: rows, error: null });
     const result = await listMySessions();
     expect(result).toEqual(rows);
+  });
+});
+
+// ─── Database errors ─────────────────────────────────────────────────────────
+
+describe('database errors', () => {
+  const SESSION_ID = '11111111-1111-4111-8111-111111111111';
+  const actions = [
+    [
+      'updateProfileAction',
+      () => updateProfileAction(PREV, makeFormData(validProfileData)),
+      'update_failed',
+    ],
+    ['updateLocalePreferenceAction', () => updateLocalePreferenceAction('en'), 'update_failed'],
+    ['exportMyDataAction', () => exportMyDataAction(), 'export_failed'],
+    [
+      'deleteAccountAction',
+      () => deleteAccountAction(PREV, makeFormData({ confirmation: 'ELIMINAR' })),
+      'delete_failed',
+    ],
+    [
+      'generateRecoveryCodesAction',
+      () => generateRecoveryCodesAction(PREV, new FormData()),
+      'recovery_generate_failed',
+    ],
+    ['revokeSessionAction', () => revokeSessionAction(SESSION_ID), 'revoke_failed'],
+    ['renameSessionAction', () => renameSessionAction(SESSION_ID, 'Laptop'), 'rename_failed'],
+  ] as const;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAuthenticated();
+  });
+
+  it.each(actions)('%s keeps database text in the log only', async (_name, run, fallback) => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: '23505', message: DATABASE_TEXT } });
+
+    const result = await run();
+
+    expect(result.error).toBe(fallback);
+    expect(JSON.stringify(result)).not.toContain('accounts_private_idx');
+    const logged = [...mocks.warn.mock.calls, ...mocks.error.mock.calls];
+    expect(logged).toHaveLength(1);
+    expect(logged[0]?.[0]).toMatchObject({ code: '23505', message: DATABASE_TEXT });
+  });
+
+  it.each(actions.slice(0, 6))('%s still reports a pending second factor', async (_name, run) => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'mfa_required' } });
+    expect((await run()).error).toBe('mfa_required');
   });
 });

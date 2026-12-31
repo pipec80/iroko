@@ -20,16 +20,9 @@ import { appConfig } from '@/config/app.config';
 import { MfaSetup } from './mfa-setup';
 import { PasskeysCard } from './passkeys-card';
 import { PhoneMfaCard } from './phone-mfa-card';
+import { settingsErrorMessage } from './settings-error';
 
 const initialState: SettingsActionState = {};
-
-function translateError(
-  t: ReturnType<typeof useTranslations<'Settings'>>,
-  code: string | undefined,
-) {
-  if (!code) return null;
-  return t(`errors.${code}` as 'errors.generic', { default: t('errors.generic') });
-}
 
 function downloadJson(data: unknown, filenamePrefix: string) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -76,7 +69,7 @@ function ExportDataCard() {
         </Button>
         {error && (
           <p role="alert" className="text-error mt-3 text-sm">
-            {translateError(t, error)}
+            {settingsErrorMessage(t, error)}
           </p>
         )}
         {success && (
@@ -133,12 +126,12 @@ export function SecurityTab() {
     setIsPwDirty(true);
   }
 
-  const pwError = translateError(t, pwState.error);
-  const resetError = translateError(t, resetState.error);
+  const pwError = settingsErrorMessage(t, pwState.error);
+  const resetError = settingsErrorMessage(t, resetState.error);
   const delError =
     delState.error === 'sole_owner_must_transfer' ?
       t('errors.sole_owner_must_transfer', { accounts: delState.blockingAccounts ?? '' })
-    : translateError(t, delState.error);
+    : settingsErrorMessage(t, delState.error);
 
   return (
     <div className="flex flex-col gap-8">

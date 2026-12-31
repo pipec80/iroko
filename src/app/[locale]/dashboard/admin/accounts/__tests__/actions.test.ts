@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), warn: vi.fn() }));
 
 vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn().mockResolvedValue({ rpc: mocks.rpc }),
@@ -10,6 +10,8 @@ vi.mock('@sentry/nextjs', () => ({
   withScope: vi.fn(),
   captureException: vi.fn(),
 }));
+
+vi.mock('@/lib/logger', () => ({ logger: { warn: mocks.warn, error: vi.fn() } }));
 
 vi.mock('@/env', () => ({
   env: {
@@ -169,5 +171,27 @@ describe('getAdminAccount', () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
     mocks.rpc.mockResolvedValue({ data: null, error: { message: 'mfa_required' } });
     expect((await getAdminAccount(ACCOUNT_A)).error).toBe('mfa_required');
+  });
+
+  it('getAdminAccounts keeps database text in the log only', async () => {
+    const message = 'duplicate key value violates unique constraint "accounts_private_idx"';
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: '23505', message } });
+
+    expect(await getAdminAccounts({})).toEqual({ data: null, error: 'fetch_failed' });
+    expect(mocks.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ code: '23505', message }),
+      expect.any(String),
+    );
+  });
+
+  it('getAdminAccount keeps database text in the log only', async () => {
+    const message = 'duplicate key value violates unique constraint "accounts_private_idx"';
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: '23505', message } });
+
+    expect(await getAdminAccount(ACCOUNT_A)).toEqual({ data: null, error: 'fetch_failed' });
+    expect(mocks.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ code: '23505', message }),
+      expect.any(String),
+    );
   });
 });

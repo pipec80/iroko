@@ -11,7 +11,9 @@ const actions = vi.hoisted(() => ({
   exportData: vi.fn(),
 }));
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('next-intl', () => ({
+  useTranslations: () => Object.assign((key: string) => key, { has: () => true }),
+}));
 vi.mock('next/image', () => ({
   default: ({ src }: { src: string }) => <span data-testid="avatar-preview" data-src={src} />,
 }));

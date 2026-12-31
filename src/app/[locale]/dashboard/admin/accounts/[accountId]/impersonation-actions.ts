@@ -12,6 +12,7 @@ import {
   verifyImpersonationCookie,
 } from '@/lib/impersonation-cookie';
 import type { AdminReturnPayload } from '@/lib/impersonation-cookie';
+import { knownRpcError, PLATFORM_ADMIN_ERRORS } from '@/lib/known-rpc-error';
 import { logger } from '@/lib/logger';
 import { withServerAction } from '@/lib/server-action';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -78,6 +79,13 @@ async function closeOwnerRow(client: Client, sessionId: string): Promise<boolean
   }
   return false;
 }
+const BEGIN_ERRORS = [
+  ...PLATFORM_ADMIN_ERRORS,
+  'cannot_impersonate_self',
+  'cannot_impersonate_admin',
+  'target_not_found',
+] as const;
+
 class StartFailure extends Error {
   constructor(readonly code: string) {
     super(code);
@@ -109,7 +117,13 @@ export const startImpersonation = withServerAction(async function startImpersona
     p_target_user_id: targetUserId,
     p_reason: reason,
   });
-  if (beginError || !session) return { error: beginError?.message ?? 'start_failed' };
+  if (beginError || !session) {
+    logger.warn(
+      { action: 'impersonation.begin', code: beginError?.code, message: beginError?.message },
+      'begin_impersonation_session failed',
+    );
+    return { error: knownRpcError(beginError, BEGIN_ERRORS, 'start_failed') };
+  }
   const payload: AdminReturnPayload = {
     accessToken: adminSession.access_token,
     refreshToken: adminSession.refresh_token,

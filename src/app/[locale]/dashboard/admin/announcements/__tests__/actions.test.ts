@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), warn: vi.fn() }));
 
 vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn().mockResolvedValue({ rpc: mocks.rpc }),
@@ -10,6 +10,8 @@ vi.mock('@sentry/nextjs', () => ({
   withScope: vi.fn(),
   captureException: vi.fn(),
 }));
+
+vi.mock('@/lib/logger', () => ({ logger: { warn: mocks.warn, error: vi.fn() } }));
 
 vi.mock('@/env', () => ({
   env: {
@@ -100,5 +102,19 @@ describe('publishAnnouncement', () => {
       p_body: 'El sábado a las 3am',
       p_link: undefined,
     });
+  });
+
+  it('publishAnnouncement keeps database text in the log only', async () => {
+    const message = 'duplicate key value violates unique constraint "accounts_private_idx"';
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: '23505', message } });
+
+    expect(await publishAnnouncement({ type: 'info', title: 'x' })).toEqual({
+      data: null,
+      error: 'publish_failed',
+    });
+    expect(mocks.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ code: '23505', message }),
+      expect.any(String),
+    );
   });
 });
