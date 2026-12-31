@@ -66,6 +66,15 @@ describe('scheduleWelcomeEmail', () => {
     );
   });
 
+  it('should wait quietly when the login still needs its second factor', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'mfa_required' } });
+
+    await scheduleWelcomeEmail(supabase, user);
+
+    expect(mocks.after).not.toHaveBeenCalled();
+    expect(mocks.error).not.toHaveBeenCalled();
+  });
+
   it('should not claim when the user has no email address', async () => {
     await scheduleWelcomeEmail(supabase, { ...user, email: undefined });
 

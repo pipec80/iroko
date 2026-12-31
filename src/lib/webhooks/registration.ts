@@ -67,6 +67,10 @@ export async function prepareWebhookUrlValidation(
   const { data: claims, error: claimsError } = await userClient.auth.getClaims(accessToken);
   const actor = z.uuid().safeParse(claims?.claims.sub);
   if (claimsError || !actor.success) throw new WebhookRegistrationError('not_authenticated');
+  // The secret key below skips the database check. SQL still refuses the final
+  // mutation when this claim is stale, so the claim is enough to spare the DNS work.
+  if (claims?.claims.app_metadata?.mfa_enrolled === true && claims.claims.aal !== 'aal2')
+    throw new WebhookRegistrationError('not_authorized');
   try {
     const url = canonicalizeWebhookUrl(parsed.data.url).href;
     const admin = createAdminClient();

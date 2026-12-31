@@ -93,6 +93,12 @@ export async function GET(
       'Invitation refused',
     );
     const retry = invitationReturn(`/${locale}/auth/accept-invitation?token=${token}`, locale);
+    if (retry && error.message === 'mfa_required') {
+      const destination = new URL(`/${locale}/login`, env.SITE_URL);
+      destination.searchParams.set('mfa', 'required');
+      destination.searchParams.set('next', retry);
+      return redirectPreservingSession(response, destination.toString());
+    }
     if (retry) {
       const destination = new URL(`/${locale}/auth/invitation`, env.SITE_URL);
       if (error.message === 'seat_limit_reached') {

@@ -104,6 +104,21 @@ describe('GET /[locale]/auth/accept-invitation', () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
+  it('asks for the pending second factor and returns to the same invitation', async () => {
+    const token = 'a'.repeat(64);
+    getUser.mockResolvedValue({ data: { user: { id: 'user-1', email: 'a@test.com' } } });
+    single.mockResolvedValue({ data: null, error: { code: '42501', message: 'mfa_required' } });
+
+    const response = await GET(makeRequest(token), { params });
+    const location = new URL(response.headers.get('location') ?? '');
+
+    expect(location.pathname).toBe('/es/login');
+    expect(location.searchParams.get('mfa')).toBe('required');
+    expect(location.searchParams.get('next')).toBe(`/es/auth/accept-invitation?token=${token}`);
+    expect(refreshSession).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
   it('reports a full organization without refreshing the session or notifying its inviter', async () => {
     getUser.mockResolvedValue({ data: { user: { id: 'user-1' } } });
     single.mockResolvedValue({ data: null, error: { message: 'seat_limit_reached' } });
