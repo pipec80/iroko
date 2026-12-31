@@ -64,7 +64,7 @@ function ExportDataCard() {
   }
 
   return (
-    <Card className="border-outline-variant/10 rounded-3xl">
+    <Card className="border-border rounded-3xl">
       <CardHeader>
         <CardTitle>{t('security.export_data_heading')}</CardTitle>
         <CardDescription>{t('security.export_data_description')}</CardDescription>
@@ -143,7 +143,7 @@ export function SecurityTab() {
   return (
     <div className="flex flex-col gap-8">
       {/* Change password */}
-      <Card className="border-outline-variant/10 rounded-3xl">
+      <Card className="border-border rounded-3xl">
         <CardHeader>
           <CardTitle>{t('security.change_password_heading')}</CardTitle>
           <CardDescription>{t('security.password_policy_hint')}</CardDescription>
@@ -162,6 +162,7 @@ export function SecurityTab() {
                 showLockIcon={false}
                 id="current_password"
                 name="current_password"
+                autoComplete="current-password"
                 value={passwordFields.current}
                 onChange={(event) => editPassword('current', event.target.value)}
                 required
@@ -184,6 +185,7 @@ export function SecurityTab() {
                 showLockIcon={false}
                 id="password"
                 name="password"
+                autoComplete="new-password"
                 value={passwordFields.password}
                 onChange={(event) => editPassword('password', event.target.value)}
                 required
@@ -206,6 +208,7 @@ export function SecurityTab() {
                 showLockIcon={false}
                 id="confirm_password"
                 name="confirm_password"
+                autoComplete="new-password"
                 value={passwordFields.confirm}
                 onChange={(event) => editPassword('confirm', event.target.value)}
                 required
@@ -254,7 +257,7 @@ export function SecurityTab() {
       {appConfig.features.phoneMfa && <PhoneMfaCard />}
 
       {/* Reset password */}
-      <Card className="border-outline-variant/10 rounded-3xl">
+      <Card className="border-border rounded-3xl">
         <CardHeader>
           <CardTitle>{t('security.reset_password_heading')}</CardTitle>
           <CardDescription>{t('security.reset_password_description')}</CardDescription>
@@ -318,7 +321,7 @@ export function SecurityTab() {
               type="submit"
               variant="destructive"
               disabled={delPending || !isDelDirty}
-              className="bg-error text-on-error hover:opacity-90">
+              className="bg-error text-(--color-paper) hover:opacity-90">
               {t('security.delete_account_button')}
             </Button>
           </form>
