@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import { readBoundedWebhookBody } from '@/lib/webhooks/read-bounded-body';
+
 import {
   prepareWebhookUrlValidation,
   webhookRegistrationErrorCode,
@@ -18,28 +20,6 @@ const requestSchema = z
   .strict()
   .refine((value) => (value.operation === 'update' ? !!value.endpointId : !value.endpointId));
 
-async function readBody(request: Request): Promise<unknown> {
-  if (!request.body) throw new Error('invalid_body');
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let bytes = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes += value.byteLength;
-      if (bytes > MAX_BODY_BYTES) {
-        await reader.cancel();
-        throw new Error('invalid_body');
-      }
-      chunks.push(value);
-    }
-    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
-  } finally {
-    reader.releaseLock();
-  }
-}
-
 /** Session-authenticated validation; durable role and budget checks precede DNS. */
 export async function POST(request: Request): Promise<Response> {
   const authorization = request.headers.get('authorization');
@@ -51,7 +31,9 @@ export async function POST(request: Request): Promise<Response> {
     return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
   let input: z.infer<typeof requestSchema>;
   try {
-    input = requestSchema.parse(await readBody(request));
+    const body = await readBoundedWebhookBody(request, MAX_BODY_BYTES);
+    if (!body) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
+    input = requestSchema.parse(JSON.parse(body.toString('utf8')));
   } catch {
     return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
   }

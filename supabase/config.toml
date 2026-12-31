@@ -414,7 +414,7 @@ enabled = true
 [auth.webauthn]
 rp_display_name = "Iroko QA"
 rp_id = "localhost"
-rp_origins = ["http://localhost:3001"]
+rp_origins = ["http://localhost:3000"]
 
 # ============================================================================
 # OAuth Providers — REQUIEREN Client ID y Secret de cada provider.
@@ -620,6 +620,11 @@ additional_redirect_urls = [
   "https://project-a89lv.vercel.app/**",
   "https://iroko-pipec80-labs.vercel.app/**",
   "https://iroko-*-pipec80-labs.vercel.app/**",
+  "https://preview.chelipe.com/es/auth/confirm",
+  "https://preview.chelipe.com/en/auth/confirm",
+  "https://preview.chelipe.com/pt/auth/confirm",
+  "https://preview.chelipe.com/fr/auth/confirm",
+  'https://preview.chelipe.com/pt/auth/callback\?next=%2Fpt%2Fdashboard%2Faccount%3Ftab%3Dsecurity',
   "http://localhost:3000",
   "http://localhost:3000/**",
   "http://127.0.0.1:3000/**",

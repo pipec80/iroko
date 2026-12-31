@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Link } from '@/i18n/routing';
-import { safeRedirectPath } from '@/lib/auth/safe-redirect';
+import { dashboardLoginReturn, safeRedirectPath } from '@/lib/auth/safe-redirect';
 import { invitationReturn } from '@/lib/auth/invitation-return';
 import { signInWithPasskeyAndCheckMfa } from '@/lib/auth/passkey-login';
 import type { MfaOption } from '@/lib/auth/phone-mfa';
@@ -72,6 +72,7 @@ export function LoginClient({
   }, [resumeMfa]);
   const next = safeRedirectPath(searchParams.get('next'), locale);
   const invite = invitationReturn(next, locale);
+  const emailNext = invite ?? (emailOtpEnabled ? dashboardLoginReturn(next, locale) : null);
   const [email, setEmail] = useState('');
   const [emailStep, setEmailStep] = useState<'email' | 'code' | 'password'>('email');
   const magicLinkOnly = !emailOtpEnabled && magicLinkEnabled;
@@ -490,7 +491,7 @@ export function LoginClient({
               />
             </div>
           : <input type="hidden" name="email" value={email} readOnly />}
-          {invite && <input type="hidden" name="next" value={invite} />}
+          {emailNext && <input type="hidden" name="next" value={emailNext} />}
           <CaptchaField resetKey={magicCaptchaResetKey} onReadyChange={setMagicCaptchaReady} />
           <Button
             variant={emailStep === 'email' ? 'default' : 'outline'}
@@ -651,7 +652,7 @@ export function LoginClient({
               disabled={oauthPending}
               onClick={() =>
                 startOAuth(() => {
-                  void oauthAction('google', invite ?? undefined);
+                  void oauthAction('google', next);
                 })
               }
               className="h-11 gap-2">

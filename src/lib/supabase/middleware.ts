@@ -89,8 +89,8 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   let sessionCookiesRefreshed = false;
 
   // Redirects are separate responses: the SDK's writes must reach the browser.
-  function redirectWithSession(url: URL): NextResponse {
-    const response = NextResponse.redirect(url);
+  function redirectWithSession(url: URL, status: 303 | 307 = 307): NextResponse {
+    const response = NextResponse.redirect(url, status);
     for (const cookie of supabaseResponse.cookies.getAll()) response.cookies.set(cookie);
     for (const header of ['cache-control', 'expires', 'pragma']) {
       const value = supabaseResponse.headers.get(header);
@@ -274,7 +274,8 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     url.pathname = '/api/impersonation/expire';
     url.search = '';
     url.searchParams.set('returnTo', request.nextUrl.pathname);
-    return redirectWithSession(url);
+    // A form submission must stop here and follow the GET-only cleanup route.
+    return redirectWithSession(url, request.method === 'POST' ? 303 : 307);
   }
 
   if (

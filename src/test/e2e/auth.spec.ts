@@ -13,6 +13,25 @@ import { deleteUserByEmail, execSqlAsPostgres, fetchLatestMessageTo, uniqueEmail
  */
 
 test.describe('Auth flow', () => {
+  test('login sends Auth messages without serializing the Billing catalog', async ({ page }) => {
+    for (const locale of ['es', 'en', 'pt', 'fr']) {
+      const response = await page.goto(`/${locale}/login`);
+      expect(response?.status()).toBe(200);
+      await expect(page.locator('html')).toHaveAttribute('lang', locale);
+      await expect(page.locator('input[name="email"][type="email"]')).toBeVisible();
+      const html = await response?.text();
+      expect(html).toContain(String.raw`\"Auth\":{`);
+      expect(html).not.toContain(String.raw`\"Billing\":{`);
+    }
+
+    await page.locator('a[href="/fr"]:visible').first().click();
+    await expect(page).toHaveURL(/\/fr$/);
+    await page.locator('a[href="/fr/login"]:visible').first().click();
+    await expect(page).toHaveURL(/\/fr\/login$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+    await expect(page.locator('input[name="email"][type="email"]')).toBeVisible();
+  });
+
   test('redirects unauthenticated users to /es/login @smoke', async ({ page }) => {
     const response = await page.goto('/es/dashboard', { waitUntil: 'commit' });
     await page.waitForURL(/\/es\/login/);
@@ -128,11 +147,11 @@ test.describe('Auth flow', () => {
     expect(subject.toLowerCase()).toMatch(/confirm/);
     expect(confirmUrl).not.toBeNull();
 
-    // 4. Follow the OTP link: /auth/click (click shield) → button click
+    // 4. Follow the OTP link: /auth/click (click shield) → confirmation link
     //    → /auth/confirm (verifyOtp) → /es/dashboard (session established).
     await page.goto(confirmUrl as string);
-    await expect(page.getByRole('button', { name: /confirmar cuenta/i })).toBeVisible();
-    await page.getByRole('button', { name: /confirmar cuenta/i }).click();
+    await expect(page.getByRole('link', { name: /confirmar cuenta/i })).toBeVisible();
+    await page.getByRole('link', { name: /confirmar cuenta/i }).click();
     await page.waitForURL(/\/es\/dashboard$/, { timeout: 20_000 });
     await expect(page.getByRole('button', { name: /cambiar de organización/i })).toContainText(
       'Mi organización',

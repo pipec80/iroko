@@ -6,7 +6,7 @@ export default function GlobalNotFound() {
       <body>
         <div className="flex min-h-screen flex-col items-center justify-center gap-8 p-8 font-sans">
           <div className="text-center">
-            <span className="text-on-surface-variant font-mono text-[120px] leading-none font-bold tracking-tighter opacity-10">
+            <span className="text-muted-foreground font-mono text-[120px] leading-none font-bold tracking-tighter">
               404
             </span>
           </div>

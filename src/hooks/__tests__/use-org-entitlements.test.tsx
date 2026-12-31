@@ -65,11 +65,14 @@ describe('useOrgEntitlements', () => {
     const { result } = renderHook(() => useOrgEntitlements(), { wrapper });
     await waitFor(() => expect(result.current.data).toBeDefined());
     expect(result.current.data?.planSlug).toBe('pro');
+    expect(mocks.getOrgEntitlements).toHaveBeenCalledWith('account');
+    for (const call of mocks.getOrgEntitlements.mock.calls) expect(call).toEqual(['account']);
   });
 
   it('should surface an error when the server action fails', async () => {
-    mocks.getOrgEntitlements.mockResolvedValue({ data: null, error: 'no_active_account' });
+    mocks.getOrgEntitlements.mockResolvedValue({ data: null, error: 'account_changed' });
     const { result } = renderHook(() => useOrgEntitlements(), { wrapper });
     await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data).toBeUndefined();
   });
 });

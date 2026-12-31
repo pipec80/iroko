@@ -145,7 +145,7 @@ export function NewProjectDialog({ variant }: NewProjectDialogProps) {
               maxLength={80}
               placeholder={t('form_name_placeholder')}
               aria-invalid={!!state.error}
-              className="bg-surface-container-low border-outline-variant/30 text-on-surface placeholder:text-on-surface-variant/40 focus:border-primary w-full rounded-lg border px-3 py-2.5 text-sm transition-colors focus:outline-none"
+              className="bg-surface-2 border-border-strong text-on-surface placeholder:text-on-surface-variant/40 focus:border-primary w-full rounded-lg border px-3 py-2.5 text-sm transition-colors focus:outline-none"
             />
           </div>
 
@@ -163,7 +163,7 @@ export function NewProjectDialog({ variant }: NewProjectDialogProps) {
               rows={2}
               maxLength={300}
               placeholder={t('form_desc_placeholder')}
-              className="bg-surface-container-low border-outline-variant/30 text-on-surface placeholder:text-on-surface-variant/40 focus:border-primary w-full rounded-lg border px-3 py-2.5 text-sm transition-colors focus:outline-none"
+              className="bg-surface-2 border-border-strong text-on-surface placeholder:text-on-surface-variant/40 focus:border-primary w-full rounded-lg border px-3 py-2.5 text-sm transition-colors focus:outline-none"
             />
           </div>
 
@@ -247,7 +247,7 @@ export function NewProjectDialog({ variant }: NewProjectDialogProps) {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="border-outline-variant/30 text-on-surface hover:bg-surface-container-high rounded-lg border px-4 py-2 text-sm font-medium transition-colors">
+              className="border-border-strong text-on-surface hover:bg-surface-3 rounded-lg border px-4 py-2 text-sm font-medium transition-colors">
               {t('btn_cancel')}
             </button>
             <button

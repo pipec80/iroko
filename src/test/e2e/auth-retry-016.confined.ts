@@ -51,7 +51,7 @@ test('a localized404 has one document and remains interactive after hydration', 
   expect(hydrationErrors).toEqual([]);
 });
 
-test('global error Retry recovers after a controlled root failure is removed', async ({
+test('localized global error recovers after a controlled root failure is removed', async ({
   page,
   context,
 }) => {
@@ -59,8 +59,9 @@ test('global error Retry recovers after a controlled root failure is removed', a
     { name: 'plan016-root-failure', value: '1', url: 'http://localhost:3000' },
   ]);
   await page.goto('/es/login');
-  await expect(page.getByRole('heading', { name: 'Something went wrong!' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('heading', { name: 'Algo salió mal' })).toBeVisible();
   await context.clearCookies({ name: 'plan016-root-failure' });
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
   await expect(page.locator('input[name="password"]')).toBeVisible();
 });

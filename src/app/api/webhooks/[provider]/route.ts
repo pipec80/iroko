@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 
 import { handleProviderWebhook } from '@/lib/billing/webhook-handler';
 import { logger } from '@/lib/logger';
+import { VERCEL_FUNCTION_BODY_LIMIT_BYTES } from '@/lib/validation/upload-limits';
+import { readBoundedWebhookBody } from '@/lib/webhooks/read-bounded-body';
 
 const SIGNATURE_HEADER_BY_PROVIDER: Record<string, string> = {
   stripe: 'stripe-signature',
@@ -32,7 +34,14 @@ function notificationIdFromRawBody(rawBody: string): string | undefined {
 /** Recibe webhooks de proveedores de pago: /api/webhooks/{mock|stripe|mercadopago} (F2-2A). */
 export async function POST(request: Request, ctx: { params: Promise<{ provider: string }> }) {
   const { provider } = await ctx.params;
-  const rawBody = await request.text();
+  let payload: Buffer | null;
+  try {
+    payload = await readBoundedWebhookBody(request, VERCEL_FUNCTION_BODY_LIMIT_BYTES);
+  } catch {
+    return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
+  }
+  if (!payload) return NextResponse.json({ error: 'body_too_large' }, { status: 413 });
+  const rawBody = new TextDecoder().decode(payload);
   const signatureHeader = SIGNATURE_HEADER_BY_PROVIDER[provider] ?? 'x-webhook-signature';
   let signature = request.headers.get(signatureHeader) ?? 'mock';
   // Mercado Pago manda ts/v1 en x-signature y x-request-id en otro header;

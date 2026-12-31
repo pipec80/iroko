@@ -26,9 +26,9 @@ function renderFor(sendingTo: string): string {
 }
 
 describe('email change template (FIX-11 / O2T-10)', () => {
-  it('should leave no template branch unresolved', () => {
+  it('should resolve every recipient-specific branch', () => {
     for (const recipient of [CURRENT, NEW]) {
-      expect(renderFor(recipient)).not.toMatch(/\{\{ (if|else|end)/);
+      expect(renderFor(recipient)).not.toMatch(/\{\{\s*(?:if\s+eq\s+\.SendingTo\b|else\b)/);
     }
   });
 

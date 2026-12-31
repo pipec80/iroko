@@ -80,6 +80,10 @@
     "quick_robot_desc": "Traitement par IA"
   },
   "Auth": {
+    "account_refresh_title": "Actualisez votre session",
+    "account_refresh_description": "Votre modification a été enregistrée. Actualisez votre session pour ouvrir le tableau de bord avec le compte actuel.",
+    "account_refresh_failed": "Nous n'avons pas pu actualiser votre session. Réessayez.",
+    "account_refresh_retry": "Actualiser la session",
     "phone_otp_sign_in": "Se connecter avec un code SMS",
     "phone_otp_phone": "Numéro avec indicatif du pays",
     "phone_otp_sent": "Vous recevrez un code si ce numéro permet de vous connecter.",
@@ -602,6 +606,7 @@
   },
   "Errors": {
     "title": "Quelque chose a mal tourné",
+    "global_description": "Une erreur inattendue s'est produite.",
     "description": "Une erreur inattendue s'est produite. Vous pouvez réessayer ou retourner à l'accueil.",
     "retry": "Réessayer",
     "dashboard_title": "Erreur du tableau de bord",
@@ -643,6 +648,7 @@
   "LegalTerms": {
     "eyebrow": "Légal",
     "title": "Conditions d'utilisation",
+    "meta_description": "Consultez les conditions d’utilisation du service Iroko.",
     "last_updated": "Dernière mise à jour : 1 janvier 2026",
     "sections": [
       {
@@ -694,6 +700,7 @@
   "LegalPrivacy": {
     "eyebrow": "Légal",
     "title": "Politique de confidentialité",
+    "meta_description": "Consultez les informations d’Iroko sur les données personnelles et les cookies.",
     "last_updated": "Dernière mise à jour : 1 janvier 2026",
     "sections": [
       {
@@ -902,6 +909,7 @@
     "error_invalid_email_format": "Indiquez un e-mail valide.",
     "error_message_required": "Écrivez un message.",
     "error_message_too_long": "Le message est trop long.",
+    "error_rate_limited": "La limite d’envoi est atteinte. Réessayez plus tard.",
     "error_generic": "Une erreur est survenue. Veuillez réessayer.",
     "contact_section_title": "Contact direct",
     "location_label": "Localisation",
@@ -1124,6 +1132,7 @@
     "api_keys_empty": "Aucune clé API pour le moment.",
     "api_keys_not_authorized": "Seuls les owners et admins peuvent gérer les clés API.",
     "api_keys_error": "Impossible de charger les clés. Réessayez.",
+    "entitlements_error": "Impossible de vérifier les fonctionnalités du forfait. Rechargez la page pour réessayer.",
     "api_keys_create_error": "Impossible de créer la clé. Réessayez.",
     "api_keys_revoke_error": "Impossible de révoquer la clé. Réessayez.",
     "api_keys_loading": "Chargement des clés…",

@@ -1,7 +1,11 @@
+import { render } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   verify: vi.fn(),
+  messages: { Billing: { mock_title: 'Checkout' }, Common: { cancel: 'Cancel' } },
+  provider: vi.fn(({ children }: { children: ReactNode }) => children),
   env: { NODE_ENV: 'test', ALLOW_MOCK_BILLING: undefined as string | undefined },
 }));
 vi.mock('@/env', () => ({ env: mocks.env }));
@@ -14,7 +18,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('next-intl/server', () => ({
   setRequestLocale: vi.fn(),
   getTranslations: async () => (key: string) => key,
+  getMessages: async () => mocks.messages,
 }));
+vi.mock('next-intl', () => ({ NextIntlClientProvider: mocks.provider }));
 vi.mock('@/components/dashboard/org/mock-checkout-form', () => ({ MockCheckoutForm: () => null }));
 
 import MockCheckoutPage from '../page';
@@ -64,8 +70,11 @@ describe('mock checkout page boundaries', () => {
       successUrl: 'https://app.example/ok',
       cancelUrl: 'https://app.example/no',
     });
-    await expect(MockCheckoutPage(props)).resolves.toEqual(
-      expect.objectContaining({ type: 'div' }),
-    );
+    render(await MockCheckoutPage(props));
+
+    expect(mocks.provider.mock.calls[0]?.[0]).toMatchObject({
+      messages: { Billing: mocks.messages.Billing },
+    });
+    expect(mocks.provider.mock.calls[0]?.[0]).not.toHaveProperty('messages.Common');
   });
 });

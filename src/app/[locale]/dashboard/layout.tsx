@@ -1,4 +1,5 @@
-import { setRequestLocale } from 'next-intl/server';
+import { NextIntlClientProvider } from 'next-intl';
+import { getMessages, setRequestLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { after } from 'next/server';
 
@@ -60,14 +61,17 @@ export default async function DashboardRouteLayout({
   const userId = claims.sub;
   const accountId = (claims.app_metadata?.account_id as string | undefined) ?? null;
   const scope = { userId, accountId: accountId ?? '', impersonatedBy: impersonatedBy ?? null };
+  const messages = await getMessages();
   return (
-    <IdentityScopeProvider scope={scope}>
-      <DocumentDraftProvider
-        key={`${userId}:${accountId ?? ''}:${impersonatedBy ?? ''}`}
-        userId={userId}
-        accountId={accountId}>
-        <DashboardLayout impersonationBanner={banner}>{children}</DashboardLayout>
-      </DocumentDraftProvider>
-    </IdentityScopeProvider>
+    <NextIntlClientProvider messages={messages}>
+      <IdentityScopeProvider scope={scope}>
+        <DocumentDraftProvider
+          key={`${userId}:${accountId ?? ''}:${impersonatedBy ?? ''}`}
+          userId={userId}
+          accountId={accountId}>
+          <DashboardLayout impersonationBanner={banner}>{children}</DashboardLayout>
+        </DocumentDraftProvider>
+      </IdentityScopeProvider>
+    </NextIntlClientProvider>
   );
 }

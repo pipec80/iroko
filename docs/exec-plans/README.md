@@ -1,5 +1,8 @@
 # Execution Plan Lifecycle
 
+[O3 · Perfeccionamiento de Next.js](completed/2026-12-23-o3-nextjs-remediation.md).
+Aceptado el 30 de diciembre sobre `cf90eb4` e integrado en `main` como `84de8ba`.
+
 [O2-T — cierre técnico previo a aceptación funcional, 17 dic](completed/2026-12-17-o2t-cierre-tecnico.md).
 Único plan de O2-T: lotes con punto de control, solo lectura sobre Cloud salvo
 autorización. No inicia O3. Revisión 3: lotes técnicos cerrados e integrados el 21-dic; reset de Cloud hecho y QA humana general cerrada por el propietario el 22-dic, que ese día confirmó el cierre formal de O2.

@@ -7,10 +7,10 @@ import { useEffect } from 'react';
 
 export default function GlobalError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   const t = useTranslations('Errors');
 
@@ -32,7 +32,7 @@ export default function GlobalError({
         <p className="text-muted-foreground max-w-md text-sm">{t('description')}</p>
       </div>
       <button
-        onClick={reset}
+        onClick={retry}
         className="bg-primary text-primary-foreground rounded-xl px-8 py-3 text-sm font-bold shadow-md transition-all hover:shadow-lg active:scale-95">
         {t('retry')}
       </button>
