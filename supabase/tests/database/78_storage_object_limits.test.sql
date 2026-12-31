@@ -2,7 +2,7 @@
 -- Run with: pnpm supa:test
 
 BEGIN;
-SELECT plan(21);
+SELECT plan(23);
 
 SELECT is_empty(
   $$SELECT id FROM storage.buckets WHERE public AND 'image/svg+xml' = ANY (allowed_mime_types)$$,
@@ -57,6 +57,9 @@ SELECT lives_ok(
   $$SELECT pg_temp.put('avatars', 'plain.png', NULL)$$,
   'a write without metadata is left to the Storage API checks');
 SELECT lives_ok(
+  $$SELECT pg_temp.put('avatars', 'signed.png', '{"mimetype":"application/json","contentLength":2}')$$,
+  'signing an upload is accepted: that type belongs to the request, not to the file');
+SELECT lives_ok(
   $$SELECT pg_temp.put('documents', '00000000-0000-0000-0000-000000007801/note.txt',
       '{"mimetype":"text/plain","size":10}')$$,
   'a document type is accepted in the documents bucket');
@@ -82,6 +85,10 @@ SELECT throws_ok(
       '{"mimetype":"image/svg+xml","size":10}')$$,
   '42501', 'new row violates row-level security policy "storage_limits_insert" for table "objects"',
   'SVG is refused in documents');
+SELECT throws_ok(
+  $$SELECT pg_temp.put('avatars', 'untyped', '{"size":10}')$$,
+  '42501', 'new row violates row-level security policy "storage_limits_insert" for table "objects"',
+  'a stored file must declare its type');
 SELECT throws_ok(
   $$SELECT pg_temp.put('robot_configs', 'a.html', '{"mimetype":"text/html","size":10}')$$,
   '42501', 'new row violates row-level security policy "storage_limits_insert" for table "objects"',

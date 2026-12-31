@@ -13,6 +13,8 @@ WHERE id = 'robot_configs';
 
 -- Storage checks a bucket's limits only while receiving a file, not when it copies or
 -- moves one. These policies read the same bucket row, so there is one place to configure.
+-- Only a stored file has a size: before that, metadata describes the request, and
+-- signing an upload carries the request's own content type.
 -- SECURITY DEFINER: RLS hides storage.buckets from authenticated.
 CREATE OR REPLACE FUNCTION private.storage_object_within_limits(p_bucket_id text, p_metadata jsonb)
 RETURNS boolean
@@ -21,18 +23,16 @@ STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT EXISTS (
+  SELECT p_metadata ->> 'size' IS NULL OR EXISTS (
     SELECT 1
     FROM storage.buckets AS bucket
     WHERE bucket.id = p_bucket_id
       AND (
         bucket.allowed_mime_types IS NULL
-        OR p_metadata ->> 'mimetype' IS NULL
         OR p_metadata ->> 'mimetype' = ANY (bucket.allowed_mime_types)
       )
       AND (
         bucket.file_size_limit IS NULL
-        OR p_metadata ->> 'size' IS NULL
         OR (p_metadata ->> 'size')::bigint <= bucket.file_size_limit
       )
   );
