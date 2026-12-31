@@ -50,7 +50,7 @@ test('only pull requests authored by Dependabot receive the E2E exemption', () =
   assert.doesNotMatch(workflow, /startsWith\(github\.head_ref, 'dependabot\/'\)/);
 });
 
-test('CI routes confined 017 scenarios through the existing isolated runner and owned Auth policy', () => {
+test('CI routes confined 017 scenarios through the existing isolated runner and tracked Auth policy', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
   const e2e = workflow.slice(workflow.indexOf('\n  e2e:'), workflow.indexOf('\n  e2e-webkit:'));
   const general = e2e.slice(
@@ -58,32 +58,19 @@ test('CI routes confined 017 scenarios through the existing isolated runner and 
     e2e.indexOf('- name: Test confined acceptance runner'),
   );
   assert.doesNotMatch(general, /LOCAL_VALIDATION/);
-  const policy = e2e.slice(
-    e2e.indexOf('- name: Prepare owned CI Auth password policy'),
-    e2e.indexOf('- name: Run confined 017 acceptance'),
-  );
-  assert.match(policy, /true\|saas-boilerplate\|true/);
-  assert.match(policy, /GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION/);
-  assert.match(policy, /test ! -e \/\.env/);
-  assert.match(policy, /docker exec --user 0 -i supabase_auth_saas-boilerplate/);
-  assert.match(policy, /umask 022; set -C; cat > \/\.env/);
-  assert.match(policy, /GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD=true/);
-  assert.match(policy, /docker restart supabase_auth_saas-boilerplate/);
-  assert.match(policy, /\.State\.Health\.Status/);
-  assert.match(policy, /seq 1 30/);
-  assert.doesNotMatch(policy, /supabase (?:stop|start)|docker restart supabase_db/);
   assert.match(
     e2e,
     /env -i PATH="\$PATH" HOME="\$HOME" node scripts\/run-plan-017-local\.mjs password-settings\.spec\.ts analytics\.spec\.ts/,
   );
   assert.ok(
     e2e.indexOf('Run confined CSP and consumer acceptance') <
-      e2e.indexOf('Prepare owned CI Auth password policy'),
-  );
-  assert.ok(
-    e2e.indexOf('Prepare owned CI Auth password policy') <
       e2e.indexOf('Run confined 017 acceptance'),
   );
+  // The policy comes from the tracked config, never from a patched container.
+  assert.doesNotMatch(e2e, /docker exec [^\n]*supabase_auth|docker restart supabase_auth/);
+  const config = readFileSync(new URL('../../supabase/config.toml', import.meta.url), 'utf8');
+  assert.match(config, /^secure_password_change = true$/m);
+  assert.match(config, /^require_current_password = true$/m);
   assert.doesNotMatch(
     e2e.slice(e2e.indexOf('- name: Run confined 017 acceptance')),
     /continue-on-error:\s*true/,

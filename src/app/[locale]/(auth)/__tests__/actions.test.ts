@@ -755,19 +755,20 @@ describe('magicLinkAction', () => {
     );
   });
 
-  it('returns the Supabase error code when sending fails', async () => {
-    mocks.signInWithOtp.mockResolvedValue({ error: { code: 'over_email_send_rate_limit' } });
-
+  it.each([
+    'over_email_send_rate_limit',
+    'over_request_rate_limit',
+    'captcha_failed',
+    'otp_disabled',
+    undefined,
+  ])('answers like a missing account when Auth fails with %s', async (code) => {
     const fd = makeFormData({ email: 'ana@example.com' });
-    const result = await magicLinkAction(PREV, fd);
+    mocks.adminRpc.mockResolvedValueOnce({ data: 'missing', error: null });
+    const missing = await magicLinkAction(PREV, fd);
+    mocks.signInWithOtp.mockResolvedValue({ error: { code } });
 
-    expect(result.error).toBe('over_email_send_rate_limit');
-  });
-
-  it('returns the same acknowledgement when OTP signup is disabled', async () => {
-    mocks.signInWithOtp.mockResolvedValue({ error: { code: 'otp_disabled' } });
-    const result = await magicLinkAction(PREV, makeFormData({ email: 'ana@example.com' }));
-    expect(result).toEqual({ success: 'magic_link_sent' });
+    expect(await magicLinkAction(PREV, fd)).toEqual(missing);
+    expect(mocks.signInWithOtp).toHaveBeenCalledOnce();
   });
 
   it('returns magic_link_sent on success', async () => {
@@ -785,8 +786,8 @@ describe('magicLinkAction', () => {
         error: options.captchaToken === 'magic-fresh-token' ? null : { code: 'captcha_failed' },
       }),
     );
-    const withoutToken = await magicLinkAction(PREV, makeFormData({ email: 'ana@example.com' }));
-    expect(withoutToken.error).toBe('captcha_failed');
+    await magicLinkAction(PREV, makeFormData({ email: 'ana@example.com' }));
+    expect(mocks.signInWithOtp.mock.lastCall?.[0].options).not.toHaveProperty('captchaToken');
     const withToken = await magicLinkAction(
       PREV,
       makeFormData({ email: 'ana@example.com', captchaToken: 'magic-fresh-token' }),
@@ -797,6 +798,31 @@ describe('magicLinkAction', () => {
         options: expect.objectContaining({ captchaToken: 'magic-fresh-token' }),
       }),
     );
+  });
+});
+
+describe('oauthAction provider', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.signInWithOAuth.mockResolvedValue({ data: { url: null }, error: null });
+  });
+  afterEach(() => mocks.redirect.mockReset());
+
+  it.each(['github', '', {}, null])('rejects %j before contacting Auth', async (provider) => {
+    mockRedirectThrows();
+
+    await expect(oauthAction(provider as never)).rejects.toThrow('NEXT_REDIRECT');
+
+    expect(mocks.redirect).toHaveBeenCalledWith({
+      href: '/login?error=oauth_failed',
+      locale: 'es',
+    });
+    expect(mocks.signInWithOAuth).not.toHaveBeenCalled();
+  });
+
+  it.each(['google', 'azure'] as const)('starts sign-in with %s', async (provider) => {
+    await oauthAction(provider);
+    expect(mocks.signInWithOAuth).toHaveBeenCalledWith(expect.objectContaining({ provider }));
   });
 });
 
@@ -914,15 +940,30 @@ describe('forgotPasswordAction', () => {
     );
   });
 
-  it('returns the Supabase error code when sending fails with email OTP disabled', async () => {
-    mocks.emailOtpEnabled.mockReturnValue(false);
-    mocks.resetPasswordForEmail.mockResolvedValue({ error: { code: 'over_request_rate_limit' } });
+  it.each(['captcha_failed', 'over_request_rate_limit'])(
+    'reports %s, which Auth checks before looking up the account',
+    async (code) => {
+      mocks.emailOtpEnabled.mockReturnValue(false);
+      mocks.resetPasswordForEmail.mockResolvedValue({ error: { code } });
 
-    const fd = makeFormData({ email: 'ana@example.com' });
-    const result = await forgotPasswordAction(PREV, fd);
+      const result = await forgotPasswordAction(PREV, makeFormData({ email: 'ana@example.com' }));
 
-    expect(result.error).toBe('over_request_rate_limit');
-  });
+      expect(result).toEqual({ error: code });
+    },
+  );
+
+  it.each(['over_email_send_rate_limit', 'unexpected_failure', undefined])(
+    'answers like a missing account when Auth fails with %s',
+    async (code) => {
+      mocks.emailOtpEnabled.mockReturnValue(false);
+      const fd = makeFormData({ email: 'ana@example.com' });
+      mocks.resetPasswordForEmail.mockResolvedValueOnce({ error: null });
+      const missing = await forgotPasswordAction(PREV, fd);
+      mocks.resetPasswordForEmail.mockResolvedValueOnce({ error: { code } });
+
+      expect(await forgotPasswordAction(PREV, fd)).toEqual(missing);
+    },
+  );
 
   it('acknowledges recovery requests when email OTP is enabled and the provider rejects delivery', async () => {
     mocks.emailOtpEnabled.mockReturnValue(true);
@@ -1007,14 +1048,31 @@ describe('resendConfirmationAction', () => {
     expect(mocks.resend).not.toHaveBeenCalled();
   });
 
-  it('returns the Supabase error code when resend fails', async () => {
-    mocks.resend.mockResolvedValue({ error: { code: 'over_email_send_rate_limit' } });
+  it.each(['captcha_failed', 'over_request_rate_limit'])(
+    'reports %s, which Auth checks before looking up the account',
+    async (code) => {
+      mocks.resend.mockResolvedValue({ error: { code } });
 
-    const fd = makeFormData({ email: 'ana@example.com' });
-    const result = await resendConfirmationAction(PREV, fd);
+      const result = await resendConfirmationAction(
+        PREV,
+        makeFormData({ email: 'ana@example.com' }),
+      );
 
-    expect(result.error).toBe('over_email_send_rate_limit');
-  });
+      expect(result).toEqual({ error: code });
+    },
+  );
+
+  it.each(['over_email_send_rate_limit', 'unexpected_failure', undefined])(
+    'answers like a missing account when Auth fails with %s',
+    async (code) => {
+      const fd = makeFormData({ email: 'ana@example.com' });
+      mocks.resend.mockResolvedValueOnce({ error: null });
+      const missing = await resendConfirmationAction(PREV, fd);
+      mocks.resend.mockResolvedValueOnce({ error: { code } });
+
+      expect(await resendConfirmationAction(PREV, fd)).toEqual(missing);
+    },
+  );
 
   it('resends the signup confirmation and reports success', async () => {
     mocks.resend.mockResolvedValue({ error: null });

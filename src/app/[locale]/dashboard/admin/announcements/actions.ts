@@ -1,5 +1,6 @@
 'use server';
 
+import { knownRpcError, PLATFORM_ADMIN_ERRORS } from '@/lib/known-rpc-error';
 import { logger } from '@/lib/logger';
 import { withServerAction } from '@/lib/server-action';
 import { createClient } from '@/lib/supabase/server';
@@ -38,7 +39,7 @@ export const publishAnnouncement = withServerAction(async function publishAnnoun
       { action: 'admin.announcements.publish', code: error.code, message: error.message },
       'publish_announcement failed',
     );
-    return { data: null, error: error.message ?? 'publish_failed' };
+    return { data: null, error: knownRpcError(error, PLATFORM_ADMIN_ERRORS, 'publish_failed') };
   }
 
   return { data };

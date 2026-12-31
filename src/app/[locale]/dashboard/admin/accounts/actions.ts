@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 
+import { knownRpcError, PLATFORM_ADMIN_ERRORS } from '@/lib/known-rpc-error';
 import { logger } from '@/lib/logger';
 import { withServerAction } from '@/lib/server-action';
 import { createClient } from '@/lib/supabase/server';
@@ -73,8 +74,11 @@ export const getAdminAccount = withServerAction(async function getAdminAccount(
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('get_admin_account', { p_account_id: accountId });
   if (error) {
-    logger.warn({ action: 'admin.accounts.get', code: error.code }, 'get_admin_account failed');
-    return { data: null, error: error.message ?? 'fetch_failed' };
+    logger.warn(
+      { action: 'admin.accounts.get', code: error.code, message: error.message },
+      'get_admin_account failed',
+    );
+    return { data: null, error: knownRpcError(error, PLATFORM_ADMIN_ERRORS, 'fetch_failed') };
   }
   const account = data?.[0];
   return { data: account ? toEntry(account, await readPlanNames(supabase)) : null };
@@ -108,7 +112,7 @@ export const getAdminAccounts = withServerAction(async function getAdminAccounts
       { action: 'admin.accounts.list', code: error.code, message: error.message },
       'admin_list_accounts failed',
     );
-    return { data: null, error: error.message ?? 'fetch_failed' };
+    return { data: null, error: knownRpcError(error, PLATFORM_ADMIN_ERRORS, 'fetch_failed') };
   }
 
   const planNames = await readPlanNames(supabase);

@@ -7,6 +7,8 @@ import type { SaveDocumentResult } from '@/app/[locale]/dashboard/projects/[slug
 
 const AUTOSAVE_DELAY = 800;
 
+type SaveError = Extract<SaveDocumentResult, { success: false }>['error'];
+
 /** Serializes saves; a failed or stale completion cannot discard the latest draft. */
 export function useDocumentDraft({
   docId,
@@ -32,7 +34,7 @@ export function useDocumentDraft({
   const [content, updateContent] = useState(initialContent);
   const [confirmedContent, setConfirmedContent] = useState(initialContent);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<SaveError | null>(null);
   const latest = useRef(initialContent);
   const confirmed = useRef(initialContent);
   const revision = useRef(initialRevision);
@@ -52,7 +54,7 @@ export function useDocumentDraft({
     if (!enabled || !isCurrent() || registry.isTransitioning()) return;
     latest.current = value;
     updateContent(value);
-    setError(false);
+    setError(null);
     if (value === confirmed.current && !pending.current) {
       const stored = registry.get(docId);
       if (stored) registry.remove(docId, stored.content);
@@ -74,7 +76,7 @@ export function useDocumentDraft({
     if (latest.current === confirmed.current) return Promise.resolve(true);
     const run = async () => {
       setSaving(true);
-      setError(false);
+      setError(null);
       try {
         while (latest.current !== confirmed.current) {
           const snapshot = latest.current;
@@ -92,7 +94,7 @@ export function useDocumentDraft({
               pending: false,
               baseRevision: revision.current,
             });
-            setError(true);
+            setError(result.error);
             return false;
           }
           revision.current = result.revision;

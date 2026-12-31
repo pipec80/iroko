@@ -89,6 +89,16 @@ describe('editor navigation', () => {
       expect(screen.getByRole('status').textContent).toBe('saved');
     },
   );
+  it.each([
+    ['content_too_large', 'tooLarge'],
+    ['save_failed', 'error'],
+  ] as const)('explains %s and keeps the draft', async (error, message) => {
+    renderEditor({ saveAction: vi.fn(async () => ({ success: false as const, error })) });
+    setDoc('draft');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'save' })));
+    expect(screen.getByRole('status').textContent).toBe(message);
+    expect(docText()).toBe('draft');
+  });
   it('restores the original revision and keeps the draft when the server has advanced', async () => {
     const saveAction = vi.fn(async (_id: string, _content: string, expected: number) =>
       expected === 0 ?

@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   cookieGetAll: vi.fn(),
   cookieDelete: vi.fn(),
   redirect: vi.fn(),
+  warn: vi.fn(),
 }));
 vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn(async () => ({
@@ -44,7 +45,7 @@ vi.mock('next/headers', () => ({
 vi.mock('@/i18n/routing', () => ({ redirect: mocks.redirect }));
 vi.mock('next-intl/server', () => ({ getLocale: vi.fn(async () => 'es') }));
 vi.mock('@sentry/nextjs', () => ({ withScope: vi.fn(), captureException: vi.fn() }));
-vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
+vi.mock('@/lib/logger', () => ({ logger: { warn: mocks.warn, error: vi.fn() } }));
 vi.mock('@/env', () => ({
   env: {
     SITE_URL: 'http://localhost:3000',
@@ -158,6 +159,49 @@ describe('startImpersonation', () => {
     expect((await startImpersonation(TARGET, 'ab')).error).toBe('validation_error');
     expect((await startImpersonation('bad-id', 'support ticket')).error).toBe('validation_error');
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['501 characters', 'a'.repeat(501)],
+    ['only spaces', '     '],
+    ['a number', 12_345],
+    ['an object', { length: 10, trim: 'x' }],
+    ['nothing', undefined],
+  ])('rejects a reason that is %s without opening a row', async (_name, reason) => {
+    expect(await startImpersonation(TARGET, reason as never)).toEqual({
+      error: 'validation_error',
+    });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it('sends a trimmed reason of up to 500 characters', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'mfa_required' } });
+    const reason = 'a'.repeat(500);
+
+    await startImpersonation(TARGET, `  ${reason}  `);
+
+    expect(mocks.rpc).toHaveBeenCalledWith('begin_impersonation_session', {
+      p_target_user_id: TARGET,
+      p_reason: reason,
+    });
+  });
+  it('keeps database text in the log only', async () => {
+    const message = 'duplicate key value violates unique constraint "accounts_private_idx"';
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: '23505', message } });
+
+    expect(await startImpersonation(TARGET, 'support ticket')).toEqual({ error: 'start_failed' });
+    expect(mocks.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ code: '23505', message }),
+      expect.any(String),
+    );
+  });
+  it.each([
+    'not_platform_admin',
+    'mfa_required',
+    'cannot_impersonate_self',
+    'cannot_impersonate_admin',
+    'target_not_found',
+  ])('reports %s from the database', async (message) => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message } });
+    expect((await startImpersonation(TARGET, 'support ticket')).error).toBe(message);
   });
   it('requires a verified matching admin session before begin', async () => {
     mocks.getUser.mockResolvedValue(user(OTHER));

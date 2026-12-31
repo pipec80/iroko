@@ -1,6 +1,7 @@
 'use server';
 
 import { getLocale } from 'next-intl/server';
+import { z } from 'zod';
 
 import { appConfig } from '@/config/app.config';
 import { env } from '@/env';
@@ -360,6 +361,22 @@ async function rememberSignupEmailOtp(locale: string, email: string, invite: str
   });
 }
 
+// Auth checks these before it looks up the address; any other failure may depend on the account.
+const ACCOUNT_INDEPENDENT_ERRORS = new Set(['captcha_failed', 'over_request_rate_limit']);
+
+function accountIndependentError(code: string | undefined): AuthActionState | null {
+  return code && ACCOUNT_INDEPENDENT_ERRORS.has(code) ? { error: code } : null;
+}
+
+/**
+ * Discards the PKCE cookies Supabase stores before it contacts Auth: only registered
+ * addresses would set them, and the app's links carry a `token_hash` instead.
+ */
+async function emailRequestClient() {
+  const { supabase } = await createStagedClient();
+  return supabase;
+}
+
 async function lookupEmailAuthState(email: string) {
   const { data, error } = await createAdminClient().rpc('email_auth_recipient_state', {
     p_email: email,
@@ -401,7 +418,7 @@ export async function magicLinkAction(
   const recipient = await lookupEmailAuthState(parsed.data.email);
   if (recipient !== 'pending' && recipient !== 'confirmed') return { success: 'magic_link_sent' };
 
-  const supabase = await createClient();
+  const supabase = await emailRequestClient();
   const emailRedirectTo = `${env.SITE_URL}/${locale}/auth/confirm?next=${next}`;
   const { error } =
     recipient === 'pending' ?
@@ -419,13 +436,9 @@ export async function magicLinkAction(
         },
       });
 
-  if (error && error.code !== 'otp_disabled') {
-    logger.warn({ action: 'auth.magicLink', code: error.code }, 'Magic link failed');
-    if (!otpEnabled && recipient === 'confirmed')
-      return { error: error.code ?? 'magic_link_failed' };
-  }
+  // Only registered addresses reach Auth, so any error here would reveal the account.
+  if (error) logger.warn({ action: 'auth.magicLink', code: error.code }, 'Magic link failed');
 
-  // Use the same acknowledgement when passwordless signup is disabled for the recipient.
   return { success: 'magic_link_sent' };
 }
 
@@ -586,7 +599,7 @@ export async function forgotPasswordAction(
   }
 
   const captchaToken = formData.get('captchaToken') as string | undefined;
-  const supabase = await createClient();
+  const supabase = await emailRequestClient();
   const locale = await getLocale();
 
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
@@ -596,7 +609,8 @@ export async function forgotPasswordAction(
 
   if (error) {
     logger.warn({ action: 'auth.forgotPassword', code: error.code }, 'Password reset failed');
-    if (!otpEnabled) return { error: error.code ?? 'reset_failed' };
+    const reported = otpEnabled ? null : accountIndependentError(error.code);
+    if (reported) return reported;
   }
 
   return { success: 'reset_link_sent' };
@@ -640,7 +654,7 @@ export async function resendConfirmationAction(
   if (!parsed.success) return { error: 'invalid_email' };
   const email = parsed.data;
 
-  const supabase = await createClient();
+  const supabase = await emailRequestClient();
   const locale = await getLocale();
   const invite = invitationReturn(formData.get('next'), locale);
   const next = invite ? encodeURIComponent(invite) : `/${locale}/dashboard`;
@@ -655,7 +669,8 @@ export async function resendConfirmationAction(
 
   if (error) {
     logger.warn({ action: 'auth.resend', code: error.code }, 'Resend failed');
-    if (!emailOtpEnabled()) return { error: error.code ?? 'resend_failed' };
+    const reported = emailOtpEnabled() ? null : accountIndependentError(error.code);
+    if (reported) return reported;
   }
 
   await rememberSignupEmailOtp(locale, email, invite);
@@ -686,9 +701,18 @@ export async function verifyRecoveryAction(
   return { documentRedirect: `/${locale}/login?recovered=1&next=${encodeURIComponent(target)}` };
 }
 
-export async function oauthAction(provider: 'google' | 'azure', returnTo?: string): Promise<void> {
-  const supabase = await createClient();
+const oauthProviderSchema = z.enum(['google', 'azure']);
+
+export async function oauthAction(
+  provider: z.infer<typeof oauthProviderSchema>,
+  returnTo?: string,
+): Promise<void> {
   const locale = await getLocale();
+  if (!oauthProviderSchema.safeParse(provider).success) {
+    logger.warn({ action: 'auth.oauth' }, 'OAuth provider rejected');
+    redirect({ href: '/login?error=oauth_failed', locale });
+  }
+  const supabase = await createClient();
   const next =
     invitationReturn(returnTo, locale) ??
     dashboardLoginReturn(returnTo, locale) ??

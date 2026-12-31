@@ -12,10 +12,12 @@ import {
   verifyImpersonationCookie,
 } from '@/lib/impersonation-cookie';
 import type { AdminReturnPayload } from '@/lib/impersonation-cookie';
+import { knownRpcError, PLATFORM_ADMIN_ERRORS } from '@/lib/known-rpc-error';
 import { logger } from '@/lib/logger';
 import { withServerAction } from '@/lib/server-action';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
+import { impersonationReasonSchema } from '@/lib/validation/admin';
 
 type ActionResult = { error?: string };
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -78,6 +80,13 @@ async function closeOwnerRow(client: Client, sessionId: string): Promise<boolean
   }
   return false;
 }
+const BEGIN_ERRORS = [
+  ...PLATFORM_ADMIN_ERRORS,
+  'cannot_impersonate_self',
+  'cannot_impersonate_admin',
+  'target_not_found',
+] as const;
+
 class StartFailure extends Error {
   constructor(readonly code: string) {
     super(code);
@@ -89,7 +98,8 @@ export const startImpersonation = withServerAction(async function startImpersona
   targetUserId: string,
   reason: string,
 ): Promise<ActionResult> {
-  if (!uuid.safeParse(targetUserId).success || !reason || reason.trim().length < 3)
+  const parsedReason = impersonationReasonSchema.safeParse(reason);
+  if (!uuid.safeParse(targetUserId).success || !parsedReason.success)
     return { error: 'validation_error' };
   const client = await createClient();
   const { data: sessionData, error: sessionError } = await client.auth.getSession();
@@ -107,9 +117,15 @@ export const startImpersonation = withServerAction(async function startImpersona
   const locale = await getLocale();
   const { data: session, error: beginError } = await client.rpc('begin_impersonation_session', {
     p_target_user_id: targetUserId,
-    p_reason: reason,
+    p_reason: parsedReason.data,
   });
-  if (beginError || !session) return { error: beginError?.message ?? 'start_failed' };
+  if (beginError || !session) {
+    logger.warn(
+      { action: 'impersonation.begin', code: beginError?.code, message: beginError?.message },
+      'begin_impersonation_session failed',
+    );
+    return { error: knownRpcError(beginError, BEGIN_ERRORS, 'start_failed') };
+  }
   const payload: AdminReturnPayload = {
     accessToken: adminSession.access_token,
     refreshToken: adminSession.refresh_token,

@@ -10,6 +10,7 @@ import { env } from '@/env';
 import { redirect } from '@/i18n/routing';
 import { prepareBrandImage, publishBrandImage } from '@/lib/brand-image-upload';
 import { SESSION_NAME_MAX_LENGTH } from '@/lib/auth/session-details';
+import { knownRpcError } from '@/lib/known-rpc-error';
 import { logger } from '@/lib/logger';
 import { withServerAction } from '@/lib/server-action';
 import { createClient } from '@/lib/supabase/server';
@@ -31,6 +32,8 @@ export type SettingsActionState = {
   /** Human-readable list of blocking accounts, set only when error is 'sole_owner_must_transfer'. */
   blockingAccounts?: string;
 };
+
+const PROFILE_ERRORS = ['not_authenticated', 'profile_not_found', 'mfa_required'] as const;
 
 function flattenFieldErrors(
   errors: Record<string, string[] | undefined>,
@@ -88,8 +91,11 @@ export const updateProfileAction = withServerAction(async function updateProfile
   });
 
   if (error) {
-    logger.warn({ userId, action: 'settings.updateProfile', code: error.code }, 'Update failed');
-    return { error: error.message ?? 'update_failed' };
+    logger.warn(
+      { userId, action: 'settings.updateProfile', code: error.code, message: error.message },
+      'Update failed',
+    );
+    return { error: knownRpcError(error, PROFILE_ERRORS, 'update_failed') };
   }
 
   revalidatePath('/[locale]/dashboard/account', 'page');
@@ -114,10 +120,10 @@ export const updateLocalePreferenceAction = withServerAction(
     const { error } = await supabase.rpc('update_my_profile', { p_locale: parsed.data });
     if (error) {
       logger.warn(
-        { userId, action: 'settings.updateLocale', code: error.code },
+        { userId, action: 'settings.updateLocale', code: error.code, message: error.message },
         'Locale update failed',
       );
-      return { error: error.message ?? 'update_failed' };
+      return { error: knownRpcError(error, PROFILE_ERRORS, 'update_failed') };
     }
 
     return { success: 'profile_updated' };
@@ -260,10 +266,13 @@ export const exportMyDataAction = withServerAction(async function exportMyDataAc
   const { data, error } = await supabase.rpc('export_my_data');
   if (error) {
     logger.warn(
-      { userId, action: 'settings.exportMyData', code: error.code },
+      { userId, action: 'settings.exportMyData', code: error.code, message: error.message },
       'export_my_data failed',
     );
-    return { data: null, error: error.message ?? 'export_failed' };
+    return {
+      data: null,
+      error: knownRpcError(error, ['not_authenticated', 'mfa_required'], 'export_failed'),
+    };
   }
 
   return { data: data as Record<string, unknown> };
@@ -286,10 +295,19 @@ export const deleteAccountAction = withServerAction(async function deleteAccount
   const { error: rpcError } = await supabase.rpc('delete_my_account');
   if (rpcError) {
     logger.error(
-      { userId, action: 'settings.deleteAccount', code: rpcError.code },
+      {
+        userId,
+        action: 'settings.deleteAccount',
+        code: rpcError.code,
+        message: rpcError.message,
+      },
       'Account deletion failed',
     );
-    const errorCode = rpcError.message ?? 'delete_failed';
+    const errorCode = knownRpcError(
+      rpcError,
+      ['not_authenticated', 'mfa_required', 'sole_owner_must_transfer'],
+      'delete_failed',
+    );
     return {
       error: errorCode,
       blockingAccounts: errorCode === 'sole_owner_must_transfer' ? rpcError.details : undefined,
@@ -314,12 +332,21 @@ export const generateRecoveryCodesAction = withServerAction(
     const { data, error } = await supabase.rpc('generate_recovery_codes');
     if (error) {
       logger.warn(
-        { userId, action: 'settings.generateRecoveryCodes', code: error.code },
+        {
+          userId,
+          action: 'settings.generateRecoveryCodes',
+          code: error.code,
+          message: error.message,
+        },
         'Recovery codes generation failed',
       );
-      const knownError =
-        error.message === 'mfa_required' || error.message === 'mfa_recovery_in_progress';
-      return { error: knownError ? error.message : 'recovery_generate_failed' };
+      return {
+        error: knownRpcError(
+          error,
+          ['mfa_required', 'mfa_recovery_in_progress'],
+          'recovery_generate_failed',
+        ),
+      };
     }
 
     logger.info({ userId, action: 'recovery_codes_generated' }, 'Recovery codes generated');
@@ -340,15 +367,22 @@ export const revokeSessionAction = withServerAction(async function revokeSession
 
   const { error } = await supabase.rpc('revoke_my_session', { p_session_id: sessionId });
   if (error) {
-    logger.warn({ userId, action: 'settings.revokeSession', code: error.code }, 'Revoke failed');
-    return { error: error.message ?? 'revoke_failed' };
+    logger.warn(
+      { userId, action: 'settings.revokeSession', code: error.code, message: error.message },
+      'Revoke failed',
+    );
+    return {
+      error: knownRpcError(
+        error,
+        ['not_authenticated', 'session_not_found', 'mfa_required'],
+        'revoke_failed',
+      ),
+    };
   }
 
   revalidatePath('/[locale]/dashboard/account', 'page');
   return { success: 'session_revoked' };
 });
-
-const KNOWN_RENAME_ERRORS = new Set(['session_not_found', 'session_name_too_long']);
 
 /** Sets the device name of one of the caller's sessions; an empty name clears it. */
 export const renameSessionAction = withServerAction(async function renameSessionAction(
@@ -374,8 +408,13 @@ export const renameSessionAction = withServerAction(async function renameSession
     p_name: trimmed,
   });
   if (error) {
-    logger.warn({ userId, action: 'settings.renameSession', code: error.code }, 'Rename failed');
-    return { error: KNOWN_RENAME_ERRORS.has(error.message) ? error.message : 'rename_failed' };
+    logger.warn(
+      { userId, action: 'settings.renameSession', code: error.code, message: error.message },
+      'Rename failed',
+    );
+    return {
+      error: knownRpcError(error, ['session_not_found', 'session_name_too_long'], 'rename_failed'),
+    };
   }
 
   revalidatePath('/[locale]/dashboard/account', 'page');

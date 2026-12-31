@@ -1,5 +1,6 @@
 'use server';
 
+import { knownRpcError, PLATFORM_ADMIN_ERRORS } from '@/lib/known-rpc-error';
 import { logger } from '@/lib/logger';
 import { withServerAction } from '@/lib/server-action';
 import { createClient } from '@/lib/supabase/server';
@@ -62,7 +63,7 @@ export const getPlatformAuditLogs = withServerAction(async function getPlatformA
       { action: 'admin.audit.list', code: error.code, message: error.message },
       'get_platform_audit_logs failed',
     );
-    return { data: null, error: error.message ?? 'fetch_failed' };
+    return { data: null, error: knownRpcError(error, PLATFORM_ADMIN_ERRORS, 'fetch_failed') };
   }
 
   const entries: PlatformAuditLogEntry[] = (data ?? []).map((row) => ({

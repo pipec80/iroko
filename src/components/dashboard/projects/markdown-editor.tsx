@@ -17,7 +17,7 @@ import { useDocumentDraft } from '@/hooks/use-document-draft';
 import { useDocumentDraftRegistry } from '@/components/providers/document-draft-provider';
 import type { SaveDocumentResult } from '@/app/[locale]/dashboard/projects/[slug]/doc/[docId]/actions';
 
-type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+type SaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'tooLarge';
 
 interface MarkdownEditorProps {
   docId: string;
@@ -76,7 +76,8 @@ export function MarkdownEditor({
   });
   const { content, setContent } = draft;
   const status: SaveStatus =
-    draft.error ? 'error'
+    draft.error === 'content_too_large' ? 'tooLarge'
+    : draft.error ? 'error'
     : draft.saving ? 'saving'
     : draft.dirty ? 'idle'
     : 'saved';
@@ -253,7 +254,7 @@ function SaveIndicator({ status }: { status: SaveStatus }) {
   return (
     <span role="status" className="text-destructive flex items-center gap-1 text-[11px]">
       <AlertCircle size={11} />
-      {t('error')}
+      {t(status)}
     </span>
   );
 }

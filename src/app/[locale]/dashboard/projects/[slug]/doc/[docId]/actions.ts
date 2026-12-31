@@ -8,6 +8,8 @@ import { withServerAction } from '@/lib/server-action';
 import { createClient } from '@/lib/supabase/server';
 import { updateContentAtRevision } from '@/lib/project-documents';
 
+const DOCUMENT_CONTENT_MAX_BYTES = 1024 * 1024;
+
 export type SaveDocumentResult =
   | { success: true; revision: number }
   | {
@@ -15,6 +17,7 @@ export type SaveDocumentResult =
       error:
         | 'module_disabled'
         | 'invalid_input'
+        | 'content_too_large'
         | 'not_authenticated'
         | 'conflict_or_unavailable'
         | 'save_failed';
@@ -34,6 +37,9 @@ export const saveDocument = withServerAction(async function saveDocument(
     expectedRevision < 0
   ) {
     return { success: false, error: 'invalid_input' };
+  }
+  if (Buffer.byteLength(content) > DOCUMENT_CONTENT_MAX_BYTES) {
+    return { success: false, error: 'content_too_large' };
   }
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();

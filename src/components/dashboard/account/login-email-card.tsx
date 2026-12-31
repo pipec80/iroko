@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { settingsErrorMessage } from './settings-error';
 
 const initialState: SettingsActionState = {};
 
@@ -45,10 +46,7 @@ export function LoginEmailCard({ email, role }: { email: string; role: string })
   const submittedEmailRevision = useRef<number | null>(null);
   const lastEmailResult = useRef(emailState);
 
-  const emailError =
-    emailState.error ?
-      t(`errors.${emailState.error}` as 'errors.generic', { default: t('errors.generic') })
-    : null;
+  const emailError = settingsErrorMessage(t, emailState.error);
 
   useEffect(() => {
     if (lastEmailResult.current === emailState) return;

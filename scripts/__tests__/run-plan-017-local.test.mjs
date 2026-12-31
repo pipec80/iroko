@@ -237,36 +237,17 @@ test('Vercel consent scenario must pass exactly once in the isolated local runne
 
 test('Auth policy allowlist permits only exact non-secret reads', () => {
   const format =
-    '{{.State.Running}}|{{index .Config.Labels "com.supabase.cli.project"}}|{{.Config.Image}}|{{range .Config.Env}}{{if eq (index (split . "=") 0) "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION"}}{{index (split . "=") 1}}{{end}}{{end}}';
+    '{{.State.Running}}|{{index .Config.Labels "com.supabase.cli.project"}}|{{.Config.Image}}|{{range .Config.Env}}{{$name := index (split . "=") 0}}{{if or (eq $name "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION") (eq $name "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD")}}{{.}};{{end}}{{end}}';
   assert.equal(
     classifyDockerCommand(['inspect', '--format', format, 'supabase_auth_saas-boilerplate']),
     'auth-inspect',
-  );
-  assert.equal(
-    classifyDockerCommand([
-      'exec',
-      'supabase_auth_saas-boilerplate',
-      'grep',
-      '^GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD=',
-      '/.env',
-    ]),
-    'auth-policy',
   );
   assert.equal(classifyDockerCommand(['inspect', 'supabase_auth_saas-boilerplate']), null);
   assert.equal(
     classifyDockerCommand(['exec', 'supabase_auth_saas-boilerplate', 'cat', '/.env']),
     null,
   );
-  assert.equal(
-    classifyDockerCommand([
-      'exec',
-      'unrelated-auth',
-      'grep',
-      '^GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD=',
-      '/.env',
-    ]),
-    null,
-  );
+  assert.equal(classifyDockerCommand(['inspect', '--format', format, 'unrelated-auth']), null);
 });
 
 // Build selection is confined to scratch and never alters the repository Next config.

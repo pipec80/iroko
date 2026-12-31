@@ -176,6 +176,21 @@ describe('saveDocument', () => {
       error: 'invalid_input',
     });
   });
+  it.each([
+    ['one byte over the limit', 'a'.repeat(1024 * 1024 + 1)],
+    ['fewer characters but more bytes', 'é'.repeat(600_000)],
+  ])('rejects %s before reading the session', async (_name, content) => {
+    expect(await saveDocument(DOC_ID, content, 0)).toEqual({
+      success: false,
+      error: 'content_too_large',
+    });
+    expect(mocks.getClaims).not.toHaveBeenCalled();
+    expect(mocks.updateContentAtRevision).not.toHaveBeenCalled();
+  });
+  it('saves content of exactly 1 MiB', async () => {
+    const content = 'a'.repeat(1024 * 1024);
+    expect(await saveDocument(DOC_ID, content, 0)).toEqual({ success: true, revision: 1 });
+  });
   it('rejects unauthenticated writes', async () => {
     mocks.getClaims.mockResolvedValue({ data: null });
     expect(await saveDocument(DOC_ID, 'content', 0)).toEqual({

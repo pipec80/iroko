@@ -1,5 +1,6 @@
 'use server';
 
+import { knownRpcError, PLATFORM_ADMIN_ERRORS } from '@/lib/known-rpc-error';
 import { logger } from '@/lib/logger';
 import { withServerAction } from '@/lib/server-action';
 import { createClient } from '@/lib/supabase/server';
@@ -34,7 +35,7 @@ export const sendPlatformAlert = withServerAction(async function sendPlatformAle
       { action: 'admin.alerts.send', code: error.code, message: error.message },
       'broadcast_alert_email failed',
     );
-    return { data: null, error: error.message ?? 'send_failed' };
+    return { data: null, error: knownRpcError(error, PLATFORM_ADMIN_ERRORS, 'send_failed') };
   }
 
   return { data: { sentCount: data ?? 0 } };

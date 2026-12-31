@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 import { validateAvatarFile } from '@/lib/validation/profile';
 import { stripWebsiteScheme } from '@/lib/validation/website';
 import { PhoneCountryInput } from './phone-country-input';
+import { settingsErrorMessage } from './settings-error';
 
 const LOCALE_LABELS: Record<(typeof routing.locales)[number], string> = {
   es: 'Español',
@@ -48,14 +49,6 @@ const initialState: SettingsActionState = {};
 type Props = {
   profile: ProfileSnapshot;
 };
-
-function translateError(
-  t: ReturnType<typeof useTranslations<'Settings'>>,
-  code: string | undefined,
-) {
-  if (!code) return null;
-  return t(`errors.${code}` as 'errors.generic', { default: t('errors.generic') });
-}
 
 function FieldError({ message }: { message: string }) {
   return (
@@ -87,8 +80,8 @@ export function ProfileTab({ profile }: Props) {
   const submittedAvatarPreview = useRef<string | null>(null);
   const lastAvatarResult = useRef(avatarState);
 
-  const profileError = translateError(t, profileState.error);
-  const avatarError = translateError(t, avatarState.error);
+  const profileError = settingsErrorMessage(t, profileState.error);
+  const avatarError = settingsErrorMessage(t, avatarState.error);
 
   useEffect(() => {
     if (lastAvatarResult.current === avatarState) return;
@@ -190,7 +183,7 @@ export function ProfileTab({ profile }: Props) {
                 <p
                   role="alert"
                   className="bg-destructive/10 text-destructive mt-3 rounded-md px-3 py-2 text-xs font-medium">
-                  {localAvatarError ? translateError(t, localAvatarError) : avatarError}
+                  {localAvatarError ? settingsErrorMessage(t, localAvatarError) : avatarError}
                 </p>
               )}
             </div>

@@ -284,18 +284,10 @@ export function classifyDockerCommand(argv) {
   const authInspect = [
     'inspect',
     '--format',
-    '{{.State.Running}}|{{index .Config.Labels "com.supabase.cli.project"}}|{{.Config.Image}}|{{range .Config.Env}}{{if eq (index (split . "=") 0) "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION"}}{{index (split . "=") 1}}{{end}}{{end}}',
+    '{{.State.Running}}|{{index .Config.Labels "com.supabase.cli.project"}}|{{.Config.Image}}|{{range .Config.Env}}{{$name := index (split . "=") 0}}{{if or (eq $name "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION") (eq $name "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD")}}{{.}};{{end}}{{end}}',
     'supabase_auth_saas-boilerplate',
-  ];
-  const authPolicy = [
-    'exec',
-    'supabase_auth_saas-boilerplate',
-    'grep',
-    '^GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD=',
-    '/.env',
   ];
   if (JSON.stringify(argv) === JSON.stringify(authInspect)) return 'auth-inspect';
-  if (JSON.stringify(argv) === JSON.stringify(authPolicy)) return 'auth-policy';
   if (
     argv.length === 11 &&
     argv[0] === 'exec' &&
@@ -410,7 +402,7 @@ for (const name of ['spawn','spawnSync','exec','execSync','execFile','execFileSy
       const operation = classifyDockerCommand(argv);
       const isInspect = operation === 'inspect';
       const psql = operation === 'psql';
-      if (process.env.PLAN017_WORKER_LIMIT === '2' && ['auth-inspect','auth-policy'].includes(operation)) {
+      if (process.env.PLAN017_WORKER_LIMIT === '2' && operation === 'auth-inspect') {
         const prefix = ['--context',process.env.PLAN0124_DOCKER_CONTEXT];
         const authIdentity = [...inspect.slice(0, -1), 'supabase_auth_saas-boilerplate'];
         const state = original.call(this,command,[...prefix,...authIdentity],{encoding:'utf8',stdio:['ignore','pipe','pipe'],windowsHide:true}).trim();
