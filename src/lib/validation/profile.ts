@@ -43,9 +43,9 @@ import { strongPassword } from './shared';
 
 export const updatePasswordFromSettingsSchema = z
   .object({
-    current_password: z.string().min(1),
+    current_password: z.string().min(1, 'current_password_required'),
     password: strongPassword,
-    confirm_password: z.string().min(1),
+    confirm_password: z.string(),
   })
   .refine((d) => d.password === d.confirm_password, {
     message: 'passwords_do_not_match',

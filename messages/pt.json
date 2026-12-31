@@ -195,6 +195,8 @@
       "required": "Este campo é obrigatório.",
       "password_too_short": "A senha deve ter pelo menos 10 caracteres.",
       "current_password_required": "Para alterar a senha aqui, solicite um link de recuperação e abra-o no seu e-mail.",
+      "captcha_failed": "Verificação CAPTCHA falhou. Aguarde um momento e tente novamente.",
+      "reauthentication_needed": "Sua sessão é antiga. Para alterar a senha, entre novamente ou solicite um link de recuperação.",
       "captcha_verification_process_failed": "Verificação CAPTCHA falhou. Aguarde um momento e tente novamente.",
       "unexpected_failure": "Ocorreu um erro inesperado. Tente novamente."
     }
@@ -388,6 +390,7 @@
       "invalid_confirmation_phrase": "Você deve digitar exatamente EXCLUIR.",
       "passwords_do_not_match": "As senhas não coincidem.",
       "new_password_same_as_current": "A nova senha deve ser diferente da atual.",
+      "reauthentication_needed": "Sua sessão é antiga. Para alterar a senha, entre novamente ou use o link de recuperação.",
       "current_password_invalid": "A senha atual está incorreta.",
       "current_password_required": "Digite sua senha atual.",
       "password_too_short": "Mínimo 10 caracteres.",

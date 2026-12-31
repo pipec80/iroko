@@ -489,6 +489,17 @@ describe('updatePasswordFromSettingsAction', () => {
     expect(mocks.updateUser).not.toHaveBeenCalled();
   });
 
+  it('names the problem of each empty field with a translated code', async () => {
+    const result = await updatePasswordFromSettingsAction(
+      PREV,
+      makeFormData({ current_password: '', password: 'StrongPass1!', confirm_password: '' }),
+    );
+    expect(result.fieldErrors).toEqual({
+      current_password: ['current_password_required'],
+      confirm_password: ['passwords_do_not_match'],
+    });
+  });
+
   it('should return fieldErrors when new password equals current', async () => {
     const fd = makeFormData({
       current_password: 'SamePass1234',

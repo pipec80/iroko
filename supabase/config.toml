@@ -238,8 +238,8 @@ double_confirm_changes = true
 enable_confirmations = true
 # Requires recent-session/nonce reauthentication; current-password enforcement is the setting below.
 secure_password_change = true
-# Exige la contraseña actual para cambiarla. Auth exime la recuperación por correo
-# y las cuentas que todavía no tienen contraseña.
+# Exige la contraseña actual para cambiarla. Auth exime las sesiones abiertas desde un
+# correo (recuperación, enlace o código) y las cuentas que todavía no tienen contraseña.
 require_current_password = true
 # Anti-spam: minimo entre requests de email al mismo user.
 max_frequency = "1m"

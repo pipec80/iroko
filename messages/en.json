@@ -195,6 +195,8 @@
       "required": "This field is required.",
       "password_too_short": "Password must be at least 10 characters.",
       "current_password_required": "To change your password here, request a recovery link and open it from your email.",
+      "captcha_failed": "CAPTCHA verification failed. Wait a moment and try again.",
+      "reauthentication_needed": "Your session is too old. To change your password, sign in again or request a recovery link.",
       "captcha_verification_process_failed": "CAPTCHA verification failed. Wait a moment and try again.",
       "unexpected_failure": "An unexpected error occurred. Please try again."
     }
@@ -388,6 +390,7 @@
       "invalid_confirmation_phrase": "You must type exactly DELETE.",
       "passwords_do_not_match": "Passwords do not match.",
       "new_password_same_as_current": "New password must differ from current.",
+      "reauthentication_needed": "Your session is too old. To change your password, sign in again or use the recovery link.",
       "current_password_invalid": "The current password is incorrect.",
       "current_password_required": "Enter your current password.",
       "password_too_short": "Minimum 10 characters.",

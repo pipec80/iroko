@@ -24,6 +24,10 @@ describe('settingsErrorMessage', () => {
     expect(show('export_failed')).toBe(messages.Settings.errors.export_failed);
   });
 
+  it('tells the owner of an old session to sign in again', () => {
+    expect(show('reauthentication_needed')).toMatch(/vuelve a iniciar sesión/i);
+  });
+
   it.each(['mfa_required', 'relation "private.x" does not exist'])(
     'shows the generic text for %s',
     (code) => {

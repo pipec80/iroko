@@ -53,6 +53,18 @@ test('current password rejects a wrong value and accepts the correct value in lo
     const form = page
       .locator('form')
       .filter({ has: page.locator('input[name="current_password"]') });
+    const waitUntilInteractive = async () => {
+      // React clears a controlled field that was filled before hydration.
+      const current = form.locator('input[name="current_password"]');
+      await expect(async () => {
+        await form
+          .getByRole('button', { name: /mostrar contraseña/i })
+          .first()
+          .click();
+        await expect(current).toHaveAttribute('type', 'text', { timeout: 500 });
+      }).toPass();
+    };
+    await waitUntilInteractive();
     await form.locator('input[name="current_password"]').fill('Incorrect017!');
     await form.locator('input[name="password"]').fill(newPassword);
     await form.locator('input[name="confirm_password"]').fill(newPassword);
@@ -70,6 +82,7 @@ test('current password rejects a wrong value and accepts the correct value in lo
     ).toBeVisible();
     expect(await login(newPassword)).toBe(false);
     await page.goto('/es/dashboard/account?tab=security');
+    await waitUntilInteractive();
     await form.locator('input[name="current_password"]').fill(oldPassword);
     await form.locator('input[name="password"]').fill(newPassword);
     await form.locator('input[name="confirm_password"]').fill(newPassword);
