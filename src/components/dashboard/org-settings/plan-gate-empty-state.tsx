@@ -3,6 +3,7 @@
 import { Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
+import { appConfig } from '@/config/app.config';
 import { Link } from '@/i18n/routing';
 
 /** Empty state para features fuera del plan (patrón "free ve esto"). El gate
@@ -19,11 +20,13 @@ export function PlanGateEmptyState({ featureKey, note }: { featureKey: string; n
       {note ?
         <p className="text-muted-foreground max-w-md text-xs">{t(note)}</p>
       : null}
-      <Link
-        href="/dashboard/billing"
-        className="bg-primary text-primary-foreground mt-2 rounded-lg px-4 py-2 text-sm font-medium">
-        {t('plan_gate_cta')}
-      </Link>
+      {appConfig.features.billing && (
+        <Link
+          href="/dashboard/billing"
+          className="bg-primary text-primary-foreground mt-2 rounded-lg px-4 py-2 text-sm font-medium">
+          {t('plan_gate_cta')}
+        </Link>
+      )}
     </div>
   );
 }

@@ -60,6 +60,11 @@ describe('payment provider registry', () => {
     expect(getPaymentProvider().name).toBe('mock');
   });
 
+  it('rejects use when no provider was chosen', () => {
+    Object.assign(env, { BILLING_DEFAULT_PROVIDER: undefined });
+    expect(() => getPaymentProvider()).toThrow('provider_not_configured');
+  });
+
   it('should throw for an unknown provider name', () => {
     expect(() => getPaymentProvider('nonexistent')).toThrow('provider_not_configured');
   });

@@ -1,18 +1,24 @@
 import { createEnv } from '@t3-oss/env-nextjs';
 import { z } from 'zod';
-import { appConfig } from '@/config/app.config';
 import { DEFAULT_POSTHOG_HOST } from '@/lib/analytics/posthog-hosts';
-import { isMockBillingOptedIn } from '@/lib/billing/mock-policy';
-import { missingIntegrationRequirements } from '@/lib/config/integration-requirements';
 import { LOCAL_SITE_ORIGIN, isSiteOrigin, parseSiteOrigin } from '@/lib/config/site-origin';
-export { isMockBillingAllowed } from '@/lib/billing/mock-policy';
 
 // Vercel sets VERCEL=1 on every build and runtime: a deployment without SITE_URL
 // must fail instead of publishing localhost in metadata, robots and emails.
 const siteUrlInput = process.env.VERCEL ? z.string() : z.string().default(LOCAL_SITE_ORIGIN);
 
+// Validates the shape of each variable; `src/lib/config/services.ts` decides whether a
+// service is complete. This file reaches the browser, so it must not import that one.
 export const env = createEnv({
-  // GitHub Actions passes unset secrets as empty strings.
+  // A blank line in .env.local and an unset GitHub Actions secret both arrive as ''.
+  emptyStringAsUndefined: true,
+  onValidationError: (issues) => {
+    const details = issues.map(({ path, message }) => `  ${path?.join('.') ?? 'env'}: ${message}`);
+    throw new Error(
+      `Invalid environment variables:\n${details.join('\n')}\n` +
+        'Run `pnpm setup:check` to see what each one is for and where to get it.',
+    );
+  },
   // SKIP_ENV_VALIDATION=1 lets CI build without real credentials
   // (used for Dependabot PRs where secrets are unavailable).
   skipValidation: process.env.SKIP_ENV_VALIDATION === '1',
@@ -46,58 +52,25 @@ export const env = createEnv({
     AUTH_EMAIL_OTP_COOKIE_SECRET: z
       .string()
       .regex(/^[0-9a-f]{64}$/i)
-      .optional()
-      .refine((secret) => process.env.AUTH_EMAIL_OTP_ENABLED !== 'true' || Boolean(secret), {
-        message: 'AUTH_EMAIL_OTP_COOKIE_SECRET is required when Email OTP is enabled.',
-      }),
+      .optional(),
     AUTH_IDENTITY_LINKING_ENABLED: z.enum(['true', 'false']).default('false'),
     AUTH_IDENTITY_LINKING_INTERNAL_URL: z.string().url().optional(),
     AUTH_IDENTITY_LINKING_STATE_SECRET: z
       .string()
       .regex(/^[0-9a-f]{64}$/i)
       .optional(),
-    RESEND_API_KEY: z
-      .string()
-      .min(1)
-      .optional()
-      .refine(
-        (key) =>
-          !missingIntegrationRequirements({
-            billingEnabled: false,
-            provider: 'mock',
-            mailTransport: process.env.MAILPIT_URL ? 'mailpit' : 'resend',
-            credentials: {
-              FROM_EMAIL: process.env.FROM_EMAIL,
-              MAILPIT_URL: process.env.MAILPIT_URL,
-              RESEND_API_KEY: key,
-            },
-          }).includes('RESEND_API_KEY'),
-        { message: 'RESEND_API_KEY is required for Resend delivery.' },
-      ),
-    FROM_EMAIL: z.string().email(),
+    RESEND_API_KEY: z.string().min(1).optional(),
+    FROM_EMAIL: z.string().email().optional(),
     // Catcher de email local (Mailpit, incluido en el stack de Supabase CLI).
     // Cuando está definida, TODOS los emails de la app van ahí en vez de a
     // Resend — así se pueden ver y testear sin proveedor real ni dominio
     // verificado. Se gatea con esta variable y no con NODE_ENV a propósito:
     // la suite E2E corre `next build && next start`, es decir en modo
     // producción, contra el stack local (mismo motivo documentado en
-    // src/proxy.ts para el CSP). Vacía o ausente en producción.
+    // src/proxy.ts para el CSP). Una app publicada no arranca con ella.
     MAILPIT_URL: z.string().url().optional(),
-    BILLING_DEFAULT_PROVIDER: z
-      .enum(['mock', 'stripe', 'mercadopago'])
-      .default('mock')
-      .refine(
-        (provider) =>
-          !appConfig.features.billing ||
-          provider !== 'mock' ||
-          isMockBillingOptedIn({
-            nodeEnv: process.env.NODE_ENV,
-            allowMockBilling: process.env.ALLOW_MOCK_BILLING,
-          }),
-        {
-          message: 'BILLING_DEFAULT_PROVIDER=mock in production requires ALLOW_MOCK_BILLING=true.',
-        },
-      ),
+    // Absent: the payments module is off.
+    BILLING_DEFAULT_PROVIDER: z.enum(['mock', 'stripe', 'mercadopago']).optional(),
     ALLOW_MOCK_BILLING: z.enum(['true']).optional(),
     MOCK_BILLING_FIXTURE: z.literal('true').optional(),
     MOCK_BILLING_SECRET: z
@@ -144,6 +117,8 @@ export const env = createEnv({
     NEXT_PUBLIC_POSTHOG_HOST: z.string().default('/ingest'),
     // Derived from POSTHOG_HOST by next.config.ts; never set manually.
     NEXT_PUBLIC_POSTHOG_UI_HOST: z.string().url().optional(),
+    // Derived from BILLING_DEFAULT_PROVIDER by next.config.ts; never set manually.
+    NEXT_PUBLIC_BILLING_ENABLED: z.enum(['true', 'false']).optional(),
     // Deployment environment outside Vercel. Unset runs count as `local`.
     NEXT_PUBLIC_APP_ENV: z.enum(['production', 'preview']).optional(),
     // O2T-07: `local` runs send no browser analytics unless
@@ -170,7 +145,7 @@ export const env = createEnv({
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     FROM_EMAIL: process.env.FROM_EMAIL,
     MAILPIT_URL: process.env.MAILPIT_URL,
-    BILLING_DEFAULT_PROVIDER: process.env.BILLING_DEFAULT_PROVIDER ?? 'mock',
+    BILLING_DEFAULT_PROVIDER: process.env.BILLING_DEFAULT_PROVIDER,
     ALLOW_MOCK_BILLING: process.env.ALLOW_MOCK_BILLING,
     MOCK_BILLING_FIXTURE: process.env.MOCK_BILLING_FIXTURE,
     MOCK_BILLING_SECRET: process.env.MOCK_BILLING_SECRET,
@@ -200,6 +175,7 @@ export const env = createEnv({
     NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN,
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST ?? '/ingest',
     NEXT_PUBLIC_POSTHOG_UI_HOST: process.env.NEXT_PUBLIC_POSTHOG_UI_HOST,
+    NEXT_PUBLIC_BILLING_ENABLED: process.env.NEXT_PUBLIC_BILLING_ENABLED,
     NEXT_PUBLIC_APP_ENV: process.env.NEXT_PUBLIC_APP_ENV,
     NEXT_PUBLIC_ANALYTICS_LOCAL_CAPTURE: process.env.NEXT_PUBLIC_ANALYTICS_LOCAL_CAPTURE,
   },

@@ -9,6 +9,7 @@ it.each([
   { vercel: 'preview', app: 'production', expected: 'preview' },
   { vercel: undefined, app: 'production', expected: 'production' },
   { vercel: undefined, app: undefined, expected: 'local' },
+  { vercel: '', app: '', expected: 'local' },
 ])('resolves $expected from Vercel=$vercel and app=$app', ({ vercel, app, expected }) => {
   vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', vercel);
   vi.stubEnv('NEXT_PUBLIC_APP_ENV', app);

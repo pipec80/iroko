@@ -145,110 +145,114 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       </section>
 
       {/* Pricing Tiers */}
-      <section className="bg-surface-2 border-border border-y py-24">
-        <div className="mx-auto max-w-7xl px-8">
-          <div className="mb-16 text-center">
-            <span className="eyebrow text-muted-foreground mb-3 block">{t('pricing_eyebrow')}</span>
-            <h2 className="text-foreground mb-4 text-3xl font-bold tracking-tight">
-              {t('pricing_title')}
-            </h2>
-            <p className="text-muted-foreground">{t('pricing_lead')}</p>
-          </div>
+      {appConfig.features.billing && (
+        <section className="bg-surface-2 border-border border-y py-24">
+          <div className="mx-auto max-w-7xl px-8">
+            <div className="mb-16 text-center">
+              <span className="eyebrow text-muted-foreground mb-3 block">
+                {t('pricing_eyebrow')}
+              </span>
+              <h2 className="text-foreground mb-4 text-3xl font-bold tracking-tight">
+                {t('pricing_title')}
+              </h2>
+              <p className="text-muted-foreground">{t('pricing_lead')}</p>
+            </div>
 
-          <div className="mx-auto grid max-w-5xl grid-cols-1 items-center gap-6 md:grid-cols-3">
-            {catalog.status === 'unavailable' && (
-              <p
-                role="status"
-                data-testid="catalog-unavailable"
-                className="text-muted-foreground col-span-full text-center">
-                {tCatalog('unavailable')}
-              </p>
-            )}
-            {pricingTiers.map((tier) => (
-              <div
-                key={`${tier.slug}-${tier.interval}`}
-                data-testid="catalog-plan"
-                data-plan-slug={tier.slug}
-                data-plan-interval={tier.interval}
-                className="relative flex flex-col rounded-2xl p-8 transition-all duration-300"
-                style={
-                  tier.featured ?
-                    {
-                      background: 'var(--color-ink)',
-                      transform: 'translateY(-12px)',
-                      boxShadow: '0 24px 64px rgba(14,17,23,0.3)',
-                    }
-                  : {
-                      background: 'var(--background)',
-                      border: '1px solid var(--border)',
-                    }
-                }>
-                <h3
-                  className="mb-1 text-xl font-bold"
-                  style={{ color: tier.featured ? 'var(--color-bone)' : undefined }}>
-                  {tier.name}
-                </h3>
+            <div className="mx-auto grid max-w-5xl grid-cols-1 items-center gap-6 md:grid-cols-3">
+              {catalog.status === 'unavailable' && (
                 <p
-                  className="mb-6 text-sm"
-                  style={{
-                    color: tier.featured ? 'rgba(245,236,218,0.6)' : undefined,
-                  }}>
-                  {tier.desc}
+                  role="status"
+                  data-testid="catalog-unavailable"
+                  className="text-muted-foreground col-span-full text-center">
+                  {tCatalog('unavailable')}
                 </p>
-
-                <div className="mb-6 flex items-baseline gap-1">
-                  <span
-                    className="font-mono text-4xl font-semibold"
-                    style={{ color: tier.featured ? 'var(--color-bone)' : undefined }}>
-                    {tier.price}
-                  </span>
-                  {tier.period && (
-                    <span
-                      className="text-sm"
-                      style={{
-                        color: tier.featured ? 'rgba(245,236,218,0.5)' : undefined,
-                      }}>
-                      {tier.period}
-                    </span>
-                  )}
-                </div>
-
-                <Button
-                  asChild
-                  className="mb-8 h-11 w-full"
-                  variant={tier.featured ? 'default' : 'outline'}
+              )}
+              {pricingTiers.map((tier) => (
+                <div
+                  key={`${tier.slug}-${tier.interval}`}
+                  data-testid="catalog-plan"
+                  data-plan-slug={tier.slug}
+                  data-plan-interval={tier.interval}
+                  className="relative flex flex-col rounded-2xl p-8 transition-all duration-300"
                   style={
                     tier.featured ?
-                      { background: 'var(--color-bone)', color: 'var(--color-ink)' }
-                    : undefined
+                      {
+                        background: 'var(--color-ink)',
+                        transform: 'translateY(-12px)',
+                        boxShadow: '0 24px 64px rgba(14,17,23,0.3)',
+                      }
+                    : {
+                        background: 'var(--background)',
+                        border: '1px solid var(--border)',
+                      }
                   }>
-                  <Link href={tier.href}>{tier.cta}</Link>
-                </Button>
+                  <h3
+                    className="mb-1 text-xl font-bold"
+                    style={{ color: tier.featured ? 'var(--color-bone)' : undefined }}>
+                    {tier.name}
+                  </h3>
+                  <p
+                    className="mb-6 text-sm"
+                    style={{
+                      color: tier.featured ? 'rgba(245,236,218,0.6)' : undefined,
+                    }}>
+                    {tier.desc}
+                  </p>
 
-                <ul className="grow space-y-3">
-                  {tier.items.map((item) => (
-                    <li key={item} className="flex items-center gap-3 text-sm">
-                      <Check
-                        className="size-4 shrink-0"
-                        style={{
-                          color: tier.featured ? 'var(--color-gold)' : 'var(--color-poppy)',
-                        }}
-                        strokeWidth={2.5}
-                      />
+                  <div className="mb-6 flex items-baseline gap-1">
+                    <span
+                      className="font-mono text-4xl font-semibold"
+                      style={{ color: tier.featured ? 'var(--color-bone)' : undefined }}>
+                      {tier.price}
+                    </span>
+                    {tier.period && (
                       <span
+                        className="text-sm"
                         style={{
-                          color: tier.featured ? 'rgba(245,236,218,0.8)' : undefined,
+                          color: tier.featured ? 'rgba(245,236,218,0.5)' : undefined,
                         }}>
-                        {item}
+                        {tier.period}
                       </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+                    )}
+                  </div>
+
+                  <Button
+                    asChild
+                    className="mb-8 h-11 w-full"
+                    variant={tier.featured ? 'default' : 'outline'}
+                    style={
+                      tier.featured ?
+                        { background: 'var(--color-bone)', color: 'var(--color-ink)' }
+                      : undefined
+                    }>
+                    <Link href={tier.href}>{tier.cta}</Link>
+                  </Button>
+
+                  <ul className="grow space-y-3">
+                    {tier.items.map((item) => (
+                      <li key={item} className="flex items-center gap-3 text-sm">
+                        <Check
+                          className="size-4 shrink-0"
+                          style={{
+                            color: tier.featured ? 'var(--color-gold)' : 'var(--color-poppy)',
+                          }}
+                          strokeWidth={2.5}
+                        />
+                        <span
+                          style={{
+                            color: tier.featured ? 'rgba(245,236,218,0.8)' : undefined,
+                          }}>
+                          {item}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* CTA Block */}
       <section className="py-24">

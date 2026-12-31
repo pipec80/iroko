@@ -16,7 +16,7 @@ vi.mock('@/env', () => ({
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'publishable',
   },
 }));
-vi.mock('@/lib/email', () => ({ sendWelcomeEmail: vi.fn() }));
+vi.mock('@/lib/email', () => ({ emailEnabled: () => true, sendWelcomeEmail: vi.fn() }));
 vi.mock('@/lib/auth/email-otp-context', () => ({ emailOtpEnabled }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn() } }));
 

@@ -27,6 +27,20 @@ describe('appConfig', () => {
       }
     },
   );
+  it.each([
+    ['false', false],
+    ['true', true],
+  ])('follows the payments switch derived at build time (%s)', async (value, expected) => {
+    vi.stubEnv('NEXT_PUBLIC_BILLING_ENABLED', value);
+    vi.resetModules();
+    try {
+      expect((await import('../app.config')).appConfig.features.billing).toBe(expected);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
   it('has a non-empty name and brand', () => {
     expect(appConfig.name.length).toBeGreaterThan(0);
     expect(appConfig.brand.length).toBeGreaterThan(0);

@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { appConfig } from '@/config/app.config';
 import { useOrgEntitlements } from '@/hooks/use-org-entitlements';
 import { Link } from '@/i18n/routing';
 import { LIMIT_KEYS } from '@/lib/billing/entitlement-keys';
@@ -163,9 +164,11 @@ export function ApiKeysTab() {
         {atLimit && (
           <p className="text-muted-foreground text-[12px]">
             {t('api_keys_limit_hint')}{' '}
-            <Link href="/dashboard/billing" className="text-primary font-semibold">
-              {t('plan_gate_cta')}
-            </Link>
+            {appConfig.features.billing && (
+              <Link href="/dashboard/billing" className="text-primary font-semibold">
+                {t('plan_gate_cta')}
+              </Link>
+            )}
           </p>
         )}
 

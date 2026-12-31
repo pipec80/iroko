@@ -7,6 +7,7 @@ import en from '../../../../../messages/en.json';
 import es from '../../../../../messages/es.json';
 import pt from '../../../../../messages/pt.json';
 import fr from '../../../../../messages/fr.json';
+import { appConfig } from '@/config/app.config';
 import type { PublicCatalogResult } from '@/lib/billing/public-catalog';
 import { formatPlanAmount } from '@/lib/billing/presentation';
 
@@ -22,6 +23,7 @@ vi.mock('next-intl/server', () => ({
       messages: {
         PublicHome: dictionaries[mocks.locale].PublicHome,
         PublicPricing: dictionaries[mocks.locale].PublicPricing,
+        PublicProduct: dictionaries[mocks.locale].PublicProduct,
         Marketing: dictionaries[mocks.locale].Marketing,
         PublicCatalog: dictionaries[mocks.locale].PublicCatalog,
       } as AbstractIntlMessages,
@@ -36,8 +38,38 @@ vi.mock('@/components/analytics/plan-viewed-tracker', () => ({ PlanViewedTracker
 
 import HomePage from '../page';
 import PricingPage from '../pricing/page';
+import ProductPage from '../product/page';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  appConfig.features.billing = true;
+});
+
+describe('with the payments module off', () => {
+  it('hides the plans of the landing page', async () => {
+    appConfig.features.billing = false;
+    mocks.catalog.mockResolvedValue({ status: 'unavailable', plans: [] });
+    render(await HomePage({ params: Promise.resolve({ locale: 'es' }) }));
+    expect(screen.queryByText(es.PublicHome.pricing_title)).toBeNull();
+    expect(screen.queryByTestId('catalog-unavailable')).toBeNull();
+  });
+
+  it.each([
+    [true, 2],
+    [false, 0],
+  ])('links the product page to the plans only when they exist (%s)', async (enabled, count) => {
+    appConfig.features.billing = enabled;
+    const { container } = render(await ProductPage({ params: Promise.resolve({ locale: 'es' }) }));
+    expect(container.querySelectorAll('a[href="/pricing"]')).toHaveLength(count);
+  });
+
+  it('has no pricing page', async () => {
+    appConfig.features.billing = false;
+    await expect(PricingPage({ params: Promise.resolve({ locale: 'es' }) })).rejects.toThrow(
+      'NEXT_HTTP_ERROR_FALLBACK;404',
+    );
+  });
+});
 
 describe.each([
   ['landing', HomePage],

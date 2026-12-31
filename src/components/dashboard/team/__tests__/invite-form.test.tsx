@@ -1,6 +1,8 @@
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
+
+import { appConfig } from '@/config/app.config';
 
 const mocks = vi.hoisted(() => ({ inviteMembers: vi.fn() }));
 
@@ -25,6 +27,18 @@ function renderWithIntl(ui: React.ReactElement) {
 
 describe('InviteForm', () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    appConfig.features.billing = true;
+  });
+
+  it('does not link to plans on a full team when payments are off', async () => {
+    appConfig.features.billing = false;
+    mocks.inviteMembers.mockResolvedValue({ error: 'seat_limit_reached' });
+    renderWithIntl(<InviteForm />);
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar invitación' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toBeDefined());
+    expect(screen.queryByRole('link')).toBeNull();
+  });
 
   it('renders the role dropdown and the emails textarea', () => {
     renderWithIntl(<InviteForm />);
@@ -43,6 +57,15 @@ describe('InviteForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enviar invitación' }));
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+  });
+
+  it('explains that the installation cannot send invitations', async () => {
+    mocks.inviteMembers.mockResolvedValue({ error: 'email_unavailable' });
+    renderWithIntl(<InviteForm />);
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar invitación' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(es.Team.error_email_unavailable),
+    );
   });
 
   it('shows the billing link when the error is seat_limit_reached', async () => {

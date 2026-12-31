@@ -19,6 +19,10 @@ beforeEach(() => {
     'SENTRY_UPLOAD_SOURCE_MAPS',
     'SENTRY_UPLOAD_GITHUB_REPOSITORY',
     'SENTRY_UPLOAD_VERCEL_PROJECT_ID',
+    'BILLING_DEFAULT_PROVIDER',
+    'RESEND_API_KEY',
+    'FROM_EMAIL',
+    'MAILPIT_URL',
   ])
     vi.stubEnv(name, absentEnvironmentValue);
 });
@@ -77,4 +81,25 @@ it('uploads source maps to the configured Sentry project from its own repository
       authToken: 'test-upload-token',
     }),
   );
+});
+
+it('treats blank lines as absent', async () => {
+  vi.stubEnv('POSTHOG_HOST', '');
+  vi.stubEnv('SENTRY_UPLOAD_SOURCE_MAPS', '');
+  const { config } = await loadConfig();
+  expect(config.env?.NEXT_PUBLIC_POSTHOG_UI_HOST).toBe('https://us.posthog.com');
+});
+
+it('tells the browser whether a payment provider was chosen', async () => {
+  expect((await loadConfig()).config.env?.NEXT_PUBLIC_BILLING_ENABLED).toBe('false');
+  vi.resetModules();
+  vi.stubEnv('BILLING_DEFAULT_PROVIDER', 'mercadopago');
+  vi.stubEnv('MERCADOPAGO_ACCESS_TOKEN', 'synthetic');
+  vi.stubEnv('MERCADOPAGO_WEBHOOK_SECRET', 'synthetic');
+  expect((await loadConfig()).config.env?.NEXT_PUBLIC_BILLING_ENABLED).toBe('true');
+});
+
+it('stops the build when a service is half configured', async () => {
+  vi.stubEnv('RESEND_API_KEY', 'synthetic');
+  await expect(loadConfig()).rejects.toThrow('FROM_EMAIL');
 });

@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { notFound } from 'next/navigation';
 import { Check } from 'lucide-react';
 
 import { PlanViewedTracker } from '@/components/analytics/plan-viewed-tracker';
@@ -6,12 +7,14 @@ import { getPublicCatalog } from '@/lib/billing/public-catalog';
 import { catalogFields, formatPlanAmount, getPlanItems } from '@/lib/billing/presentation';
 
 import { Button } from '@/components/ui/button';
+import { appConfig } from '@/config/app.config';
 import { Link } from '@/i18n/routing';
 import { publicPageMetadata } from '@/lib/public-metadata';
 
 export const generateMetadata = publicPageMetadata('/pricing');
 
 export default async function PricingPage({ params }: { params: Promise<{ locale: string }> }) {
+  if (!appConfig.features.billing) notFound();
   const { locale } = await params;
   setRequestLocale(locale);
 

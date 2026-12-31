@@ -459,6 +459,7 @@
     "error_already_invited": "Essas pessoas já têm um convite pendente. Nenhum convite novo foi enviado.",
     "warning_delivery_failed": "{count, plural, one {Não foi possível entregar # convite} other {Não foi possível entregar # convites}}. O convite foi criado, mas o e-mail não saiu — verifique a configuração de e-mail.",
     "error_no_new_invitation": "Nenhum novo convite foi enviado.",
+    "error_email_unavailable": "Esta instalação não pode enviar e-mails, por isso nenhum convite foi criado. Avise quem a administra.",
     "error_admin_invitation_requires_owner": "Somente o proprietário pode convidar alguém como administrador.",
     "warning_existing_members": "{count, plural, one {# endereço já faz parte da equipe} other {# endereços já fazem parte da equipe}}.",
     "warning_duplicates": "{count, plural, one {# endereço já tinha convite pendente e foi ignorado} other {# endereços já tinham convite pendente e foram ignorados}}.",

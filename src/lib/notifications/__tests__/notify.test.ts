@@ -6,7 +6,8 @@ const mocks = vi.hoisted(() => {
   const from = vi.fn().mockReturnValue({ insert });
   const mockGetUserById = vi.fn();
   const mockSendNotificationEmail = vi.fn();
-  return { from, insert, insertResult, mockGetUserById, mockSendNotificationEmail };
+  const emailEnabled = vi.fn(() => true);
+  return { emailEnabled, from, insert, insertResult, mockGetUserById, mockSendNotificationEmail };
 });
 
 vi.mock('@/lib/supabase/admin', () => ({
@@ -17,6 +18,7 @@ vi.mock('@/lib/supabase/admin', () => ({
 }));
 
 vi.mock('@/lib/email', () => ({
+  emailEnabled: mocks.emailEnabled,
   sendNotificationEmail: mocks.mockSendNotificationEmail,
 }));
 
@@ -44,6 +46,15 @@ describe('notify', () => {
       }),
     ).rejects.toThrow('invalid_link');
     expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.mockSendNotificationEmail).not.toHaveBeenCalled();
+  });
+
+  it('keeps the in-app notification when the app cannot send email', async () => {
+    vi.clearAllMocks();
+    mocks.emailEnabled.mockReturnValueOnce(false);
+    await notify(USER_ID, { type: 'info', title: 'Notice', emailDelivery: true });
+    expect(mocks.insert).toHaveBeenCalledOnce();
+    expect(mocks.mockGetUserById).not.toHaveBeenCalled();
     expect(mocks.mockSendNotificationEmail).not.toHaveBeenCalled();
   });
 

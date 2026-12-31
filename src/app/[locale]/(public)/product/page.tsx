@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { appConfig } from '@/config/app.config';
 import { Link } from '@/i18n/routing';
 import { publicPageMetadata } from '@/lib/public-metadata';
 
@@ -63,9 +64,11 @@ export default async function ProductPage({ params }: { params: Promise<{ locale
               style={{ background: 'var(--color-ink)', color: 'var(--color-bone)' }}>
               <Link href="/signup">{t('hero_btn_started')}</Link>
             </Button>
-            <Button asChild variant="outline" className="h-12 px-8 text-base">
-              <Link href="/pricing">{t('hero_btn_pricing')}</Link>
-            </Button>
+            {appConfig.features.billing && (
+              <Button asChild variant="outline" className="h-12 px-8 text-base">
+                <Link href="/pricing">{t('hero_btn_pricing')}</Link>
+              </Button>
+            )}
           </div>
         </div>
       </section>
@@ -207,9 +210,11 @@ export default async function ProductPage({ params }: { params: Promise<{ locale
               style={{ background: 'var(--color-ink)', color: 'var(--color-bone)' }}>
               <Link href="/signup">{t('cta_btn_started')}</Link>
             </Button>
-            <Button asChild variant="outline" className="h-12 px-8 text-base">
-              <Link href="/pricing">{t('cta_btn_pricing')}</Link>
-            </Button>
+            {appConfig.features.billing && (
+              <Button asChild variant="outline" className="h-12 px-8 text-base">
+                <Link href="/pricing">{t('cta_btn_pricing')}</Link>
+              </Button>
+            )}
           </div>
           <div className="mt-8 flex flex-wrap justify-center gap-6">
             {proofItems.map((item) => (

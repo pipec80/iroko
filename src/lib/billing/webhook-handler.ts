@@ -1,3 +1,4 @@
+import { appConfig } from '@/config/app.config';
 import { captureServer } from '@/lib/analytics/server';
 import { logger } from '@/lib/logger';
 import { notify } from '@/lib/notifications';
@@ -85,7 +86,7 @@ async function reportSubscriptionActivated(event: SubscriptionCreatedEvent): Pro
   await notify(ownerId, {
     type: 'success',
     title: `Tu plan ${plan.planName} está activo`,
-    link: '/dashboard/billing',
+    link: appConfig.features.billing ? '/dashboard/billing' : undefined,
     emailDelivery: true,
   }).catch((error: unknown) => {
     logger.error(

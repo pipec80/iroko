@@ -1,8 +1,9 @@
 import { env } from '@/env';
 import {
   providerCredentialKeys,
-  type IntegrationCredentials,
-} from '@/lib/config/integration-requirements';
+  type BillingProviderName,
+  type Variables,
+} from '@/lib/config/services';
 
 import { mercadopagoProvider } from './providers/mercadopago';
 import { mockProvider } from './providers/mock';
@@ -18,8 +19,8 @@ const registry = new Map<string, PaymentProvider>();
 
 /** Returns whether a provider has both the API and webhook credentials it needs. */
 export function hasProviderCredentials(
-  provider: keyof typeof providerCredentialKeys,
-  credentials: IntegrationCredentials,
+  provider: BillingProviderName,
+  credentials: Variables,
 ): boolean {
   return providerCredentialKeys[provider].every((key) => Boolean(credentials[key]));
 }
@@ -38,7 +39,10 @@ export function availableProviders(): string[] {
 }
 
 /** Devuelve el proveedor pedido o el default (env.BILLING_DEFAULT_PROVIDER). */
-export function getPaymentProvider(name: string = env.BILLING_DEFAULT_PROVIDER): PaymentProvider {
+export function getPaymentProvider(
+  name: string | undefined = env.BILLING_DEFAULT_PROVIDER,
+): PaymentProvider {
+  if (!name) throw new Error('provider_not_configured');
   if (name === 'mock')
     assertMockBillingAllowed({ nodeEnv: env.NODE_ENV, allowMockBilling: env.ALLOW_MOCK_BILLING });
   const provider = registry.get(name);

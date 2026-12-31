@@ -6,6 +6,8 @@ vi.mock('@/lib/billing/registry', () => ({ getPaymentProvider: mocks.provider })
 vi.mock('@/lib/billing/catalog', () => ({ getProviderPrice: mocks.price }));
 vi.mock('@/env', () => ({ env: { BILLING_DEFAULT_PROVIDER: 'mercadopago', LOG_LEVEL: 'silent' } }));
 
+import { appConfig } from '@/config/app.config';
+
 import { getPublicCatalog, readBillingCatalog } from '../public-catalog';
 
 const basePlan = {
@@ -34,6 +36,17 @@ describe('public billing catalog', () => {
       externalPriceId: 'private-id',
       metadata: { secret: true },
     });
+  });
+
+  it('stays silent and reads nothing when payments are off on purpose', async () => {
+    appConfig.features.billing = false;
+    try {
+      expect(await getPublicCatalog()).toMatchObject({ status: 'unavailable', plans: [] });
+    } finally {
+      appConfig.features.billing = true;
+    }
+    expect(mocks.provider).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
   it('projects current monthly CLP prices and public descriptions without private fields', async () => {

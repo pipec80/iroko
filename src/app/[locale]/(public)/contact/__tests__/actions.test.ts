@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { sendNotificationEmail, admitContactSubmission } = vi.hoisted(() => ({
+const { emailEnabled, sendNotificationEmail, admitContactSubmission } = vi.hoisted(() => ({
+  emailEnabled: vi.fn(),
   sendNotificationEmail: vi.fn(),
   admitContactSubmission: vi.fn(),
 }));
-vi.mock('@/lib/email', () => ({ sendNotificationEmail }));
+vi.mock('@/lib/email', () => ({ emailEnabled, sendNotificationEmail }));
 vi.mock('@/lib/contact/admission', () => ({ admitContactSubmission }));
 
 vi.mock('@/lib/logger', () => ({
@@ -31,6 +32,7 @@ function formData(fields: Record<string, string>): FormData {
 describe('submitContactForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    emailEnabled.mockReturnValue(true);
     sendNotificationEmail.mockResolvedValue(undefined);
     admitContactSubmission.mockResolvedValue('allowed');
   });
@@ -56,6 +58,19 @@ describe('submitContactForm', () => {
         body: expect.stringContaining('ada@example.com'),
       }),
     );
+  });
+
+  it('fails without spending the rate limit when the app cannot send email', async () => {
+    emailEnabled.mockReturnValue(false);
+
+    const result = await submitContactForm(
+      {},
+      formData({ name: 'Ada', email: 'ada@example.com', message: 'Hola' }),
+    );
+
+    expect(result).toEqual({ error: 'send_failed' });
+    expect(admitContactSubmission).not.toHaveBeenCalled();
+    expect(sendNotificationEmail).not.toHaveBeenCalled();
   });
 
   it('returns a validation error and never sends an email when the name is missing', async () => {

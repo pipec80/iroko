@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   adminRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
-  features: { saml: false },
+  features: { saml: false, billing: true },
   getClaims: vi.fn(),
   refreshSession: vi.fn(),
   redirect: vi.fn(),
@@ -13,7 +13,8 @@ const mocks = vi.hoisted(() => ({
   notify: vi.fn(async () => {}),
 }));
 
-const { mockSendInvitationEmail, mockGetUser, mockAdminFrom } = vi.hoisted(() => ({
+const { emailEnabled, mockSendInvitationEmail, mockGetUser, mockAdminFrom } = vi.hoisted(() => ({
+  emailEnabled: vi.fn(() => true),
   mockSendInvitationEmail: vi.fn(() => Promise.resolve() as Promise<void>),
   mockGetUser: vi.fn(),
   mockAdminFrom: vi.fn(),
@@ -57,6 +58,7 @@ vi.mock('@sentry/nextjs', () => ({
 }));
 
 vi.mock('@/lib/email', () => ({
+  emailEnabled,
   sendInvitationEmail: mockSendInvitationEmail,
 }));
 
@@ -106,6 +108,14 @@ function mockNoAccount() {
     data: { claims: { app_metadata: {} } },
   });
 }
+
+it('creates no invitation when the app cannot send its only link', async () => {
+  mockAuthenticatedWithAccount();
+  emailEnabled.mockReturnValueOnce(false);
+  const result = await inviteMembers(makeFormData({ emails: 'a@example.com', role: 'member' }));
+  expect(result).toEqual({ error: 'email_unavailable' });
+  expect(mocks.rpc).not.toHaveBeenCalled();
+});
 
 describe('team lifecycle action boundaries', () => {
   const resourceId = '550e8400-e29b-41d4-a716-446655440000';
