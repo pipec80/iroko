@@ -96,10 +96,30 @@ sin `vercel.json`. Se comprueba de nuevo al cerrar.
 
 ## Aceptación
 
-- [ ] Detrás de HTTPS local, la cookie de sesión lleva `Secure`.
-- [ ] Con la cabecera configurada, `/api/v1/account` responde y Contacto envía.
-- [ ] Sin la cabecera, ambos fallan cerrados y el registro dice qué configurar.
-- [ ] El retorno de OAuth y el cierre de sesión usan el dominio público.
-- [ ] Al aceptar cookies no se pide ningún archivo de Vercel.
-- [ ] Por HTTP no se envía `upgrade-insecure-requests`.
-- [ ] Typecheck, lint, knip, suite completa, build y E2E del área.
+- [x] Detrás de HTTPS local, la cookie de sesión lleva `Secure`.
+- [x] Con la cabecera configurada, `/api/v1/account` responde y Contacto envía.
+- [x] Sin la cabecera, ambos fallan cerrados y el registro dice qué configurar.
+- [x] El retorno de OAuth y el cierre de sesión usan el dominio público.
+- [x] Al aceptar cookies no se pide ningún archivo de Vercel.
+- [x] Por HTTP no se envía `upgrade-insecure-requests`.
+- [x] Typecheck, lint, knip, suite completa, build y E2E del área.
+
+## Resultado — 2026-12-31
+
+Comprobado en local con `next start` sobre el build de la rama, sin variables de
+Vercel, por HTTP y detrás de un proxy HTTPS:
+
+| Comprobación                     | Antes (`16fbcc5`) | Después                                      |
+| -------------------------------- | ----------------- | -------------------------------------------- |
+| Cookie de sesión por HTTPS       | sin `Secure`      | con `Secure`                                 |
+| `/api/v1/account` y Contacto     | 503 y error       | responden con la cabecera; cerrados sin ella |
+| Archivos de Vercel al aceptar    | 4 peticiones      | ninguna                                      |
+| `upgrade-insecure-requests` HTTP | presente          | ausente                                      |
+| Retorno de OAuth y cierre        | `localhost` y 403 | dominio público y 303                        |
+| `no-store` en rutas de acceso    | presente          | presente                                     |
+
+Suite de Vitest: 2410 pruebas pasan y 1 omitida, anterior al cambio. Scripts: 142.
+E2E del área: 8 de 8.
+
+[NO VERIFICADO]: producción y previews de Vercel, el acceso con una cuenta real de
+Google detrás de un proxy y los envíos a PostHog y Sentry de otra organización.
