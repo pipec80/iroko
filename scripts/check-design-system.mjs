@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const CANONICAL_ROOT = join('docs', 'design-system', 'Axiom Ledger Design System');
+const CANONICAL_ROOT = join('docs', 'design-system', 'Iroko Design System');
 
 const REQUIRED_TOKENS = [
   '--color-poppy',

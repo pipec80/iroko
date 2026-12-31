@@ -35,7 +35,7 @@ export function PasswordInput({ className, showLockIcon = true, ...props }: Pass
         type="button"
         onClick={() => setIsVisible((visible) => !visible)}
         aria-label={isVisible ? t('hide_password') : t('show_password')}
-        className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors">
+        className="text-muted-foreground hover:text-foreground absolute top-1/2 right-1.5 flex size-7 -translate-y-1/2 items-center justify-center rounded-sm transition-colors">
         {isVisible ?
           <EyeOff className="size-3.75" strokeWidth={1.5} />
         : <Eye className="size-3.75" strokeWidth={1.5} />}

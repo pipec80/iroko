@@ -152,7 +152,7 @@ test('keeps the requested locale through both email change confirmations', async
         );
         await page.goto(confirmUrl);
         const confirmationLink = page.locator('a[href^="/pt/auth/confirm?"]');
-        await confirmationLink.getByRole('button').click();
+        await page.getByRole('link').and(confirmationLink).click();
         await expect(page).toHaveURL(new RegExp(`/pt/dashboard/account.*emailChange=${status}`));
       }
       await expect(page.getByText('Seu endereço de e-mail foi atualizado.')).toBeVisible();

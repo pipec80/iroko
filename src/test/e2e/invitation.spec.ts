@@ -126,7 +126,7 @@ test.describe('Invitación — ciclo completo', () => {
           const { confirmUrl } = await fetchLatestMessageTo(request, inviteeEmail, 15_000, 'link');
           if (!confirmUrl) throw new Error('No signup confirmation URL');
           await inviteePage.goto(confirmUrl);
-          await inviteePage.getByRole('button', { name: /confirmar cuenta/i }).click();
+          await inviteePage.getByRole('link', { name: /confirmar cuenta/i }).click();
         }
         const inviteeSwitcher = inviteePage.getByRole('button', { name: switcherName });
         await inviteePage.waitForURL(/\/es\/dashboard$/, { timeout: 20_000 });
