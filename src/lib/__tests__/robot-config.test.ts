@@ -292,6 +292,68 @@ describe('uploadRobotConfigAction', () => {
       expect(args.p_memories).toHaveLength(1);
     });
 
+    describe('when saving fails after the upload', () => {
+      it.each<{ failure: string; error: string; arrange: () => Promise<File> }>([
+        {
+          failure: 'the RPC returns an error',
+          error: 'processing_failed',
+          arrange: () => {
+            mocks.rpc.mockResolvedValue({ error: { message: 'violates foreign key' } });
+            return makeXlsxFile(validSheets);
+          },
+        },
+        {
+          failure: 'the RPC throws',
+          error: 'processing_failed',
+          arrange: () => {
+            mocks.rpc.mockRejectedValue(new Error('connection reset'));
+            return makeXlsxFile(validSheets);
+          },
+        },
+        {
+          failure: 'the workbook cannot be parsed',
+          error: 'processing_failed',
+          arrange: () =>
+            Promise.resolve(new File(['not a workbook'], 'config.xlsx', { type: XLSX_MIME })),
+        },
+        {
+          failure: 'required sheets are missing',
+          error: 'missing_sheets: Contactos, Memoria',
+          arrange: () => makeXlsxFile({ Rutinas: validSheets['Rutinas'] ?? [] }),
+        },
+      ])('removes only the new file when $failure', async ({ error, arrange }) => {
+        mocks.storageList.mockResolvedValue({ data: [{ name: 'previous.xlsx' }], error: null });
+        const file = await arrange();
+
+        expect(await uploadRobotConfigAction(PREV, makeUploadForm(file))).toEqual({ error });
+
+        const uploadedPath = mocks.storageUpload.mock.calls[0]?.[0] as string;
+        expect(mocks.storageRemove.mock.calls).toEqual([[[uploadedPath]]]);
+      });
+
+      it.each([
+        ['returns an error', () => Promise.resolve({ error: { message: 'storage down' } })],
+        ['throws', () => Promise.reject(new Error('storage down'))],
+      ])('keeps the original error when the cleanup %s', async (_case, remove) => {
+        mocks.rpc.mockResolvedValue({ error: { message: 'violates foreign key' } });
+        mocks.storageRemove.mockImplementation(remove);
+
+        expect(
+          await uploadRobotConfigAction(PREV, makeUploadForm(await makeXlsxFile(validSheets))),
+        ).toEqual({ error: 'processing_failed' });
+        expect(mocks.storageRemove).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('keeps the new file when the config was applied but pruning throws', async () => {
+      mocks.storageList.mockRejectedValue(new Error('storage down'));
+
+      expect(
+        await uploadRobotConfigAction(PREV, makeUploadForm(await makeXlsxFile(validSheets))),
+      ).toEqual({ success: true });
+      expect(mocks.storageRemove).not.toHaveBeenCalled();
+    });
+
     it('prunes stale uploads, keeping the just-stored file', async () => {
       const [uploadPath] = [`${ACCOUNT_ID}/new.xlsx`];
       mocks.storageUpload.mockImplementation((p: string) => {
