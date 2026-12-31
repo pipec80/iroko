@@ -8,6 +8,8 @@ import { isSentryUploadAuthorized } from './src/lib/sentry-build-policy';
 
 const withNextIntl = createNextIntlPlugin();
 const localValidation = isLocalValidation(process.env);
+// Absent when only types are generated; src/env.ts requires it to run the app.
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 if (
   process.env.SENTRY_UPLOAD_SOURCE_MAPS !== undefined &&
   !['true', 'false'].includes(process.env.SENTRY_UPLOAD_SOURCE_MAPS)
@@ -60,48 +62,8 @@ const nextConfig: NextConfig = {
         port: '',
         pathname: '/**',
       },
-      {
-        protocol: 'https',
-        hostname: '*.supabase.co',
-        port: '',
-        pathname: '/storage/v1/object/public/**',
-      },
-      {
-        protocol: 'http',
-        hostname: '127.0.0.1',
-        port: '54321',
-        pathname: '/storage/v1/object/public/**',
-      },
-      {
-        protocol: 'http',
-        hostname: 'localhost',
-        port: '54321',
-        pathname: '/storage/v1/object/public/**',
-      },
-      {
-        protocol: 'https',
-        hostname: 'api.dicebear.com',
-        port: '',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: 'www.gstatic.com',
-        port: '',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: 'upload.wikimedia.org',
-        port: '',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: 'i.pravatar.cc',
-        port: '',
-        pathname: '/**',
-      },
+      // Public files of this project only: any other Supabase project is a foreign host.
+      ...(supabaseUrl ? [new URL('/storage/v1/object/public/**', supabaseUrl)] : []),
     ],
   },
   reactCompiler: true,
