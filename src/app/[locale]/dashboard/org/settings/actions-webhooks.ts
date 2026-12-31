@@ -1,5 +1,6 @@
 'use server';
 
+import { after } from 'next/server';
 import { z } from 'zod';
 
 import { getActiveAccountId } from '@/lib/active-account';
@@ -56,11 +57,23 @@ const updateEndpointSchema = webhookEndpointSchema.extend({
   enabled: z.boolean(),
 });
 
+const publicRpcErrors = new Set([
+  'not_authenticated',
+  'not_authorized',
+  'not_found',
+  'invalid_limit',
+]);
+
+function publicWebhookError(message: string, fallback: 'delete_failed' | 'fetch_failed'): string {
+  return publicRpcErrors.has(message) ? message : fallback;
+}
+
 /**
  * Crea un endpoint de webhook y devuelve el signing secret UNA única vez.
  * La autorización (owner/admin) y el límite por cuenta los aplica el RPC.
  */
 export const createWebhookEndpoint = withServerAction(async function createWebhookEndpoint(
+  expectedAccountId: string,
   input: WebhookEndpointInput,
 ): Promise<ActionResult<{ id: string; secret: string }>> {
   const parsed = webhookEndpointSchema.safeParse(input);
@@ -70,6 +83,7 @@ export const createWebhookEndpoint = withServerAction(async function createWebho
 
   const accountId = await getActiveAccountId();
   if (!accountId) return { data: null, error: 'no_account' };
+  if (accountId !== expectedAccountId) return { data: null, error: 'account_changed' };
 
   let validation;
   try {
@@ -82,6 +96,12 @@ export const createWebhookEndpoint = withServerAction(async function createWebho
     return { data: null, error: webhookRegistrationErrorCode(error) };
   }
   const supabase = await createClient();
+  const { data: claimsData } = await supabase.auth.getClaims().catch(() => {
+    logger.warn({ action: 'webhook.create_analytics' }, 'Could not read analytics actor');
+    return { data: null };
+  });
+  const userId = claimsData?.claims.sub;
+
   const { data, error } = await supabase.rpc('create_webhook_endpoint_validated', {
     p_account_id: accountId,
     p_url: validation.url,
@@ -98,15 +118,16 @@ export const createWebhookEndpoint = withServerAction(async function createWebho
   const row = data?.[0];
   if (!row) return { data: null, error: 'create_failed' };
 
-  const { data: claimsData } = await supabase.auth.getClaims();
-  const userId = claimsData?.claims.sub;
   if (userId) {
-    await captureServer({
-      event: 'webhook_created',
-      properties: { event_count: parsed.data.events.length },
-      distinctId: userId,
-      accountId,
-    });
+    const eventCount = parsed.data.events.length;
+    after(() =>
+      captureServer({
+        event: 'webhook_created',
+        properties: { event_count: eventCount },
+        distinctId: userId,
+        accountId,
+      }),
+    );
   }
 
   return { data: { id: row.id, secret: row.secret } };
@@ -173,22 +194,20 @@ export const deleteWebhookEndpoint = withServerAction(async function deleteWebho
   });
 
   if (error) {
-    logger.warn(
-      { action: 'webhook.delete', code: error.code, message: error.message },
-      'delete_webhook_endpoint failed',
-    );
-    return { data: null, error: error.message ?? 'delete_failed' };
+    logger.warn({ action: 'webhook.delete', code: error.code }, 'delete_webhook_endpoint failed');
+    return { data: null, error: publicWebhookError(error.message, 'delete_failed') };
   }
 
   return { data: true };
 });
 
 /** Lista los endpoints de la cuenta activa (owner/admin, sin secret). */
-export const listWebhookEndpoints = withServerAction(async function listWebhookEndpoints(): Promise<
-  ActionResult<WebhookEndpoint[]>
-> {
+export const listWebhookEndpoints = withServerAction(async function listWebhookEndpoints(
+  expectedAccountId: string,
+): Promise<ActionResult<WebhookEndpoint[]>> {
   const accountId = await getActiveAccountId();
   if (!accountId) return { data: null, error: 'no_account' };
+  if (accountId !== expectedAccountId) return { data: null, error: 'account_changed' };
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('list_webhook_endpoints', {
@@ -196,11 +215,8 @@ export const listWebhookEndpoints = withServerAction(async function listWebhookE
   });
 
   if (error) {
-    logger.warn(
-      { action: 'webhook.list', code: error.code, message: error.message },
-      'list_webhook_endpoints failed',
-    );
-    return { data: null, error: error.message ?? 'fetch_failed' };
+    logger.warn({ action: 'webhook.list', code: error.code }, 'list_webhook_endpoints failed');
+    return { data: null, error: publicWebhookError(error.message, 'fetch_failed') };
   }
 
   const endpoints: WebhookEndpoint[] = (data ?? []).map((row) => ({
@@ -221,6 +237,7 @@ export const listWebhookEndpoints = withServerAction(async function listWebhookE
  * Mismo patrón de cursor que el visor de auditoría (F2-2G).
  */
 export const listWebhookDeliveries = withServerAction(async function listWebhookDeliveries(
+  expectedAccountId: string,
   input: DeliveriesQueryInput,
 ): Promise<ActionResult<DeliveriesPage>> {
   const parsed = deliveriesQuerySchema.safeParse(input);
@@ -230,6 +247,7 @@ export const listWebhookDeliveries = withServerAction(async function listWebhook
 
   const accountId = await getActiveAccountId();
   if (!accountId) return { data: null, error: 'no_account' };
+  if (accountId !== expectedAccountId) return { data: null, error: 'account_changed' };
 
   const { endpointId, limit, cursor } = parsed.data;
 
@@ -244,10 +262,10 @@ export const listWebhookDeliveries = withServerAction(async function listWebhook
 
   if (error) {
     logger.warn(
-      { action: 'webhook.deliveries', code: error.code, message: error.message },
+      { action: 'webhook.deliveries', code: error.code },
       'list_webhook_deliveries failed',
     );
-    return { data: null, error: error.message ?? 'fetch_failed' };
+    return { data: null, error: publicWebhookError(error.message, 'fetch_failed') };
   }
 
   const entries: WebhookDelivery[] = (data ?? []).map((row) => ({

@@ -1,6 +1,7 @@
 import { appConfig } from '@/config/app.config';
 import { Link } from '@/i18n/routing';
-import { setRequestLocale } from 'next-intl/server';
+import { NextIntlClientProvider } from 'next-intl';
+import { getMessages, setRequestLocale } from 'next-intl/server';
 import type React from 'react';
 
 export default async function AuthLayout({
@@ -12,6 +13,7 @@ export default async function AuthLayout({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
+  const { Auth, Errors } = await getMessages();
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
@@ -39,7 +41,7 @@ export default async function AuthLayout({
             id="main-content"
             tabIndex={-1}
             className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-            {children}
+            <NextIntlClientProvider messages={{ Auth, Errors }}>{children}</NextIntlClientProvider>
           </main>
         </div>
       </div>

@@ -1,5 +1,10 @@
 # Iroko MVP Freeze Roadmap
 
+## O3 cerrado — 2026-12-30
+
+O3 fue aceptado sobre cf90eb4 e integrado en main como 84de8ba.
+[Estado de O3](docs/current-state.md#o3--perfeccionamiento-de-nextjs--2026-12-23)
+
 ## Estado — 2026-12-22
 
 O2 está cerrado formalmente: el propietario cerró la QA humana general y confirmó el

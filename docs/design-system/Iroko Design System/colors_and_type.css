@@ -77,6 +77,8 @@
   --text-on-primary:             var(--color-paper);
   --text-on-accent:              var(--color-paper);
   --text-on-ink:                 var(--color-paper);
+  --text-on-ink-muted:           rgba(230,232,235,0.72);
+  --text-error:                  var(--color-crimson);
 
   --border:                      #e8e9ec;
   --border-strong:               #d3d3d3;
@@ -207,6 +209,7 @@
   --text-primary:      #e6e8eb;
   --text-secondary:    rgba(230,232,235,0.72);
   --text-tertiary:     rgba(230,232,235,0.50);
+  --text-error:        var(--color-poppy-soft);
 
   --border:            rgba(230,232,235,0.10);
   --border-strong:     rgba(230,232,235,0.20);

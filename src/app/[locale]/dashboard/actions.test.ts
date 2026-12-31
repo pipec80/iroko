@@ -39,6 +39,7 @@ describe('dashboard actions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getLocale.mockResolvedValue('es');
+    mocks.refreshSession.mockResolvedValue({ data: { session: {} }, error: null });
   });
 
   it('switchAccount redirects to /es/dashboard after a successful switch', async () => {
@@ -79,6 +80,33 @@ describe('dashboard actions', () => {
     const res = await createTeam(formData({ name: 'Acme' }));
     expect(res.error).toBe('team_limit_reached');
     expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'switch_account',
+      () => switchAccount(formData({ accountId: '11111111-1111-4111-8111-111111111111' })),
+    ],
+    ['create_team', () => createTeam(formData({ name: 'Acme' }))],
+  ] as const)('offers session recovery after %s commits and refresh fails', async (rpc, action) => {
+    mocks.rpc.mockResolvedValue({ error: null });
+    mocks.refreshSession.mockResolvedValue({ error: { code: 'network' } });
+
+    await action();
+
+    expect(mocks.rpc).toHaveBeenCalledOnce();
+    expect(mocks.rpc.mock.calls[0]?.[0]).toBe(rpc);
+    expect(mocks.redirect).toHaveBeenCalledWith('/es/auth/refresh-account');
+  });
+
+  it('offers session recovery when refresh throws after creating a team', async () => {
+    mocks.rpc.mockResolvedValue({ error: null });
+    mocks.refreshSession.mockRejectedValueOnce(new Error('network fixture'));
+
+    await createTeam(formData({ name: 'Acme' }));
+
+    expect(mocks.rpc).toHaveBeenCalledOnce();
+    expect(mocks.redirect).toHaveBeenCalledWith('/es/auth/refresh-account');
   });
 
   it('createTeam returns name_required on an empty name', async () => {

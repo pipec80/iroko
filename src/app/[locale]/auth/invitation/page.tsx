@@ -22,7 +22,10 @@ export default async function InvitationPage({
   if (query.entry === '1' && next) {
     const continuation = encodeURIComponent(next);
     return (
-      <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-4 px-4">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-4 px-4">
         <h1 className="text-xl font-semibold">{auth('click_btn_invite')}</h1>
         {appConfig.features.saml && (
           <Button asChild variant="outline">
@@ -46,7 +49,10 @@ export default async function InvitationPage({
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-4 px-4">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-4 px-4">
       <h1 className="text-xl font-semibold">{auth('click_btn_invite')}</h1>
       <p role="alert">
         {auth(query.reason === 'capacity' ? 'invitation_capacity' : 'invitation_retry')}

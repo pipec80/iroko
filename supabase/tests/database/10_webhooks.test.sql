@@ -4,7 +4,7 @@
 -- Run with: pnpm supa:test
 
 BEGIN;
-SELECT plan(26);
+SELECT plan(30);
 
 -- ── Seed: owner (0821) y member (0822) en el team 0920 ──────────────────────
 INSERT INTO auth.users (id, email, raw_user_meta_data, created_at, updated_at,
@@ -15,16 +15,22 @@ VALUES
    'authenticated', 'authenticated'),
   ('00000000-0000-0000-0000-000000000822', 'webhooks-member@example.com',
    '{"given_name":"Member","family_name":"B"}'::jsonb, now(), now(), '', now(), '',
+   'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-000000000823', 'webhooks-other-owner@example.com',
+   '{"given_name":"Other","family_name":"Owner"}'::jsonb, now(), now(), '', now(), '',
    'authenticated', 'authenticated');
 
 INSERT INTO public.accounts (id, type, name, slug, created_by)
 VALUES ('00000000-0000-0000-0000-000000000920', 'team', 'Team Webhooks', 'team-webhooks',
-        '00000000-0000-0000-0000-000000000821');
+        '00000000-0000-0000-0000-000000000821'),
+       ('00000000-0000-0000-0000-000000000921', 'team', 'Other Webhooks', 'other-webhooks',
+        '00000000-0000-0000-0000-000000000823');
 
 INSERT INTO public.accounts_memberships (account_id, user_id, role)
 VALUES
   ('00000000-0000-0000-0000-000000000920', '00000000-0000-0000-0000-000000000821', 'owner'),
-  ('00000000-0000-0000-0000-000000000920', '00000000-0000-0000-0000-000000000822', 'member');
+  ('00000000-0000-0000-0000-000000000920', '00000000-0000-0000-0000-000000000822', 'member'),
+  ('00000000-0000-0000-0000-000000000921', '00000000-0000-0000-0000-000000000823', 'owner');
 
 -- Sub pro (F3-3H-1: create_webhook_endpoint/send_webhook_delivery gatean por
 -- feature webhooks_enabled del plan; este suite no testea ese gate en sí,
@@ -240,6 +246,24 @@ SELECT throws_ok(
 SELECT throws_ok(
   $$SELECT public.delete_webhook_endpoint(current_setting('app.test_endpoint_id')::uuid)$$,
   '42501', 'not_authorized', 'same session loses delete access after demotion'
+);
+SELECT set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000000823","role":"authenticated"}', true);
+SELECT is(
+  (SELECT count(*) FROM public.list_webhook_endpoints('00000000-0000-0000-0000-000000000921')),
+  0::bigint, 'other owner can list endpoints for their own team'
+);
+SELECT throws_ok(
+  $$SELECT public.list_webhook_endpoints('00000000-0000-0000-0000-000000000920')$$,
+  '42501', 'not_authorized', 'other team owner cannot list these endpoints'
+);
+SELECT throws_ok(
+  $$SELECT public.list_webhook_deliveries('00000000-0000-0000-0000-000000000920')$$,
+  '42501', 'not_authorized', 'other team owner cannot list this delivery history'
+);
+SELECT throws_ok(
+  $$SELECT public.delete_webhook_endpoint(current_setting('app.test_endpoint_id')::uuid)$$,
+  '42501', 'not_authorized', 'other team owner cannot delete the endpoint'
 );
 SELECT set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-000000000821","role":"authenticated"}', true);

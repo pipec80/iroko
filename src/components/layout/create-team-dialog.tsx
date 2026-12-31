@@ -132,7 +132,7 @@ export function CreateTeamDialog({
               type="text"
               maxLength={100}
               aria-invalid={!!state.error}
-              className="bg-surface-container-low border-outline-variant/30 text-on-surface w-full rounded-lg border px-3 py-2.5 text-sm transition-colors focus:outline-none"
+              className="bg-surface-2 border-border-strong text-on-surface w-full rounded-lg border px-3 py-2.5 text-sm transition-colors focus:outline-none"
             />
           </div>
 
@@ -148,7 +148,7 @@ export function CreateTeamDialog({
             <button
               type="button"
               onClick={() => handleOpenChange(false)}
-              className="border-outline-variant/30 text-on-surface hover:bg-surface-container-high rounded-lg border px-4 py-2 text-sm font-medium transition-colors">
+              className="border-border-strong text-on-surface hover:bg-surface-3 rounded-lg border px-4 py-2 text-sm font-medium transition-colors">
               {t('create_team_cancel')}
             </button>
             <button

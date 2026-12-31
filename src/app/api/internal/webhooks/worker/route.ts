@@ -5,11 +5,13 @@ import { z } from 'zod';
 
 import { env } from '@/env';
 import { logger } from '@/lib/logger';
+import { readBoundedWebhookBody } from '@/lib/webhooks/read-bounded-body';
 import { runWebhookWorker } from '@/lib/webhooks/worker';
 
 export const runtime = 'nodejs';
 // Leave hosting headroom beyond the worker's 40-second cancellation budget.
 export const maxDuration = 60;
+const WAKEUP_MAX_BYTES = 4_096;
 
 /** Dedicated internal wakeup; accepts no destination or delivery data from the caller. */
 export async function POST(request: Request): Promise<Response> {
@@ -25,7 +27,9 @@ export async function POST(request: Request): Promise<Response> {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
   try {
-    const body: unknown = await request.json();
+    const bytes = await readBoundedWebhookBody(request, WAKEUP_MAX_BYTES);
+    if (!bytes) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
+    const body: unknown = JSON.parse(new TextDecoder().decode(bytes));
     if (!z.object({}).strict().safeParse(body).success)
       return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
   } catch {

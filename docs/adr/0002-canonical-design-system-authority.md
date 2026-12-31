@@ -36,13 +36,16 @@ podía determinar formalmente qué archivo debía obedecer.
 ## Decisión
 
 La raíz oficial es
-`docs/design-system/Axiom Ledger Design System/`. Dentro de ella:
+`docs/design-system/Iroko Design System/`. Dentro de ella:
 
 - `STATUS.md` es el estado operativo y las brechas fechadas.
 - `README.md` define la intención visual y editorial.
 - `SKILL.md` guía el trabajo de agentes.
 - `colors_and_type.css` es el contrato canónico de tokens.
 - `ui_kits/` contiene referencias canónicas de superficies.
+
+La carpeta se llamaba «Axiom Ledger Design System» hasta el 2026-12-30. El cambio
+de nombre no modifica la autoridad declarada en este ADR.
 
 La base visual aceptada es Poppy `#d92121`, Crimson `#b11226`, Cobalt
 `#0047ab`, Ink `#0e1117`, Paper `#ffffff`, Geist y Geist Mono.

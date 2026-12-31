@@ -1,15 +1,11 @@
-import { isIP } from 'node:net';
-
 import { z } from 'zod';
 
-import { env } from '@/env';
-import { isLocalValidation } from '@/lib/local-validation';
 import { logger } from '@/lib/logger';
+import { resolveTrustedClientIp } from '@/lib/request-client-ip';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 import { hashApiKey } from './index';
 
-const MAX_IP_HEADER_LENGTH = 128;
 const API_KEY_PATTERN = /^Bearer irk_[A-Za-z0-9_-]{43}$/;
 const MAX_AUTHORIZATION_LENGTH = 512;
 const MAX_RETRY_AFTER_SECONDS = 300;
@@ -38,30 +34,14 @@ export type AccountApiAdmission =
   | { decision: 'missing_key' | 'invalid_key' | 'unavailable' }
   | { decision: 'ip_limited' | 'account_limited'; retryAfterSeconds: number };
 
-function normalizeIp(value: string | null): string | null {
-  if (!value || value.length > MAX_IP_HEADER_LENGTH || value.includes('%') || !isIP(value))
-    return null;
-  if (isIP(value) === 4) return value;
-  const canonical = new URL(`http://[${value}]`).hostname.slice(1, -1);
-  const mapped = /^::ffff:([a-f0-9]{1,4}):([a-f0-9]{1,4})$/.exec(canonical);
-  if (!mapped) return canonical;
-  const [, highHex, lowHex] = mapped;
-  if (!highHex || !lowHex) return null;
-  const high = Number.parseInt(highHex, 16);
-  const low = Number.parseInt(lowHex, 16);
-  return [high >> 8, high & 255, low >> 8, low & 255].join('.');
-}
-
 /** Only the hosting provider's canonical identity or explicit isolated local mode is trusted. */
 export function resolveAccountApiClientIp(request: Request): string | null {
   try {
-    if (isLocalValidation({ ...process.env, ...env })) return '127.0.0.1';
+    return resolveTrustedClientIp(request.headers);
   } catch {
     logger.error({ action: 'api_v1.admission.identity' }, 'Invalid local validation configuration');
     return null;
   }
-  if (!env.VERCEL_ENV) return null;
-  return normalizeIp(request.headers.get('x-vercel-forwarded-for'));
 }
 
 async function getKeyHash(request: Request): Promise<string | null> {

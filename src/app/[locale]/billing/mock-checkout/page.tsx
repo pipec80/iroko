@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
-import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { NextIntlClientProvider } from 'next-intl';
+import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
 
 import { MockCheckoutForm } from '@/components/dashboard/org/mock-checkout-form';
 import { verifyMockPayload } from '@/lib/billing/signing';
@@ -23,7 +24,7 @@ export default async function MockCheckoutPage({
   if (!parsed.success) notFound();
   const token = parsed.data;
 
-  const t = await getTranslations('Billing');
+  const [t, { Billing }] = await Promise.all([getTranslations('Billing'), getMessages()]);
 
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-6">
@@ -36,7 +37,9 @@ export default async function MockCheckoutPage({
         </h1>
         <p className="text-muted-foreground text-sm">{t('mock_desc')}</p>
         <div className="pt-4">
-          <MockCheckoutForm data={data ?? ''} cancelUrl={token.cancelUrl} />
+          <NextIntlClientProvider messages={{ Billing }}>
+            <MockCheckoutForm data={data ?? ''} cancelUrl={token.cancelUrl} />
+          </NextIntlClientProvider>
         </div>
       </div>
     </div>

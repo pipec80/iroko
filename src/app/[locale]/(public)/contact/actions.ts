@@ -1,27 +1,39 @@
 'use server';
 
+import { z } from 'zod';
+
 import { logger } from '@/lib/logger';
 import { withServerAction } from '@/lib/server-action';
 import { sendNotificationEmail } from '@/lib/email';
 import { appConfig } from '@/config/app.config';
-import { contactFormSchema } from '@/lib/validation/contact';
+import { admitContactSubmission } from '@/lib/contact/admission';
+import { contactFormSchema, type ContactFormInput } from '@/lib/validation/contact';
 
-type ContactFormResult = { error?: string; success?: boolean };
+export type ContactFormResult = {
+  error?: 'send_failed' | 'rate_limited';
+  fieldErrors?: Partial<Record<keyof ContactFormInput, string[]>>;
+  success?: boolean;
+};
 
 export const submitContactForm = withServerAction(async function submitContactForm(
   _prev: ContactFormResult,
   formData: FormData,
 ): Promise<ContactFormResult> {
   const raw = {
-    name: formData.get('name') as string,
-    email: formData.get('email') as string,
-    companySize: (formData.get('company_size') as string) || undefined,
-    message: formData.get('message') as string,
+    name: formData.get('name') ?? '',
+    email: formData.get('email') ?? '',
+    companySize: formData.get('company_size') || undefined,
+    message: formData.get('message') ?? '',
   };
 
   const parsed = contactFormSchema.safeParse(raw);
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? 'validation_error' };
+    return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  }
+
+  const admission = await admitContactSubmission();
+  if (admission !== 'allowed') {
+    return { error: admission === 'limited' ? 'rate_limited' : 'send_failed' };
   }
 
   try {

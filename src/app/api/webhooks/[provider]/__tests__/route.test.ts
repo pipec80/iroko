@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({ handle: vi.fn(), warn: vi.fn() }));
 vi.mock('@/lib/billing/webhook-handler', () => ({ handleProviderWebhook: mocks.handle }));
 
 vi.mock('@/lib/logger', () => ({ logger: { warn: mocks.warn } }));
+vi.mock('@/lib/validation/upload-limits', () => ({ VERCEL_FUNCTION_BODY_LIMIT_BYTES: 64 }));
 
 import { POST } from '../route';
 
@@ -32,6 +33,23 @@ describe('POST /api/webhooks/[provider]', () => {
     mocks.handle.mockResolvedValue({ status: 400, body: { error: 'invalid_signature' } });
     const res = await POST(req('{}'), { params: Promise.resolve({ provider: 'mock' }) });
     expect(res.status).toBe(400);
+  });
+
+  it('rejects oversized UTF-8 bytes before passing a body to the provider handler', async () => {
+    mocks.handle.mockResolvedValue({ status: 200, body: {} });
+    const request = req(JSON.stringify({ text: 'á'.repeat(35) }));
+    const result = await POST(request, { params: Promise.resolve({ provider: 'mock' }) });
+
+    expect(result.status).toBe(413);
+    expect(mocks.handle).not.toHaveBeenCalled();
+  });
+
+  it('passes the original UTF-8 text and whitespace through to the provider handler', async () => {
+    mocks.handle.mockResolvedValue({ status: 200, body: {} });
+    const rawBody = '{"text":"á"}\r\n';
+    await POST(req(rawBody, 'sig'), { params: Promise.resolve({ provider: 'mock' }) });
+
+    expect(mocks.handle).toHaveBeenCalledExactlyOnceWith('mock', rawBody, 'sig');
   });
 
   it.each([

@@ -42,6 +42,7 @@
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
   --color-surface-elevated: var(--surface-elevated);
+  --color-border-strong: var(--border-strong);
 
   /* ── Font stacks ── */
   --font-sans: var(--font-sans);
@@ -172,6 +173,9 @@
   --text-on-primary: var(--color-paper);
   --text-on-accent: var(--color-paper);
   --text-on-ink: var(--color-paper);
+  --text-on-ink-muted: rgba(230, 232, 235, 0.72);
+  /* Poppy on its own 10% wash measures 4.28:1; crimson clears AA at 6:1. */
+  --text-error: var(--color-crimson);
 
   --border: #e8e9ec;
   --border-strong: #d3d3d3;
@@ -265,6 +269,7 @@
   --text-primary: #e6e8eb;
   --text-secondary: rgba(230, 232, 235, 0.72);
   --text-tertiary: rgba(230, 232, 235, 0.6);
+  --text-error: var(--color-poppy-soft);
 
   --border: rgba(230, 232, 235, 0.1);
   --border-strong: rgba(230, 232, 235, 0.2);

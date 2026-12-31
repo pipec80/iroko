@@ -80,7 +80,7 @@ export function InviteForm({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="bg-surface-container-low border-outline-variant/30 text-on-surface focus:border-primary flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-sm transition-colors focus:outline-none">
+              className="bg-surface-2 border-border-strong text-on-surface focus:border-primary flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-sm transition-colors focus:outline-none">
               <span>{t(`role_${role}`)}</span>
               <ChevronDown
                 className="text-on-surface-variant size-4 opacity-60"
@@ -113,7 +113,7 @@ export function InviteForm({
           rows={3}
           placeholder={t('emails_placeholder')}
           aria-invalid={!!state.error}
-          className="bg-surface-container-low border-outline-variant/30 text-on-surface placeholder:text-on-surface-variant/40 focus:border-primary w-full rounded-lg border px-3 py-2.5 text-sm transition-colors focus:outline-none"
+          className="bg-surface-2 border-border-strong text-on-surface placeholder:text-on-surface-variant/40 focus:border-primary w-full rounded-lg border px-3 py-2.5 text-sm transition-colors focus:outline-none"
         />
         <p className="text-on-surface-variant text-xs opacity-60">{t('emails_hint')}</p>
       </div>
@@ -143,14 +143,14 @@ export function InviteForm({
       {/* Informativo: hubo envíos correctos, pero algunas direcciones ya
           tenían invitación pendiente y se omitieron. */}
       {state.error !== 'already_invited' && (state.duplicates ?? 0) > 0 && (
-        <p className="bg-surface-container text-on-surface-variant rounded-lg px-3 py-2 text-xs">
+        <p className="bg-surface-3 text-on-surface-variant rounded-lg px-3 py-2 text-xs">
           {t('warning_duplicates', { count: state.duplicates ?? 0 })}
         </p>
       )}
       {(state.existingMembers ?? 0) > 0 && (
         <p
           role="status"
-          className="bg-surface-container text-on-surface-variant rounded-lg px-3 py-2 text-xs">
+          className="bg-surface-3 text-on-surface-variant rounded-lg px-3 py-2 text-xs">
           {t('warning_existing_members', { count: state.existingMembers ?? 0 })}
         </p>
       )}

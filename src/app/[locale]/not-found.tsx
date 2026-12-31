@@ -8,9 +8,12 @@ export default async function NotFoundPage() {
   const t = await getTranslations('Errors');
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-8 p-8">
-      <div className="text-center">
-        <span className="text-on-surface-variant font-mono text-[120px] leading-none font-bold tracking-tighter opacity-10">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="flex min-h-screen flex-col items-center justify-center gap-8 p-8">
+      <div aria-hidden="true" className="text-center">
+        <span className="text-muted-foreground font-mono text-[120px] leading-none font-bold tracking-tighter">
           404
         </span>
       </div>
@@ -25,6 +28,6 @@ export default async function NotFoundPage() {
         className="bg-primary text-on-primary rounded-xl px-8 py-3 text-sm font-bold shadow-md transition-all hover:shadow-lg active:scale-95">
         {t('go_home')}
       </Link>
-    </div>
+    </main>
   );
 }

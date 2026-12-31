@@ -48,9 +48,16 @@ export function auditDecision(report) {
   return { blockers, mitigated };
 }
 
+export function pnpmAuditCommand(pnpmPath, nodePath = process.execPath) {
+  const args = ['audit', '--prod', '--json'];
+  if (/\.[cm]?js$/i.test(pnpmPath)) return { command: nodePath, args: [pnpmPath, ...args] };
+  return { command: pnpmPath, args };
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    if (!process.env.npm_execpath || process.env.PICOMATCH_TEST_ROOT)
+    const pnpmPath = process.env.npm_execpath;
+    if (!pnpmPath || process.env.PICOMATCH_TEST_ROOT)
       throw new Error('Use pnpm audit:production on the installed tree');
     const guard = spawnSync(
       process.execPath,
@@ -59,11 +66,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     );
     if (guard.status !== 0) throw new Error('Installed mitigation failed');
     // pnpm11 --ignore modifies configuration and returns early: never use it here.
-    const result = spawnSync(
-      process.execPath,
-      [process.env.npm_execpath, 'audit', '--prod', '--json'],
-      { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 },
-    );
+    const { command, args } = pnpmAuditCommand(pnpmPath);
+    const result = spawnSync(command, args, { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
     if (result.error || ![0, 1].includes(result.status))
       throw new Error('Audit registry unavailable');
     const decision = auditDecision(JSON.parse(result.stdout));

@@ -6,8 +6,10 @@ import { redirect } from 'next/navigation';
 
 import { appConfig } from '@/config/app.config';
 import { env } from '@/env';
+import { readActiveAccountId } from '@/lib/active-account';
 import { captureServer } from '@/lib/analytics/server';
 import { sendInvitationEmail } from '@/lib/email';
+import { ACCOUNT_SESSION_RECOVERY_PATH, refreshAccountSession } from '@/lib/auth/account-session';
 import { logger } from '@/lib/logger';
 import { notify } from '@/lib/notifications';
 import { withServerAction } from '@/lib/server-action';
@@ -74,7 +76,8 @@ export const getTeamMembers = withServerAction(async function getTeamMembers(): 
   data: TeamMember[];
   error?: string;
 }> {
-  const accountId = await getAccountId();
+  const { accountId, failed } = await readActiveAccountId();
+  if (failed) return { data: [], error: 'fetch_failed' };
   if (!accountId) return { data: [], error: 'no_account' };
 
   const supabase = await createClient();
@@ -84,7 +87,10 @@ export const getTeamMembers = withServerAction(async function getTeamMembers(): 
 
   if (error) {
     logger.warn({ action: 'team.list', code: error.code }, 'list_team_members failed');
-    return { data: [], error: error.code ?? 'fetch_failed' };
+    return {
+      data: [],
+      error: error.message === 'Not a member of this account' ? 'not_authorized' : 'fetch_failed',
+    };
   }
 
   return { data: (data as TeamMember[]) ?? [] };
@@ -321,9 +327,7 @@ function mapLifecycleError(message: string | undefined): string {
 }
 
 /**
- * The caller leaves the active (team) account. Redirects to /dashboard on
- * success — leave_team moves active_account_id back to the caller's Personal
- * account server-side, so the session must be refreshed like switchAccount.
+ * Leaves the caller's active team and refreshes the session before reopening the dashboard.
  */
 export const leaveTeam = withServerAction(async function leaveTeam(): Promise<{
   error?: string;
@@ -344,9 +348,9 @@ export const leaveTeam = withServerAction(async function leaveTeam(): Promise<{
 
   logger.info({ action: 'team.leave.success', accountId }, 'Left team');
 
-  await supabase.auth.refreshSession();
+  const session = await refreshAccountSession(supabase.auth);
   const locale = await getLocale();
-  redirect(`/${locale}/dashboard`);
+  redirect(`/${locale}${session === 'ready' ? '/dashboard' : ACCOUNT_SESSION_RECOVERY_PATH}`);
 });
 
 /**

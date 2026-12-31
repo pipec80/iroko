@@ -12,7 +12,7 @@ export function CookiePreferencesLink() {
       type="button"
       onClick={reopenConsentBanner}
       className="text-left text-sm transition-colors hover:opacity-80"
-      style={{ color: 'rgba(245,236,218,0.5)' }}>
+      style={{ color: 'var(--text-on-ink-muted)' }}>
       {t('link_cookie_preferences')}
     </button>
   );

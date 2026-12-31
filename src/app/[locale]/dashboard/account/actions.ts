@@ -59,7 +59,7 @@ export const updateProfileAction = withServerAction(async function updateProfile
     family_name: formData.get('family_name'),
     locale: formData.get('locale'),
     timezone: formData.get('timezone'),
-    phone_number: formData.get('phone_number') || null,
+    phone_number: formData.get('phone_number'),
     // Pass empty string explicitly so the RPC can clear the field (NULLIF logic).
     birth_date: (formData.get('birth_date') as string) ?? '',
     bio: (formData.get('bio') as string) ?? '',
@@ -79,7 +79,7 @@ export const updateProfileAction = withServerAction(async function updateProfile
     p_family_name: parsed.data.family_name,
     p_locale: parsed.data.locale,
     p_timezone: parsed.data.timezone,
-    p_phone_number: parsed.data.phone_number || undefined,
+    p_phone_number: parsed.data.phone_number ?? undefined,
     // NULL = keep existing; empty string = clear (handled by NULLIF in RPC).
     p_birth_date: parsed.data.birth_date ?? '',
     p_bio: parsed.data.bio ?? '',
@@ -136,7 +136,11 @@ export const updateEmailAction = withServerAction(async function updateEmailActi
   const { supabase, userId } = await requireUserId();
   if (!userId) return { error: 'not_authenticated' };
 
-  const { error } = await supabase.auth.updateUser({ email: parsed.data.email });
+  const locale = await getLocale();
+  const { error } = await supabase.auth.updateUser(
+    { email: parsed.data.email },
+    { emailRedirectTo: `${env.SITE_URL}/${locale}/auth/confirm` },
+  );
   if (error) {
     logger.warn(
       { userId, action: 'settings.updateEmail', code: error.code },
@@ -349,11 +353,13 @@ const KNOWN_RENAME_ERRORS = new Set(['session_not_found', 'session_name_too_long
 /** Sets the device name of one of the caller's sessions; an empty name clears it. */
 export const renameSessionAction = withServerAction(async function renameSessionAction(
   sessionId: string,
-  name: string,
+  name: unknown,
 ): Promise<SettingsActionState> {
   if (!z.string().uuid().safeParse(sessionId).success) {
     return { error: 'invalid_session_id' };
   }
+  if (typeof name !== 'string') return { error: 'rename_failed' };
+
   const trimmed = name.trim();
   // Code points, like the database's char_length (an emoji is one character).
   if (Array.from(trimmed).length > SESSION_NAME_MAX_LENGTH) {

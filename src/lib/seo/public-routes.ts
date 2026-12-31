@@ -19,34 +19,33 @@ const PRIVATE_ROOTS = [
   'api',
   'dashboard',
   'auth',
+  'billing',
   'login',
   'signup',
+  'sso',
   'forgot-password',
   'reset-password',
   'confirmation',
 ];
+
+/** Keep the response's indexing policy aligned with the private roots in robots.txt. */
+export function isPrivateIndexingPath(pathname: string): boolean {
+  const [, firstSegment, secondSegment] = pathname.split('/', 3);
+  const locales: readonly string[] = routing.locales;
+  const root = firstSegment && locales.includes(firstSegment) ? secondSegment : firstSegment;
+  return root !== undefined && PRIVATE_ROOTS.includes(root);
+}
 
 function localizedUrls(path: PublicPath, base = ''): Record<string, string> {
   return Object.fromEntries(routing.locales.map((locale) => [locale, `${base}/${locale}${path}`]));
 }
 
 /** Relative canonical and hreflang links; the root layout's `metadataBase` makes them absolute. */
-export function localizedAlternates(
-  path: PublicPath,
-  locale: string,
-): NonNullable<Metadata['alternates']> {
+export function localizedAlternates(path: PublicPath, locale: string) {
   return {
     canonical: `/${locale}${path}`,
     languages: { ...localizedUrls(path), 'x-default': `/${routing.defaultLocale}${path}` },
-  };
-}
-
-/** Builds a page's `generateMetadata` that only contributes canonical and hreflang links. */
-export function publicPageMetadata(path: PublicPath) {
-  return async ({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> => {
-    const { locale } = await params;
-    return { alternates: localizedAlternates(path, locale) };
-  };
+  } satisfies NonNullable<Metadata['alternates']>;
 }
 
 export function buildSitemap(origin: string): MetadataRoute.Sitemap {
