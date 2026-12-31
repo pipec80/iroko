@@ -126,13 +126,13 @@ file_size_limit = "50MiB"
 [storage.buckets.avatars]
 public = true
 file_size_limit = "2MiB"
-allowed_mime_types = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"]
+allowed_mime_types = ["image/png", "image/jpeg", "image/webp"]
 
 # Logos de accounts / orgs
 [storage.buckets.org-assets]
 public = true
 file_size_limit = "5MiB"
-allowed_mime_types = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"]
+allowed_mime_types = ["image/png", "image/jpeg", "image/webp"]
 
 # Documentos privados por org — acceso solo via URL firmada (15 min TTL)
 # Path: documents/{accountId}/{userId}/{uuid}.{ext}

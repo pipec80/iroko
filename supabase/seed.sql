@@ -12,14 +12,14 @@ VALUES
     'avatars',
     true,
     2097152,  -- 2 MiB
-    ARRAY['image/png','image/jpeg','image/webp','image/svg+xml']
+    ARRAY['image/png','image/jpeg','image/webp']
   ),
   (
     'org-assets',
     'org-assets',
     true,
     5242880,  -- 5 MiB
-    ARRAY['image/png','image/jpeg','image/webp','image/svg+xml']
+    ARRAY['image/png','image/jpeg','image/webp']
   ),
   (
     'documents',
