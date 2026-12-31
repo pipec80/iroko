@@ -1,5 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const sdk = vi.hoisted(() => ({
   analytics: vi.fn(),
@@ -26,6 +26,17 @@ beforeEach(() => {
   sdk.analytics.mockClear();
   sdk.speed.mockClear();
   document.cookie = 'cookie_consent=; path=/; max-age=0';
+  vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', 'production');
+});
+afterEach(() => vi.unstubAllEnvs());
+
+it('never mounts either SDK outside Vercel, where their scripts do not exist', async () => {
+  vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', undefined);
+  act(() => writeConsentCookie({ analytics: true, marketing: false }));
+  render(<VercelAnalyticsConsent />);
+  await act(() => vi.dynamicImportSettled());
+  expect(sdk.analytics).not.toHaveBeenCalled();
+  expect(sdk.speed).not.toHaveBeenCalled();
 });
 
 it('does not mount either SDK before consent and blocks events after revocation', async () => {

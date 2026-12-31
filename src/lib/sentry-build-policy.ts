@@ -9,6 +9,8 @@ export type SentryBuildContext = {
   vercel?: string;
   vercelEnv?: string;
   vercelProjectId?: string;
+  trustedGithubRepository?: string;
+  trustedVercelProjectId?: string;
 };
 
 /** Authorizes build effects only in explicitly opted-in, known CI contexts. */
@@ -28,7 +30,7 @@ export function isSentryUploadAuthorized(input: SentryBuildContext): boolean {
     input.githubEvent !== undefined
   ) {
     return (
-      input.githubRepository === 'pipec80/iroko' &&
+      input.githubRepository === (input.trustedGithubRepository || 'pipec80/iroko') &&
       input.githubRef === 'refs/heads/main' &&
       (input.githubEvent === 'push' || input.githubEvent === 'workflow_dispatch')
     );
@@ -36,6 +38,6 @@ export function isSentryUploadAuthorized(input: SentryBuildContext): boolean {
   return (
     input.vercel === '1' &&
     (input.vercelEnv === 'preview' || input.vercelEnv === 'production') &&
-    input.vercelProjectId === 'prj_gEe5cFBOgMxmCCNisaRzZW2xZBiL'
+    input.vercelProjectId === (input.trustedVercelProjectId || 'prj_gEe5cFBOgMxmCCNisaRzZW2xZBiL')
   );
 }

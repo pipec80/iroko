@@ -8,13 +8,14 @@ import { CONSENT_COOKIE_NAME, parseConsentValue } from '@/lib/cookie-consent';
 import { logger } from '@/lib/logger';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { env } from '@/env';
+import { deploymentEnvironment } from '@/lib/deployment-environment';
 
 import {
   parseAnalyticsEvent,
   type AnalyticsEventName,
   type AnalyticsEventProperties,
 } from './events';
-import { analyticsEnvironment, canCaptureOnServer } from './environment';
+import { canCaptureOnServer } from './environment';
 
 let warnedMissingToken = false;
 
@@ -96,7 +97,7 @@ export async function captureServer<TName extends AnalyticsEventName>(
   if (!(await hasAnalyticsConsent(input.distinctId))) return;
 
   const validated = parseAnalyticsEvent(input.event, input.properties);
-  const tagged = { ...validated, environment: analyticsEnvironment() };
+  const tagged = { ...validated, environment: deploymentEnvironment() };
   const properties = input.insertId ? { ...tagged, $insert_id: input.insertId } : tagged;
 
   const client = new PostHog(env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN, {

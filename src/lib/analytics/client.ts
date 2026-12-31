@@ -2,13 +2,14 @@ import type { PostHog } from 'posthog-js';
 
 import { appConfig } from '@/config/app.config';
 import { env } from '@/env';
+import { deploymentEnvironment } from '@/lib/deployment-environment';
 
 import {
   parseAnalyticsEvent,
   type AnalyticsEventName,
   type AnalyticsEventProperties,
 } from './events';
-import { analyticsEnvironment, canCaptureInBrowser } from './environment';
+import { canCaptureInBrowser } from './environment';
 import { sanitizeAnalyticsProperties } from './sanitize';
 
 let posthogInstance: PostHog | null = null;
@@ -84,8 +85,8 @@ function warnLocalSkipOnce(): void {
   if (warnedLocalSkip || process.env.NODE_ENV === 'production') return;
   warnedLocalSkip = true;
   console.warn(
-    'Analytics disabled outside Vercel deployments: local events stay out of the shared ' +
-      'PostHog project. Set NEXT_PUBLIC_ANALYTICS_LOCAL_CAPTURE=true only with intercepted ingest.',
+    'Analytics disabled: this run has no deployment environment, so its events stay out of the ' +
+      'PostHog project. Deployments outside Vercel set NEXT_PUBLIC_APP_ENV.',
   );
 }
 
@@ -119,7 +120,7 @@ export function initAnalytics(): Promise<void> {
     if (epoch !== initEpoch) return;
     posthog.init(token, {
       api_host: env.NEXT_PUBLIC_POSTHOG_HOST,
-      ui_host: 'https://us.posthog.com',
+      ui_host: env.NEXT_PUBLIC_POSTHOG_UI_HOST,
       defaults: '2026-05-30',
       autocapture: false,
       disable_session_recording: true,
@@ -156,7 +157,7 @@ export function initAnalytics(): Promise<void> {
         return event;
       },
     });
-    posthog.register({ environment: analyticsEnvironment() });
+    posthog.register({ environment: deploymentEnvironment() });
     posthogInstance = posthog;
   };
   const current = initialize();

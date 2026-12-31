@@ -22,7 +22,8 @@ function noServerConsent(): boolean {
 
 export function VercelAnalyticsConsent() {
   const consented = useSyncExternalStore(subscribeToConsent, analyticsConsent, noServerConsent);
-  if (!consented) return null;
+  // Only Vercel serves the scripts these SDKs request.
+  if (!consented || !process.env.NEXT_PUBLIC_VERCEL_ENV) return null;
 
   // The installed SDKs retain their injected script after React unmounts.
   // Recheck at event time so revocation also blocks those existing scripts.
