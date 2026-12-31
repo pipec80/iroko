@@ -1,3 +1,4 @@
+import type * as NextServer from 'next/server';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -6,6 +7,12 @@ const mocks = vi.hoisted(() => ({
   getClaims: vi.fn(),
   captureServer: vi.fn(),
   prepare: vi.fn(),
+  after: vi.fn<(task: () => Promise<void>) => void>(),
+}));
+
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof NextServer>()),
+  after: mocks.after,
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -44,6 +51,29 @@ import {
 const ENDPOINT_ID = '5f0c2b8e-3c4d-4b6a-9f1e-2a3b4c5d6e7f';
 
 describe('webhooks server actions', () => {
+  it('rejects endpoint and delivery reads from a stale account before RPC', async () => {
+    await expect(listWebhookEndpoints('acct-2')).resolves.toEqual({
+      data: null,
+      error: 'account_changed',
+    });
+    await expect(listWebhookDeliveries('acct-2', { endpointId: ENDPOINT_ID })).resolves.toEqual({
+      data: null,
+      error: 'account_changed',
+    });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('rejects creation from a stale account before destination validation', async () => {
+    await expect(
+      createWebhookEndpoint('acct-2', {
+        url: 'https://example.com/hook',
+        events: ['member.joined'],
+      }),
+    ).resolves.toEqual({ data: null, error: 'account_changed' });
+    expect(mocks.prepare).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getActiveAccountId.mockResolvedValue('acct-1');
@@ -56,7 +86,7 @@ describe('webhooks server actions', () => {
   });
 
   it('should return validation_error for an http url without calling the RPC', async () => {
-    const result = await createWebhookEndpoint({
+    const result = await createWebhookEndpoint('acct-1', {
       url: 'http://example.com/hook',
       events: ['member.joined'],
     });
@@ -66,7 +96,7 @@ describe('webhooks server actions', () => {
 
   it('should return no_account when there is no active account', async () => {
     mocks.getActiveAccountId.mockResolvedValue(null);
-    const result = await createWebhookEndpoint({
+    const result = await createWebhookEndpoint('acct-1', {
       url: 'https://example.com/hook',
       events: ['member.joined'],
     });
@@ -78,7 +108,7 @@ describe('webhooks server actions', () => {
       data: [{ id: ENDPOINT_ID, secret: 'whsec_abc' }],
       error: null,
     });
-    const result = await createWebhookEndpoint({
+    const result = await createWebhookEndpoint('acct-1', {
       url: 'https://example.com/hook',
       description: 'ci',
       events: ['member.joined'],
@@ -91,6 +121,7 @@ describe('webhooks server actions', () => {
       p_events: ['member.joined'],
       p_validation_ticket: 'ticket-1',
     });
+    await mocks.after.mock.calls[0]?.[0]();
     expect(mocks.captureServer).toHaveBeenCalledWith({
       event: 'webhook_created',
       properties: { event_count: 1 },
@@ -101,10 +132,69 @@ describe('webhooks server actions', () => {
 
   it('should surface RPC errors (not_authorized)', async () => {
     mocks.rpc.mockResolvedValue({ data: null, error: { message: 'not_authorized' } });
-    const result = await listWebhookEndpoints();
+    const result = await listWebhookEndpoints('acct-1');
     expect(result.data).toBeNull();
     expect(result.error).toBe('not_authorized');
     expect(mocks.captureServer).not.toHaveBeenCalled();
+  });
+
+  it('returns the secret once even when analytics fails after the response', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: [{ id: ENDPOINT_ID, secret: 'whsec_fixture' }],
+      error: null,
+    });
+    mocks.captureServer.mockRejectedValueOnce(new Error('telemetry unavailable'));
+
+    await expect(
+      createWebhookEndpoint('acct-1', {
+        url: 'https://example.com/hook',
+        events: ['member.joined'],
+      }),
+    ).resolves.toEqual({ data: { id: ENDPOINT_ID, secret: 'whsec_fixture' } });
+    expect(mocks.captureServer).not.toHaveBeenCalled();
+    expect(mocks.after).toHaveBeenCalledOnce();
+    await expect(mocks.after.mock.calls[0]?.[0]()).rejects.toThrow('telemetry unavailable');
+    expect(mocks.rpc).toHaveBeenCalledOnce();
+  });
+
+  it('still returns the secret when the optional analytics actor read fails', async () => {
+    mocks.getClaims.mockRejectedValueOnce(new Error('claims unavailable'));
+    mocks.rpc.mockResolvedValue({
+      data: [{ id: ENDPOINT_ID, secret: 'whsec_fixture' }],
+      error: null,
+    });
+
+    await expect(
+      createWebhookEndpoint('acct-1', {
+        url: 'https://example.com/hook',
+        events: ['member.joined'],
+      }),
+    ).resolves.toEqual({ data: { id: ENDPOINT_ID, secret: 'whsec_fixture' } });
+    expect(mocks.after).not.toHaveBeenCalled();
+    expect(mocks.rpc).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['delete', 'delete_failed', () => deleteWebhookEndpoint({ id: ENDPOINT_ID })],
+    ['endpoints', 'fetch_failed', () => listWebhookEndpoints('acct-1')],
+    ['deliveries', 'fetch_failed', () => listWebhookDeliveries('acct-1', {})],
+  ] as const)(
+    'returns a stable error for %s without database diagnostics',
+    async (_operation, expected, call) => {
+      mocks.rpc.mockResolvedValue({
+        data: null,
+        error: { message: 'internal database diagnostic' },
+      });
+      await expect(call()).resolves.toEqual({ data: null, error: expected });
+    },
+  );
+
+  it('preserves the not_found code when deleting a missing endpoint', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'not_found' } });
+    await expect(deleteWebhookEndpoint({ id: ENDPOINT_ID })).resolves.toEqual({
+      data: null,
+      error: 'not_found',
+    });
   });
 
   it('should map endpoint rows to camelCase', async () => {
@@ -122,7 +212,7 @@ describe('webhooks server actions', () => {
       ],
       error: null,
     });
-    const result = await listWebhookEndpoints();
+    const result = await listWebhookEndpoints('acct-1');
     expect(result.data?.[0]).toEqual({
       id: ENDPOINT_ID,
       url: 'https://example.com/hook',
@@ -157,8 +247,12 @@ describe('webhooks server actions', () => {
   it('does not mutate through RPC when destination validation fails', async () => {
     mocks.prepare.mockRejectedValue(new Error('unsafe_destination'));
     expect(
-      (await createWebhookEndpoint({ url: 'https://example.com/hook', events: ['member.joined'] }))
-        .error,
+      (
+        await createWebhookEndpoint('acct-1', {
+          url: 'https://example.com/hook',
+          events: ['member.joined'],
+        })
+      ).error,
     ).toBe('unsafe_destination');
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
@@ -199,7 +293,7 @@ describe('webhooks server actions', () => {
     ];
     mocks.rpc.mockResolvedValue({ data: rows, error: null });
 
-    const result = await listWebhookDeliveries({ endpointId: ENDPOINT_ID, limit: 2 });
+    const result = await listWebhookDeliveries('acct-1', { endpointId: ENDPOINT_ID, limit: 2 });
 
     expect(result.data?.entries).toHaveLength(2);
     expect(result.data?.entries[0]?.status).toBe('success');
@@ -215,7 +309,7 @@ describe('webhooks server actions', () => {
 
   it('should set nextCursor to null on the last page', async () => {
     mocks.rpc.mockResolvedValue({ data: [], error: null });
-    const result = await listWebhookDeliveries({});
+    const result = await listWebhookDeliveries('acct-1', {});
     expect(result.data?.entries).toEqual([]);
     expect(result.data?.nextCursor).toBeNull();
   });

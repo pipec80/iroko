@@ -1,7 +1,7 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 
 import { appConfig } from '@/config/app.config';
-import { publicPageMetadata } from '@/lib/seo/public-routes';
+import { publicPageMetadata } from '@/lib/public-metadata';
 
 interface LegalSection {
   heading: string;

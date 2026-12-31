@@ -4,6 +4,7 @@ import { getLocale } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 
+import { ACCOUNT_SESSION_RECOVERY_PATH, refreshAccountSession } from '@/lib/auth/account-session';
 import { logger } from '@/lib/logger';
 import { withServerAction } from '@/lib/server-action';
 import { createClient } from '@/lib/supabase/server';
@@ -28,9 +29,9 @@ export const switchAccount = withServerAction(async function switchAccount(
     return { error: knownError };
   }
 
-  await supabase.auth.refreshSession();
+  const session = await refreshAccountSession(supabase.auth);
   const locale = await getLocale();
-  redirect(`/${locale}/dashboard`);
+  redirect(`/${locale}${session === 'ready' ? '/dashboard' : ACCOUNT_SESSION_RECOVERY_PATH}`);
 });
 
 const createTeamSchema = z.object({
@@ -62,7 +63,7 @@ export const createTeam = withServerAction(async function createTeam(
     return { error: knownError };
   }
 
-  await supabase.auth.refreshSession();
+  const session = await refreshAccountSession(supabase.auth);
   const locale = await getLocale();
-  redirect(`/${locale}/dashboard`);
+  redirect(`/${locale}${session === 'ready' ? '/dashboard' : ACCOUNT_SESSION_RECOVERY_PATH}`);
 });

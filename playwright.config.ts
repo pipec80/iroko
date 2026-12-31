@@ -82,7 +82,8 @@ export default defineConfig({
         command:
           'cross-env NODE_ENV=production pnpm build && cross-env NODE_ENV=production pnpm start --hostname 127.0.0.1',
         url: 'http://localhost:3000/es/login',
-        reuseExistingServer: !process.env.CI,
+        // An existing server on port 3000 may run a different build or fixture profile.
+        reuseExistingServer: false,
         timeout: 180_000,
         stdout: 'pipe',
         stderr: 'pipe',

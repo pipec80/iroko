@@ -24,6 +24,10 @@ const mocks = vi.hoisted(() => {
 
   const setAuth = vi.fn().mockImplementation(async () => {});
   const removeChannel = vi.fn().mockImplementation(async () => {});
+  const disconnect = vi.fn().mockResolvedValue('ok');
+  const getClaims = vi.fn();
+  const signOut = vi.fn();
+  const router = { replace: vi.fn(), refresh: vi.fn() };
 
   const selectBuilder = {
     eq: vi.fn().mockReturnThis(),
@@ -44,6 +48,10 @@ const mocks = vi.hoisted(() => {
     channelFn,
     setAuth,
     removeChannel,
+    disconnect,
+    getClaims,
+    signOut,
+    router,
     selectBuilder,
   };
 });
@@ -52,13 +60,16 @@ vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 
+vi.mock('@/i18n/routing', () => ({ useRouter: () => mocks.router }));
+
 vi.mock('@/lib/supabase/client', () => ({
   createClient: vi.fn().mockReturnValue({
     from: mocks.from,
     rpc: mocks.rpc,
     channel: mocks.channelFn,
-    realtime: { setAuth: mocks.setAuth },
+    realtime: { setAuth: mocks.setAuth, disconnect: mocks.disconnect },
     removeChannel: mocks.removeChannel,
+    auth: { getClaims: mocks.getClaims, signOut: mocks.signOut },
   }),
 }));
 
@@ -98,6 +109,38 @@ describe('useNotifications', () => {
     await act(async () => resolveAuth());
     expect(mocks.channel.subscribe).not.toHaveBeenCalled();
     expect(mocks.removeChannel).toHaveBeenCalledWith(mocks.channel);
+  });
+
+  it('keeps the current browser connected when a different session is revoked', async () => {
+    mocks.getClaims.mockResolvedValue({ data: { claims: { sub: USER_ID, session_id: 'here' } } });
+    renderHook(() => useNotifications(USER_ID));
+    await act(async () => {});
+    const receive = mocks.channel.on.mock.calls.find(
+      ([, filter]) => filter.event === 'session_revoked',
+    )?.[2] as (message: { payload: { session_id: string } }) => void;
+
+    await act(async () => receive({ payload: { session_id: 'other' } }));
+    expect(mocks.getClaims).toHaveBeenCalledOnce();
+    expect(mocks.disconnect).not.toHaveBeenCalled();
+    expect(mocks.signOut).not.toHaveBeenCalled();
+  });
+
+  it('disconnects before signing out the browser session and returning to login', async () => {
+    mocks.getClaims.mockResolvedValue({ data: { claims: { sub: USER_ID, session_id: 'here' } } });
+    mocks.signOut.mockResolvedValue({ error: null });
+    renderHook(() => useNotifications(USER_ID));
+    await act(async () => {});
+    const receive = mocks.channel.on.mock.calls.find(
+      ([, filter]) => filter.event === 'session_revoked',
+    )?.[2] as (message: { payload: { session_id: string } }) => void;
+
+    await act(async () => receive({ payload: { session_id: 'here' } }));
+    expect(mocks.disconnect).toHaveBeenCalledBefore(mocks.signOut);
+    expect(mocks.signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' });
+    expect(mocks.router.replace).toHaveBeenCalledWith({
+      pathname: '/login',
+      query: { next: '/' },
+    });
   });
 
   it('does not subscribe or reject unhandled when realtime auth fails', async () => {
@@ -153,6 +196,55 @@ describe('useNotifications', () => {
       { event: 'notification_created' },
       expect.any(Function),
     );
+  });
+
+  it('keeps a broadcast that arrives before the initial snapshot completes', async () => {
+    let resolveSnapshot!: (value: typeof mocks.queryResult.current) => void;
+    mocks.selectBuilder.limit.mockImplementationOnce(
+      () => new Promise<typeof mocks.queryResult.current>((resolve) => (resolveSnapshot = resolve)),
+    );
+    const { result } = renderHook(() => useNotifications(USER_ID));
+    await act(async () => {});
+
+    const receive = mocks.channel.on.mock.calls[0]?.[2] as (message: {
+      payload: Notification;
+    }) => void;
+    act(() => receive({ payload: MOCK_NOTIF }));
+    await act(async () => resolveSnapshot({ data: [], error: null }));
+
+    expect(result.current.notifications).toEqual([MOCK_NOTIF]);
+  });
+
+  it('ignores a repeated broadcast without resetting its confirmed read status', async () => {
+    const read = { ...MOCK_NOTIF, read_at: '2026-06-18T11:00:00Z' };
+    mocks.queryResult.current = { data: [read], error: null };
+    const { result } = renderHook(() => useNotifications(USER_ID));
+    await act(async () => {});
+
+    const receive = mocks.channel.on.mock.calls[0]?.[2] as (message: {
+      payload: Notification;
+    }) => void;
+    act(() => receive({ payload: MOCK_NOTIF }));
+
+    expect(result.current.notifications).toEqual([read]);
+    expect(result.current.unreadCount).toBe(0);
+  });
+
+  it('reloads the snapshot on join and rejoin, replacing deleted rows and finding missed alerts', async () => {
+    const missed = { ...MOCK_NOTIF, id: 'missed', created_at: '2026-06-18T12:00:00Z' };
+    mocks.queryResult.current = { data: [MOCK_NOTIF], error: null };
+    const { result } = renderHook(() => useNotifications(USER_ID));
+    await act(async () => {});
+    expect(mocks.channel.subscribe).toHaveBeenCalledWith(expect.any(Function));
+    const status = mocks.channel.subscribe.mock.calls[0]?.[0] as (status: string) => void;
+    await act(async () => status('SUBSCRIBED'));
+
+    mocks.queryResult.current = { data: [missed], error: null };
+    await act(async () => status('CLOSED'));
+    await act(async () => status('SUBSCRIBED'));
+
+    expect(mocks.selectBuilder.limit).toHaveBeenCalledTimes(3);
+    expect(result.current.notifications).toEqual([missed]);
   });
 
   it('should mark notifications as read via RPC and update local state', async () => {

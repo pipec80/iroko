@@ -56,6 +56,10 @@ export function resolveClickContinuation(input: ClickContinuationInput): ClickCo
     return { locale, next: `/${locale}/reset-password` };
   }
 
+  if (input.type === 'email_change' && target) {
+    return { locale: target.locale, next: undefined };
+  }
+
   if ((input.type === 'signup' || input.type === 'magiclink') && target) {
     const next = invitationReturn(target.url.searchParams.get('next'), target.locale);
     return { locale: target.locale, next: next ?? undefined };

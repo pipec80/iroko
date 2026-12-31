@@ -1,11 +1,12 @@
 import { createClient } from '@/lib/supabase/server';
+import { getDashboardAccounts } from '@/lib/supabase/dashboard-accounts';
 
 import { AppSidebarClient, type OrgAccount } from './app-sidebar-client';
 
 export async function AppSidebar() {
   const supabase = await createClient();
   const [{ data: accounts }, { data: session }] = await Promise.all([
-    supabase.rpc('get_my_accounts'),
+    getDashboardAccounts(),
     supabase.auth.getClaims(),
   ]);
   const metadata = session?.claims.app_metadata;

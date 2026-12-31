@@ -330,6 +330,23 @@ describe('proxy', () => {
     expect(response.headers.get('X-Robots-Tag')).toBeNull();
   });
 
+  it.each([
+    '/es/login',
+    '/en/dashboard',
+    '/pt/billing/mock-checkout',
+    '/fr/auth/invitation',
+    '/es/sso',
+    '/dashboard',
+  ])('marks %s as noindex on the canonical host', async (path) => {
+    getClaimsMock.mockResolvedValue({ data: null });
+    const request = new NextRequest(`https://www.example.com${path}`, {
+      headers: { host: 'www.example.com' },
+    });
+    mockIntlPassThrough(request);
+
+    expect((await proxy(request)).headers.get('X-Robots-Tag')).toBe('noindex');
+  });
+
   it('marks legacy aliases and previews as noindex on pages and infrastructure paths', async () => {
     getClaimsMock.mockResolvedValue({ data: null });
     const page = new NextRequest('https://old-alias.vercel.app/es/pricing', {
