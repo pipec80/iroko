@@ -137,7 +137,7 @@ describe('document draft', () => {
     });
     expect(result.current.content).toBe('retained');
     expect(result.current.dirty).toBe(true);
-    expect(result.current.error).toBe(true);
+    expect(result.current.error).toBe('save_failed');
   });
   it('serializes concurrent flushes and confirms the latest content', async () => {
     const pending = deferred();
