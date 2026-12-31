@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   signUp: vi.fn(),
   signInWithPassword: vi.fn(),
   signInWithOtp: vi.fn(),
+  signInWithOAuth: vi.fn(),
   resetPasswordForEmail: vi.fn(),
   updateUser: vi.fn(),
   resend: vi.fn(),
@@ -32,6 +33,7 @@ vi.mock('@/lib/supabase/server', () => {
       signUp: mocks.signUp,
       signInWithPassword: mocks.signInWithPassword,
       signInWithOtp: mocks.signInWithOtp,
+      signInWithOAuth: mocks.signInWithOAuth,
       resetPasswordForEmail: mocks.resetPasswordForEmail,
       updateUser: mocks.updateUser,
       resend: mocks.resend,
@@ -107,6 +109,7 @@ import {
   verifyMfaAction,
   verifyRecoveryAction,
   magicLinkAction,
+  oauthAction,
   forgotPasswordAction,
   updatePasswordAction,
   resendConfirmationAction,
@@ -701,6 +704,20 @@ describe('magicLinkAction', () => {
     mocks.emailOtpEnabled.mockReturnValue(false);
   });
 
+  it('keeps a protected dashboard destination in the login code context', async () => {
+    const next = '/es/dashboard/account?tab=security&source=bookmark';
+    mocks.emailOtpEnabled.mockReturnValue(true);
+    mocks.signInWithOtp.mockResolvedValue({ error: null });
+
+    await magicLinkAction(PREV, makeFormData({ email: 'ana@example.com', next }));
+
+    expect(mocks.writeEmailOtpContext).toHaveBeenCalledWith('login', {
+      email: 'ana@example.com',
+      locale: 'es',
+      next,
+    });
+  });
+
   it('resends signup instead of rotating the password of a pending account', async () => {
     const invite = `/es/auth/accept-invitation?token=${'a'.repeat(64)}`;
     mocks.adminRpc.mockResolvedValue({ data: 'pending', error: null });
@@ -780,6 +797,22 @@ describe('magicLinkAction', () => {
         options: expect.objectContaining({ captchaToken: 'magic-fresh-token' }),
       }),
     );
+  });
+});
+
+describe('OAuth login continuation', () => {
+  it('keeps the bookmarked dashboard destination in the OAuth callback', async () => {
+    const target = '/es/dashboard/account?tab=security&source=bookmark';
+    mocks.signInWithOAuth.mockResolvedValue({ data: { url: null }, error: null });
+
+    await oauthAction('google', target);
+
+    expect(mocks.signInWithOAuth).toHaveBeenLastCalledWith({
+      provider: 'google',
+      options: {
+        redirectTo: `http://localhost:3000/es/auth/callback?next=${encodeURIComponent(target)}`,
+      },
+    });
   });
 });
 

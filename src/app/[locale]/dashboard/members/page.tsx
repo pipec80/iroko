@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 
 import { getTeamMembers } from '../team/actions';
@@ -26,13 +27,16 @@ export default async function MembersPage({ params }: { params: Promise<{ locale
 
   const t = await getTranslations('Team');
   const supabase = await createClient();
-  const [{ data: members }, timezone, accountId, role, userData] = await Promise.all([
+  const [{ data: members, error }, timezone, accountId, role, userData] = await Promise.all([
     getTeamMembers(),
     getUserTimezone(supabase),
     getActiveAccountId(),
     getActiveAccountRole(),
     supabase.auth.getUser(),
   ]);
+
+  if (error === 'not_authorized' || error === 'no_account') notFound();
+  if (error) throw new Error('Could not load team members');
 
   const activeCount = members.filter((m) => m.status === 'active').length;
   const pendingCount = members.filter((m) => m.status === 'pending').length;

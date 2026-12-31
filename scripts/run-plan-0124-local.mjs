@@ -959,7 +959,12 @@ async function runE2e(
   );
   const require = createRequire(resolve(source, 'package.json'));
   const playwright = require('@playwright/test');
-  const executable = playwright.chromium.executablePath();
+  const bundledExecutable = playwright.chromium.executablePath();
+  const systemChrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const executable =
+    process.platform === 'win32' && !existsSync(bundledExecutable) && existsSync(systemChrome) ?
+      systemChrome
+    : bundledExecutable;
   if (!existsSync(executable))
     throw new Error('Installed Chromium required; no browser install is performed');
   const playwrightRequire = createRequire(require.resolve('@playwright/test'));

@@ -796,6 +796,9 @@ isOneToOne: false
               "account_id": string,"decision": string,"retry_after_seconds": number
             }[]
                            },
+"admit_contact_submission":
+{ Args: { "p_client_ip": unknown }; Returns: boolean
+                           },
 "apply_billing_reconciliation_snapshot":
 { Args: { "p_account_id": string,"p_cancel_at_period_end": boolean,"p_current_period_end": string,"p_current_period_start": string,"p_expected_subscription_updated_at": string,"p_external_customer_id": string,"p_external_event_id": string,"p_external_subscription_id": string,"p_payload": Json,"p_plan_id": string,"p_provider": string,"p_status": Database["billing"]['Enums']["subscription_status"] }; Returns: string
                            },

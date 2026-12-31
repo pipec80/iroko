@@ -1,5 +1,5 @@
 'use client';
-import React, { Suspense, useActionState, useState, useTransition } from 'react';
+import React, { Suspense, useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
@@ -34,9 +34,11 @@ function SignupForm() {
   const locale = useLocale();
   const next = invitationReturn(useSearchParams().get('next'), locale);
   const [state, formAction, pending] = useActionState(signUpAction, initialState);
+  const formRef = useRef<HTMLFormElement>(null);
   const [oauthPending, startOAuth] = useTransition();
   const [prevState, setPrevState] = useState(state);
   const [dirtyFields, setDirtyFields] = useState<Set<string>>(new Set());
+  const [profile, setProfile] = useState({ first_name: '', last_name: '', email: '' });
   const [captchaResetKey, setCaptchaResetKey] = useState(0);
   const [captchaReady, setCaptchaReady] = useState(!env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
 
@@ -48,7 +50,17 @@ function SignupForm() {
     setCaptchaReady(false);
   }
 
+  useEffect(() => {
+    if (state.fieldErrors)
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [state.fieldErrors]);
+
   const markDirty = (field: string) => setDirtyFields((prev) => new Set(prev).add(field));
+
+  function updateProfile(field: keyof typeof profile, value: string) {
+    setProfile((current) => ({ ...current, [field]: value }));
+    markDirty(field);
+  }
 
   const fieldError = (field: keyof NonNullable<typeof state.fieldErrors>) => {
     if (dirtyFields.has(field)) return null;
@@ -56,6 +68,11 @@ function SignupForm() {
     if (!errors?.length) return null;
     return t(`errors.${errors[0] ?? ''}` as 'errors.generic', { default: errors[0] ?? '' });
   };
+
+  const firstNameError = fieldError('first_name');
+  const lastNameError = fieldError('last_name');
+  const emailError = fieldError('email');
+  const passwordError = fieldError('password');
 
   const error =
     state.error ?
@@ -81,6 +98,7 @@ function SignupForm() {
       )}
 
       <form
+        ref={formRef}
         action={formAction}
         onSubmit={() => track('signup_started', { method: 'password' })}
         className="space-y-4"
@@ -97,11 +115,16 @@ function SignupForm() {
               name="first_name"
               placeholder="John"
               required
-              onChange={() => markDirty('first_name')}
+              value={profile.first_name}
+              onChange={(event) => updateProfile('first_name', event.target.value)}
+              aria-invalid={Boolean(firstNameError)}
+              aria-describedby={firstNameError ? 'signup-first-name-error' : undefined}
             />
-            {fieldError('first_name') && (
-              <p className="bg-destructive/10 text-destructive mt-1.5 rounded-md px-3 py-2 text-xs font-medium">
-                {fieldError('first_name')}
+            {firstNameError && (
+              <p
+                id="signup-first-name-error"
+                className="bg-destructive/10 text-destructive mt-1.5 rounded-md px-3 py-2 text-xs font-medium">
+                {firstNameError}
               </p>
             )}
           </div>
@@ -115,11 +138,16 @@ function SignupForm() {
               name="last_name"
               placeholder="Doe"
               required
-              onChange={() => markDirty('last_name')}
+              value={profile.last_name}
+              onChange={(event) => updateProfile('last_name', event.target.value)}
+              aria-invalid={Boolean(lastNameError)}
+              aria-describedby={lastNameError ? 'signup-last-name-error' : undefined}
             />
-            {fieldError('last_name') && (
-              <p className="bg-destructive/10 text-destructive mt-1.5 rounded-md px-3 py-2 text-xs font-medium">
-                {fieldError('last_name')}
+            {lastNameError && (
+              <p
+                id="signup-last-name-error"
+                className="bg-destructive/10 text-destructive mt-1.5 rounded-md px-3 py-2 text-xs font-medium">
+                {lastNameError}
               </p>
             )}
           </div>
@@ -141,12 +169,17 @@ function SignupForm() {
               placeholder="name@company.com"
               required
               type="email"
-              onChange={() => markDirty('email')}
+              value={profile.email}
+              onChange={(event) => updateProfile('email', event.target.value)}
+              aria-invalid={Boolean(emailError)}
+              aria-describedby={emailError ? 'signup-email-error' : undefined}
             />
           </div>
-          {fieldError('email') && (
-            <p className="bg-destructive/10 text-destructive mt-1.5 rounded-md px-3 py-2 text-xs font-medium">
-              {fieldError('email')}
+          {emailError && (
+            <p
+              id="signup-email-error"
+              className="bg-destructive/10 text-destructive mt-1.5 rounded-md px-3 py-2 text-xs font-medium">
+              {emailError}
             </p>
           )}
         </div>
@@ -162,10 +195,14 @@ function SignupForm() {
             required
             minLength={8}
             onChange={() => markDirty('password')}
+            aria-invalid={Boolean(passwordError)}
+            aria-describedby={passwordError ? 'signup-password-error' : undefined}
           />
-          {fieldError('password') && (
-            <p className="bg-destructive/10 text-destructive mt-1.5 rounded-md px-3 py-2 text-xs font-medium">
-              {fieldError('password')}
+          {passwordError && (
+            <p
+              id="signup-password-error"
+              className="bg-destructive/10 text-destructive mt-1.5 rounded-md px-3 py-2 text-xs font-medium">
+              {passwordError}
             </p>
           )}
         </div>

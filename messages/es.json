@@ -80,6 +80,10 @@
     "quick_robot_desc": "Procesamiento con IA"
   },
   "Auth": {
+    "account_refresh_title": "Actualiza tu sesión",
+    "account_refresh_description": "El cambio se guardó. Actualiza tu sesión para abrir el panel con la cuenta actual.",
+    "account_refresh_failed": "No pudimos actualizar tu sesión. Inténtalo de nuevo.",
+    "account_refresh_retry": "Actualizar sesión",
     "phone_otp_sign_in": "Entrar con un código SMS",
     "phone_otp_phone": "Teléfono con código de país",
     "phone_otp_sent": "Si el número está habilitado para iniciar sesión, recibirás un código.",
@@ -602,6 +606,7 @@
   },
   "Errors": {
     "title": "Algo salió mal",
+    "global_description": "Se produjo un error inesperado.",
     "description": "Se produjo un error inesperado. Puedes intentar de nuevo o volver al inicio.",
     "retry": "Reintentar",
     "dashboard_title": "Error en el panel",
@@ -643,6 +648,7 @@
   "LegalTerms": {
     "eyebrow": "Legal",
     "title": "Términos de Servicio",
+    "meta_description": "Consulta las condiciones de uso del servicio Iroko.",
     "last_updated": "Última actualización: 1 de enero de 2026",
     "sections": [
       {
@@ -692,6 +698,7 @@
   "LegalPrivacy": {
     "eyebrow": "Legal",
     "title": "Política de Privacidad",
+    "meta_description": "Consulta la información de Iroko sobre datos personales y cookies.",
     "last_updated": "Última actualización: 1 de enero de 2026",
     "sections": [
       {
@@ -898,6 +905,7 @@
     "error_invalid_email_format": "Ingresa un email válido.",
     "error_message_required": "Escribe un mensaje.",
     "error_message_too_long": "El mensaje es demasiado largo.",
+    "error_rate_limited": "Se alcanzó el límite de envíos. Inténtalo más tarde.",
     "error_generic": "Ocurrió un error. Inténtalo de nuevo.",
     "contact_section_title": "Contacto directo",
     "location_label": "Ubicación",
@@ -1120,6 +1128,7 @@
     "api_keys_empty": "Todavía no hay claves de API.",
     "api_keys_not_authorized": "Solo owners y admins pueden administrar las claves de API.",
     "api_keys_error": "No se pudieron cargar las claves. Inténtalo de nuevo.",
+    "entitlements_error": "No se pudieron comprobar las capacidades del plan. Recarga la página para reintentar.",
     "api_keys_create_error": "No se pudo crear la clave. Inténtalo de nuevo.",
     "api_keys_revoke_error": "No se pudo revocar la clave. Inténtalo de nuevo.",
     "api_keys_loading": "Cargando claves…",

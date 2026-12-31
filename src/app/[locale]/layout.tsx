@@ -30,7 +30,7 @@ export default async function LocaleLayout({
   // Awaited here, not in a Suspense child: anything rendered inside a boundary
   // streams after the 200 is sent, so notFound() in a page (the [...rest]
   // catch-all, flag-off routes) used to answer 200 instead of 404 (Lote 4).
-  const messages = await getMessages();
+  const { CookieConsent, Errors } = await getMessages();
 
   return (
     <>
@@ -40,7 +40,7 @@ export default async function LocaleLayout({
         className="focus:bg-primary focus:text-primary-foreground sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-lg focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:shadow-lg">
         {t('skipToContent')}
       </a>
-      <NextIntlClientProvider messages={messages} locale={locale}>
+      <NextIntlClientProvider messages={{ CookieConsent, Errors }} locale={locale}>
         <Providers>{children}</Providers>
       </NextIntlClientProvider>
     </>

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { getLocale } from 'next-intl/server';
 
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
@@ -106,6 +107,23 @@ describe('updateProfileAction', () => {
     mocks.rpc.mockResolvedValue({ error: null });
   });
 
+  it.each([
+    ['an empty field', '', ''],
+    ['an omitted field', null, undefined],
+    ['a supplied phone', '+56912345678', '+56912345678'],
+  ] as const)('preserves the RPC semantics for %s', async (_label, phone, expected) => {
+    mockAuthenticated();
+    const fd = makeFormData(validProfileData);
+    if (phone === null) fd.delete('phone_number');
+    else fd.set('phone_number', phone);
+
+    await expect(updateProfileAction(PREV, fd)).resolves.toEqual({ success: 'profile_updated' });
+    expect(mocks.rpc).toHaveBeenCalledWith(
+      'update_my_profile',
+      expect.objectContaining({ p_phone_number: expected }),
+    );
+  });
+
   it('should return fieldErrors when given_name is empty', async () => {
     mockAuthenticated();
     const fd = makeFormData({ ...validProfileData, given_name: '' });
@@ -173,11 +191,16 @@ describe('updateEmailAction', () => {
     expect(result.error).toBe('email_exists');
   });
 
-  it('should return email_change_requested on success', async () => {
+  it('requests the email change with a confirmation URL in the current locale', async () => {
     mockAuthenticated();
+    vi.mocked(getLocale).mockResolvedValueOnce('pt');
     mocks.updateUser.mockResolvedValue({ error: null });
     const fd = makeFormData({ email: 'new@example.com' });
     const result = await updateEmailAction(PREV, fd);
+    expect(mocks.updateUser).toHaveBeenCalledWith(
+      { email: 'new@example.com' },
+      { emailRedirectTo: 'http://localhost:3000/pt/auth/confirm' },
+    );
     expect(result.success).toBe('email_change_requested');
   });
 });
@@ -326,6 +349,12 @@ describe('generateRecoveryCodesAction', () => {
 describe('renameSessionAction', () => {
   const SESSION_ID = '550e8400-e29b-41d4-a716-446655440000';
   beforeEach(() => vi.clearAllMocks());
+
+  it('rejects a non-string name before calling the database', async () => {
+    const result = await renameSessionAction(SESSION_ID, null);
+    expect(result).toEqual({ error: 'rename_failed' });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
 
   it('should return invalid_session_id for non-UUID input', async () => {
     const result = await renameSessionAction('not-a-uuid', 'Laptop');

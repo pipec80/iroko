@@ -9,10 +9,10 @@ import { Link } from '@/i18n/routing';
 
 export default function AuthError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   const t = useTranslations('Errors');
 
@@ -31,7 +31,7 @@ export default function AuthError({
       </div>
       <div className="flex gap-3">
         <button
-          onClick={reset}
+          onClick={retry}
           className="border-outline-variant/30 text-on-surface hover:bg-surface-container-high rounded-xl border px-6 py-2.5 text-sm font-bold transition-all active:scale-95">
           {t('retry')}
         </button>

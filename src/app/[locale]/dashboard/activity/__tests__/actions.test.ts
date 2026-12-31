@@ -1,3 +1,4 @@
+import { AuthRetryableFetchError, AuthSessionMissingError } from '@supabase/supabase-js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -52,6 +53,15 @@ describe('getAccountAuditLogs', () => {
     expect(result.error).toBe('no_account');
   });
 
+  it.each([
+    ['fetch_failed', new AuthRetryableFetchError('service unavailable', 503)],
+    ['no_account', new AuthSessionMissingError()],
+  ] as const)('returns %s when Supabase returns an Auth error', async (expected, error) => {
+    mocks.getClaims.mockResolvedValue({ data: null, error });
+    await expect(getAccountAuditLogs({})).resolves.toEqual({ data: null, error: expected });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
   it('returns validation_error for an out-of-range limit without calling the RPC', async () => {
     mockAuthenticatedWithAccount();
     const result = await getAccountAuditLogs({ limit: 500 });
@@ -59,11 +69,20 @@ describe('getAccountAuditLogs', () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
-  it('returns the RPC error message when the caller is not authorized', async () => {
+  it('returns the authorization error when the caller is not authorized', async () => {
     mockAuthenticatedWithAccount();
     mocks.rpc.mockResolvedValue({ data: null, error: { message: 'not_authorized' } });
     const result = await getAccountAuditLogs({});
     expect(result.error).toBe('not_authorized');
+  });
+
+  it('returns a generic result for an unexpected RPC failure', async () => {
+    mockAuthenticatedWithAccount();
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'database connection failed' } });
+    await expect(getAccountAuditLogs({})).resolves.toEqual({
+      data: null,
+      error: 'fetch_failed',
+    });
   });
 
   it('maps RPC rows into AuditLogEntry[] and computes the next cursor', async () => {

@@ -1,6 +1,6 @@
 -- DB-01: profile writes through the authenticated RPC and consent writer.
 BEGIN;
-SELECT plan(11);
+SELECT plan(17);
 
 SELECT set_config('iroko_audit.actor', gen_random_uuid()::text, true);
 SELECT set_config('iroko_audit.peer', gen_random_uuid()::text, true);
@@ -33,6 +33,18 @@ SELECT is((public.update_my_profile(p_avatar_url => 'https://example.invalid/ava
           'https://example.invalid/avatar.png', 'Avatar can be changed independently');
 SELECT is((public.update_my_profile(p_bio => '')).bio,
           NULL::text, 'An empty value clears a nullable field');
+SELECT is((public.update_my_profile(p_phone_number => '+56912345678')).phone_number,
+          '+56912345678', 'A supplied phone is stored');
+SELECT is((public.update_my_profile(p_locale => 'fr')).phone_number,
+          '+56912345678', 'A locale-only update preserves the phone');
+SELECT is((public.update_my_profile(p_avatar_url => 'avatars/fixture.png')).phone_number,
+          '+56912345678', 'An avatar-only update preserves the phone');
+SELECT is((public.update_my_profile(p_phone_number => NULL)).phone_number,
+          '+56912345678', 'Explicit NULL preserves the phone');
+SELECT is((public.update_my_profile(p_phone_number => '')).phone_number,
+          NULL::text, 'An empty phone explicitly clears the value');
+SELECT is((SELECT phone_number FROM public.profiles WHERE id = auth.uid()),
+          NULL::text, 'The cleared phone is persisted as NULL');
 UPDATE public.profiles SET analytics_consent=true WHERE id=auth.uid();
 SELECT is((SELECT analytics_consent FROM public.profiles WHERE id=auth.uid()),
           true,'Permite otorgar consentimiento propio');

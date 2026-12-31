@@ -101,7 +101,9 @@ Leyenda: ✅ cubierto · 🟡 parcial · ❌ sin tests · P0/P1/P2 prioridad
 
 ## 4. Coverage: configuración vigente
 
-`vitest.config.ts` mide **código con lógica**: `src/lib/**`, `src/app/**/actions.ts`, `src/app/api/**/route.ts` y `src/proxy.ts`. La configuración ejecutable es la autoridad; esta descripción se sincronizó el 2026-10-20.
+`vitest.config.ts` mide **código con lógica**: `src/lib/**`, los módulos
+`actions.ts`, `actions-*.ts` y `*-actions.ts` de `src/app/`, todos sus
+`route.ts` y `src/proxy.ts`. Los handlers incluyen Auth localizado y la API.
 La UI (shadcn, layouts, providers) se cubre vía E2E y está excluida a propósito.
 
 Valores reales al calibrar (2026-06-12): **96.5 / 83.8 / 96 / 97**.

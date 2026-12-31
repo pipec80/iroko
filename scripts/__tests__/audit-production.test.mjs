@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { auditDecision } from '../audit-production-dependencies.mjs';
+import { auditDecision, pnpmAuditCommand } from '../audit-production-dependencies.mjs';
+
+test('uses native pnpm directly and runs JavaScript launchers through Node', () => {
+  assert.deepEqual(pnpmAuditCommand('C:/Package Manager/pnpm.exe', 'node'), {
+    command: 'C:/Package Manager/pnpm.exe',
+    args: ['audit', '--prod', '--json'],
+  });
+  assert.deepEqual(pnpmAuditCommand('/packages/pnpm.cjs', 'node'), {
+    command: 'node',
+    args: ['/packages/pnpm.cjs', 'audit', '--prod', '--json'],
+  });
+});
 
 const id = 'GHSA-fc5q-39xc-vjpf';
 function report(entries) {

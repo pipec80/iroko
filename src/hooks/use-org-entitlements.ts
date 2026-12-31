@@ -15,7 +15,7 @@ export function useOrgEntitlements() {
     queryKey,
     enabled: !!scope,
     queryFn: async (): Promise<Entitlements> => {
-      const result = await getOrgEntitlements();
+      const result = await getOrgEntitlements(scope?.accountId ?? '');
       if (result.error || !result.data) throw new Error(result.error ?? 'fetch_failed');
       return result.data;
     },

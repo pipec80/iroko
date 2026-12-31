@@ -56,6 +56,7 @@ describe('GET /api/v1/account', () => {
     });
     const response = await GET(request);
     expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     expect(await response.json()).toEqual({
       id: 'acct-1',
       name: 'Acme',
@@ -88,6 +89,7 @@ describe('GET /api/v1/account', () => {
       const response = await GET(request);
       expect(response.status).toBe(429);
       expect(response.headers.get('Retry-After')).toBe('3');
+      expect(response.headers.get('Cache-Control')).toBe('private, no-store');
       expect(await response.json()).toEqual({ error: 'rate_limited' });
       expect(mocks.eq).not.toHaveBeenCalled();
     },

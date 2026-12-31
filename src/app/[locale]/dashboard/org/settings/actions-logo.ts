@@ -13,11 +13,12 @@ export type OrgLogoActionState = { error?: string; success?: string };
 type ActionResult<T> = { data: T | null; error?: string };
 
 /** Logo actual de la cuenta activa, para precargar el preview en org/settings. */
-export const getOrgLogo = withServerAction(async function getOrgLogo(): Promise<
-  ActionResult<{ logoUrl: string | null }>
-> {
+export const getOrgLogo = withServerAction(async function getOrgLogo(
+  expectedAccountId: string,
+): Promise<ActionResult<{ logoUrl: string | null }>> {
   const accountId = await getActiveAccountId();
   if (!accountId) return { data: null, error: 'no_active_account' };
+  if (expectedAccountId !== accountId) return { data: null, error: 'fetch_failed' };
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('get_my_accounts');
@@ -26,7 +27,8 @@ export const getOrgLogo = withServerAction(async function getOrgLogo(): Promise<
   const account = data?.find(
     (a: { account_id: string; logo_url: string | null }) => a.account_id === accountId,
   );
-  return { data: { logoUrl: account?.logo_url ?? null } };
+  if (!account) return { data: null, error: 'not_found' };
+  return { data: { logoUrl: account.logo_url } };
 });
 
 export const updateOrgLogo = withServerAction(async function updateOrgLogo(
@@ -44,6 +46,7 @@ export const updateOrgLogo = withServerAction(async function updateOrgLogo(
 
   const accountId = await getActiveAccountId();
   if (!accountId) return { error: 'no_active_account' };
+  if (formData.get('accountId') !== accountId) return { error: 'update_failed' };
 
   try {
     await requireAccountRole(accountId, ['owner', 'admin']);
@@ -70,18 +73,19 @@ export const updateOrgLogo = withServerAction(async function updateOrgLogo(
   return { success: 'logo_updated' };
 });
 
-export const removeOrgLogo = withServerAction(
-  async function removeOrgLogo(): Promise<OrgLogoActionState> {
-    const accountId = await getActiveAccountId();
-    if (!accountId) return { error: 'no_active_account' };
+export const removeOrgLogo = withServerAction(async function removeOrgLogo(
+  expectedAccountId: string,
+): Promise<OrgLogoActionState> {
+  const accountId = await getActiveAccountId();
+  if (!accountId) return { error: 'no_active_account' };
+  if (expectedAccountId !== accountId) return { error: 'update_failed' };
 
-    const supabase = await createClient();
-    const { error: rpcError } = await supabase.rpc('set_account_logo', {
-      p_account_id: accountId,
-    });
-    if (rpcError) return { error: 'update_failed' };
+  const supabase = await createClient();
+  const { error: rpcError } = await supabase.rpc('set_account_logo', {
+    p_account_id: accountId,
+  });
+  if (rpcError) return { error: 'update_failed' };
 
-    revalidatePath('/[locale]/dashboard/org/settings', 'page');
-    return { success: 'logo_removed' };
-  },
-);
+  revalidatePath('/[locale]/dashboard/org/settings', 'page');
+  return { success: 'logo_removed' };
+});
