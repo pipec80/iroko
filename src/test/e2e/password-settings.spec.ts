@@ -13,8 +13,8 @@ test('current password rejects a wrong value and accepts the correct value in lo
   // Identity check precedes even the non-secret policy inspection.
   querySqlAsPostgres('SELECT 1');
   const authFormat =
-    '{{.State.Running}}|{{index .Config.Labels "com.supabase.cli.project"}}|{{.Config.Image}}|{{range .Config.Env}}{{if eq (index (split . "=") 0) "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION"}}{{index (split . "=") 1}}{{end}}{{end}}';
-  const [running, project, image, requireReauthentication] = execFileSync(
+    '{{.State.Running}}|{{index .Config.Labels "com.supabase.cli.project"}}|{{.Config.Image}}|{{range .Config.Env}}{{$name := index (split . "=") 0}}{{if or (eq $name "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION") (eq $name "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD")}}{{.}};{{end}}{{end}}';
+  const [running, project, image, policy] = execFileSync(
     'docker',
     ['inspect', '--format', authFormat, 'supabase_auth_saas-boilerplate'],
     { encoding: 'utf8' },
@@ -23,21 +23,10 @@ test('current password rejects a wrong value and accepts the correct value in lo
     .split('|');
   expect(running).toBe('true');
   expect(project).toBe('saas-boilerplate');
-  const currentPasswordPolicy = execFileSync(
-    'docker',
-    [
-      'exec',
-      'supabase_auth_saas-boilerplate',
-      'grep',
-      '^GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD=',
-      '/.env',
-    ],
-    { encoding: 'utf8' },
-  ).trim();
-  expect(currentPasswordPolicy).toBe(
+  expect(policy?.split(';').filter(Boolean).sort()).toEqual([
     'GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD=true',
-  );
-  expect(requireReauthentication).toBe('true');
+    'GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION=true',
+  ]);
   console.log(`Local Auth ${image}: require_current_password=true, require_reauthentication=true`);
   await page.goto('/es/dashboard/account?tab=security');
   const email = (
@@ -68,9 +57,19 @@ test('current password rejects a wrong value and accepts the correct value in lo
     await form.locator('input[name="password"]').fill(newPassword);
     await form.locator('input[name="confirm_password"]').fill(newPassword);
     await form.locator('button[type="submit"]').click();
-    await expect(form.locator('[role="alert"]')).toBeVisible();
+    await expect(form.locator('[role="alert"]')).toHaveText('La contraseña actual no es correcta.');
     expect(await login(newPassword)).toBe(false);
     expect(await login(oldPassword)).toBe(true);
+    // The recovery form has no current-password field, so an ordinary session cannot use it.
+    await page.goto('/es/reset-password');
+    await page.locator('input[name="password"]').fill(newPassword);
+    await page.locator('input[name="confirm_password"]').fill(newPassword);
+    await page.getByRole('button', { name: /actualizar contraseña/i }).click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: /enlace de recuperación/i }),
+    ).toBeVisible();
+    expect(await login(newPassword)).toBe(false);
+    await page.goto('/es/dashboard/account?tab=security');
     await form.locator('input[name="current_password"]').fill(oldPassword);
     await form.locator('input[name="password"]').fill(newPassword);
     await form.locator('input[name="confirm_password"]').fill(newPassword);

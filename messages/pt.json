@@ -194,6 +194,7 @@
       "invalid_email": "Endereço de e-mail inválido.",
       "required": "Este campo é obrigatório.",
       "password_too_short": "A senha deve ter pelo menos 10 caracteres.",
+      "current_password_required": "Para alterar a senha aqui, solicite um link de recuperação e abra-o no seu e-mail.",
       "captcha_verification_process_failed": "Verificação CAPTCHA falhou. Aguarde um momento e tente novamente.",
       "unexpected_failure": "Ocorreu um erro inesperado. Tente novamente."
     }
@@ -387,6 +388,8 @@
       "invalid_confirmation_phrase": "Você deve digitar exatamente EXCLUIR.",
       "passwords_do_not_match": "As senhas não coincidem.",
       "new_password_same_as_current": "A nova senha deve ser diferente da atual.",
+      "current_password_invalid": "A senha atual está incorreta.",
+      "current_password_required": "Digite sua senha atual.",
       "password_too_short": "Mínimo 10 caracteres.",
       "weak_password": "A senha não atende à política.",
       "invalid_mime": "Tipo de arquivo não permitido.",
@@ -1270,6 +1273,7 @@
     "saved": "Salvo",
     "pending": "Alterações pendentes",
     "error": "Falha ao salvar. O rascunho foi mantido.",
+    "tooLarge": "O documento ultrapassa o limite de 1 MB. Reduza-o para salvar; seu rascunho é mantido.",
     "content": "Conteúdo",
     "restorePrompt": "Há um rascunho desta sessão. Restaurar ou descartar?",
     "restore": "Restaurar",

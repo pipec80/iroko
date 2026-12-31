@@ -194,6 +194,7 @@
       "invalid_email": "Correo electrónico inválido.",
       "required": "Este campo es requerido.",
       "password_too_short": "La contraseña debe tener al menos 10 caracteres.",
+      "current_password_required": "Para cambiar la contraseña aquí, solicita un enlace de recuperación y ábrelo desde tu correo.",
       "captcha_verification_process_failed": "Verificación CAPTCHA fallida. Espera un momento y vuelve a intentarlo.",
       "unexpected_failure": "Ocurrió un error inesperado. Intenta nuevamente."
     }
@@ -387,6 +388,8 @@
       "invalid_confirmation_phrase": "Debes escribir exactamente ELIMINAR.",
       "passwords_do_not_match": "Las contraseñas no coinciden.",
       "new_password_same_as_current": "La nueva contraseña debe ser distinta a la actual.",
+      "current_password_invalid": "La contraseña actual no es correcta.",
+      "current_password_required": "Escribe tu contraseña actual.",
       "password_too_short": "Mínimo 10 caracteres.",
       "weak_password": "La contraseña no cumple la política.",
       "invalid_mime": "Formato no permitido.",
@@ -1268,6 +1271,7 @@
     "saved": "Guardado",
     "pending": "Cambios pendientes",
     "error": "Error al guardar. El borrador se conserva.",
+    "tooLarge": "El documento supera el límite de 1 MB. Acórtalo para guardarlo; tu borrador se conserva.",
     "content": "Contenido",
     "restorePrompt": "Hay un borrador de esta sesión. ¿Restaurarlo o descartarlo?",
     "restore": "Restaurar",

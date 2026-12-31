@@ -485,25 +485,6 @@ jobs:
         # rebuilds only local fixture credentials from the verified CLI stack.
         run: env -i PATH="$PATH" HOME="$HOME" node scripts/run-plan-0124-local.mjs --e2e
 
-      # This job owns the ephemeral Auth container created above. The current-
-      # password setting is distinct from secure_password_change in config.toml.
-      - name: Prepare owned CI Auth password policy
-        run: |
-          set -euo pipefail
-          auth_state=$(docker inspect --format '{{.State.Running}}|{{index .Config.Labels "com.supabase.cli.project"}}|{{range .Config.Env}}{{if eq (index (split . "=") 0) "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION"}}{{index (split . "=") 1}}{{end}}{{end}}' supabase_auth_saas-boilerplate)
-          test "$auth_state" = 'true|saas-boilerplate|true'
-          docker exec supabase_auth_saas-boilerplate test ! -e /.env
-          printf '%s\n' 'GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD=true' | docker exec --user 0 -i supabase_auth_saas-boilerplate sh -c 'umask 022; set -C; cat > /.env'
-          docker restart supabase_auth_saas-boilerplate
-          auth_health=''
-          for attempt in $(seq 1 30); do
-            auth_health=$(docker inspect --format '{{.State.Health.Status}}' supabase_auth_saas-boilerplate)
-            if [ "$auth_health" = 'healthy' ]; then break; fi
-            sleep 2
-          done
-          test "$auth_health" = 'healthy'
-          docker exec supabase_auth_saas-boilerplate grep -Fx 'GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD=true' /.env
-
       - name: Run confined 017 acceptance
         # The runner reconstructs local credentials and synthetic providers;
         # these scenarios must never inherit CI/provider configuration directly.

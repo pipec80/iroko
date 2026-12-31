@@ -236,10 +236,11 @@ enabled = true
 double_confirm_changes = true
 # LOCAL = true para probar el flujo real con Mailpit (emails en :54324).
 enable_confirmations = true
-# Requires recent-session/nonce reauthentication; current-password enforcement is a separate Auth setting.
+# Requires recent-session/nonce reauthentication; current-password enforcement is the setting below.
 secure_password_change = true
-# Pendiente: `require_current_password = true` (la app ya envía current_password
-# en dashboard/account/actions.ts). Validar su efecto antes de activar la clave.
+# Exige la contraseña actual para cambiarla. Auth exime la recuperación por correo
+# y las cuentas que todavía no tienen contraseña.
+require_current_password = true
 # Anti-spam: minimo entre requests de email al mismo user.
 max_frequency = "1m"
 # OTP de 8 digitos (rango valido: 6-10). 8 = mejor seguridad, alineado con cloud default.
