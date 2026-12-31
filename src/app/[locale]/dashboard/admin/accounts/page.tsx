@@ -30,8 +30,7 @@ export default async function AdminAccountsPage({
     notFound();
   }
 
-  const entries = data?.entries ?? [];
-  const nextCursor = data?.nextCursor ?? null;
+  if (error || !data) throw new Error('Could not load admin accounts');
 
   return (
     <div className="flex flex-col gap-6">
@@ -44,7 +43,7 @@ export default async function AdminAccountsPage({
         </p>
       </header>
 
-      <AccountsTable initialEntries={entries} initialCursor={nextCursor} />
+      <AccountsTable initialEntries={data.entries} initialCursor={data.nextCursor} />
     </div>
   );
 }

@@ -1,5 +1,23 @@
 # Current State
 
+## O3 · Perfeccionamiento de Next.js — 2026-12-23
+
+O3 está **aceptado e integrado**. El propietario aceptó `cf90eb4` el 30 de
+diciembre y el [PR #347](https://github.com/pipec80/iroko/pull/347) se integró
+en `main` como `84de8ba` mediante squash. Ambos commits tienen el mismo árbol.
+CI, Documentation y CodeQL pasaron en `main`.
+
+El corte final registró **153/226 (67,70 %)**. La
+[matriz original](https://drive.google.com/open?id=1263hp8o7qZS07YcneTHCuqxMcytqmD-i)
+conserva los 28 frentes, 113 criterios aplicables, siete N/A y 45 IDs. L03 cerró
+la validación local de Auth y Administración. L11 completó la muestra local
+de caché, streaming, interacción e imágenes. El parche de `minimatch` quedó
+verificado y Dependabot cerró el aviso.
+
+El [plan de ejecución cerrado](exec-plans/completed/2026-12-23-o3-nextjs-remediation.md)
+conserva la evidencia por candidato, entorno y criterio. Storage privado en
+Preview conserva su disposición diferida al trabajo de Storage.
+
 ## Mercado Pago — 2026-12-22
 
 El circuito de compra sandbox funciona en `www.chelipe.com`: pago aprobado,

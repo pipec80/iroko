@@ -162,8 +162,9 @@ export function AppTopbarClient({ user, locale, orgs, activeAccountId }: Props) 
     if (next === locale) return;
     // Persist to the profile (no-op for guests); don't block the navigation.
     void updateLocalePreferenceAction(next);
-    // next-intl swaps the URL locale and sets the NEXT_LOCALE cookie.
-    router.replace(pathname, { locale: next });
+    // Keep the current view state while next-intl swaps the locale prefix.
+    const { search, hash } = window.location;
+    router.replace(`${pathname}${search}${hash}`, { locale: next });
   }
 
   const ThemeIcon =

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 
 import { createClient } from '@/lib/supabase/server';
+import { getDashboardAccounts } from '@/lib/supabase/dashboard-accounts';
 import { listByAccount } from '@/lib/projects';
 import { logger } from '@/lib/logger';
 import { getActiveAccountId } from '@/lib/active-account';
@@ -42,7 +43,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ loca
   let workspaceName = '';
   let accountRole: Database['public']['Enums']['membership_role'] | undefined;
   if (accountId) {
-    const { data: accounts, error: accountsError } = await supabase.rpc('get_my_accounts');
+    const { data: accounts, error: accountsError } = await getDashboardAccounts();
     if (accountsError) {
       logger.error({ action: 'get_account_name', accountId }, accountsError.message);
     }

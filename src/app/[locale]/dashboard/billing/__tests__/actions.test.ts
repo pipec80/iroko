@@ -1,3 +1,4 @@
+import type * as NextServer from 'next/server';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { env } from '@/env';
 
@@ -21,6 +22,12 @@ const mocks = vi.hoisted(() => ({
   getClaims: vi.fn(),
   captureServer: vi.fn(),
   getLocale: vi.fn(),
+  after: vi.fn<(task: () => Promise<void>) => void>(),
+}));
+
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof NextServer>()),
+  after: mocks.after,
 }));
 
 vi.mock('next-intl/server', () => ({ getLocale: mocks.getLocale }));
@@ -200,6 +207,7 @@ describe('billing actions', () => {
         interval: 'month',
       }),
     );
+    await mocks.after.mock.calls[0]?.[0]();
     expect(mocks.captureServer).toHaveBeenCalledWith({
       event: 'checkout_started',
       properties: { plan_slug: 'pro', interval: 'month' },
@@ -212,6 +220,24 @@ describe('billing actions', () => {
     const res = await startCheckout({ planSlug: 'pro', interval: 'weekly' as 'month' });
     expect(res.error).toBe('validation_error');
     expect(mocks.createCheckout).not.toHaveBeenCalled();
+  });
+
+  it('returns the checkout result even when analytics fails after the response', async () => {
+    const checkout = {
+      kind: 'redirect',
+      url: 'https://checkout.example/fixture',
+      intentId: 'int1',
+    };
+    mocks.createCheckout.mockResolvedValue(checkout);
+    mocks.captureServer.mockRejectedValueOnce(new Error('telemetry unavailable'));
+
+    await expect(startCheckout({ planSlug: 'pro', interval: 'month' })).resolves.toEqual({
+      data: checkout,
+    });
+    expect(mocks.captureServer).not.toHaveBeenCalled();
+    expect(mocks.after).toHaveBeenCalledOnce();
+    await expect(mocks.after.mock.calls[0]?.[0]()).rejects.toThrow('telemetry unavailable');
+    expect(mocks.createCheckout).toHaveBeenCalledOnce();
   });
 
   it('startCheckout rejects an annual Mercado Pago checkout without an approved annual CLP price', async () => {
@@ -336,6 +362,22 @@ describe('billing actions', () => {
     expect(mocks.handle).not.toHaveBeenCalled();
   });
 
+  it.each([{ input: { timing: 'later' } }, { input: { timing: null } }, { input: null }])(
+    'rejects invalid cancellation input $input before loading or changing billing',
+    async ({ input }) => {
+      const untrustedInput = input as unknown as Parameters<typeof cancelSubscription>[0];
+
+      await expect(cancelSubscription(untrustedInput)).resolves.toEqual({
+        data: null,
+        error: 'validation_error',
+      });
+      expect(mocks.getActiveAccountId).not.toHaveBeenCalled();
+      expect(mocks.rpc).not.toHaveBeenCalled();
+      expect(mocks.cancelBillingSubscription).not.toHaveBeenCalled();
+      expect(mocks.handle).not.toHaveBeenCalled();
+    },
+  );
+
   it('confirmMockCheckout returns checkout_failed when the webhook handler errors', async () => {
     mocks.verify.mockResolvedValue({
       accountId: 'a1',
@@ -397,6 +439,7 @@ describe('billing actions', () => {
       }),
     );
     expect(mocks.handle).toHaveBeenCalledWith('mock', 'signed-cancel-event', 'mock');
+    await mocks.after.mock.calls[0]?.[0]();
     expect(mocks.captureServer).toHaveBeenCalledWith({
       event: 'subscription_cancel_requested',
       properties: {},
@@ -501,6 +544,7 @@ describe('billing actions', () => {
     });
     expect(mocks.handle).not.toHaveBeenCalled();
     expect(res.data).toBe(true);
+    await mocks.after.mock.calls[0]?.[0]();
     expect(mocks.captureServer).toHaveBeenCalledWith({
       event: 'subscription_cancel_requested',
       properties: {},

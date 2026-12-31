@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { RealtimeChannel } from '@supabase/supabase-js';
+import { useRouter } from '@/i18n/routing';
 
 import { createClient } from '@/lib/supabase/client';
 import type { NotificationType } from '@/lib/notifications';
@@ -20,6 +20,12 @@ export type Notification = {
 
 const MAX_NOTIFICATIONS = 50;
 
+function latestNotifications(items: Notification[]): Notification[] {
+  return items
+    .toSorted((left, right) => Date.parse(right.created_at) - Date.parse(left.created_at))
+    .slice(0, MAX_NOTIFICATIONS);
+}
+
 /**
  * Suscribe al canal Realtime `user:{userId}:notifications` y carga las
  * notificaciones recientes del usuario.
@@ -28,6 +34,7 @@ const MAX_NOTIFICATIONS = 50;
  * @returns Estado de notificaciones, contador de no-leídas y helpers para marcarlas.
  */
 export function useNotifications(userId: string) {
+  const router = useRouter();
   const [owned, setOwned] = useState<{ userId: string; items: Notification[] }>({
     userId,
     items: [],
@@ -44,13 +51,46 @@ export function useNotifications(userId: string) {
       items: update(previous.userId === userId ? previous.items : []),
     }));
   }
-  const channelRef = useRef<RealtimeChannel | null>(null);
   const supabase = createClient();
 
   useEffect(() => {
-    let cancelled = false;
+    let active = true;
+    let pendingSnapshot: Map<string, Notification> | null = null;
 
-    async function loadInitial() {
+    async function closeRevokedSession() {
+      if (!active || ownerRef.current !== userId) return;
+      active = false;
+      void supabase.realtime.disconnect().catch(() => {
+        logClient.warn(
+          { action: 'realtime_session_revoked', component: 'useNotifications' },
+          'Could not disconnect Realtime before signing out',
+        );
+      });
+      try {
+        const { error } = await supabase.auth.signOut({ scope: 'local' });
+        if (!error) {
+          const { pathname, search } = window.location;
+          router.replace({ pathname: '/login', query: { next: `${pathname}${search}` } });
+          router.refresh();
+          return;
+        }
+      } catch {
+        // A full protected navigation lets the server verify the stale session.
+      }
+      window.location.reload();
+    }
+
+    async function handleSessionRevoked(sessionId: unknown) {
+      if (!active || ownerRef.current !== userId || typeof sessionId !== 'string') return;
+      const { data } = await supabase.auth.getClaims();
+      if (data?.claims.sub === userId && data.claims.session_id === sessionId) {
+        await closeRevokedSession();
+      }
+    }
+
+    async function loadSnapshot() {
+      const arrivals = new Map<string, Notification>(pendingSnapshot ?? []);
+      pendingSnapshot = arrivals;
       const { data, error } = await supabase
         .from('notifications')
         .select('id, type, title, body, link, read_at, created_at')
@@ -58,6 +98,8 @@ export function useNotifications(userId: string) {
         .order('created_at', { ascending: false })
         .limit(MAX_NOTIFICATIONS);
 
+      if (!active || ownerRef.current !== userId || pendingSnapshot !== arrivals) return;
+      pendingSnapshot = null;
       if (error) {
         logClient.warn(
           { action: 'load_notifications', component: 'useNotifications' },
@@ -65,24 +107,28 @@ export function useNotifications(userId: string) {
         );
         return;
       }
-      if (!cancelled && data) {
-        setOwned({ userId, items: data as Notification[] });
-      }
+      if (!data) return;
+
+      for (const row of data as Notification[]) arrivals.set(row.id, row);
+      setOwned((previous) => {
+        const displayed = previous.userId === userId ? previous.items : [];
+        const readTimes = new Map(displayed.map(({ id, read_at }) => [id, read_at]));
+        return {
+          userId,
+          items: latestNotifications(
+            [...arrivals.values()].map((item) => ({
+              ...item,
+              read_at: item.read_at ?? readTimes.get(item.id) ?? null,
+            })),
+          ),
+        };
+      });
     }
 
-    void loadInitial();
-    return () => {
-      cancelled = true;
-    };
-  }, [userId, supabase]);
-
-  useEffect(() => {
-    let active = true;
+    void loadSnapshot();
     const channel = supabase.channel(`user:${userId}:notifications`, {
       config: { private: true },
     });
-
-    channelRef.current = channel;
 
     void supabase.realtime
       .setAuth()
@@ -94,16 +140,30 @@ export function useNotifications(userId: string) {
             { event: 'notification_created' },
             (message: { payload: Notification }) => {
               if (!active || ownerRef.current !== userId) return;
-              setOwned((previous) => ({
-                userId,
-                items: [
-                  message.payload,
-                  ...(previous.userId === userId ? previous.items : []),
-                ].slice(0, MAX_NOTIFICATIONS),
-              }));
+              const item = message.payload;
+              pendingSnapshot?.set(item.id, item);
+              setOwned((previous) => {
+                const displayed = previous.userId === userId ? previous.items : [];
+                if (displayed.some(({ id }) => id === item.id)) return previous;
+                return { userId, items: latestNotifications([item, ...displayed]) };
+              });
             },
           )
-          .subscribe();
+          .on('broadcast', { event: 'session_revoked' }, (message) => {
+            void handleSessionRevoked(message.payload?.session_id).catch(() => {
+              if (active)
+                logClient.warn(
+                  { action: 'realtime_session_revoked', component: 'useNotifications' },
+                  'Could not verify the revoked session',
+                );
+            });
+          })
+          .subscribe((status) => {
+            // A successful join closes the snapshot gap, including after reconnect.
+            if (active && ownerRef.current === userId && status === 'SUBSCRIBED') {
+              void loadSnapshot();
+            }
+          });
       })
       .catch(() => {
         if (active)
@@ -116,9 +176,8 @@ export function useNotifications(userId: string) {
     return () => {
       active = false;
       void supabase.removeChannel(channel);
-      if (channelRef.current === channel) channelRef.current = null;
     };
-  }, [userId, supabase]);
+  }, [userId, supabase, router]);
 
   const unreadCount = notifications.filter((n) => !n.read_at).length;
 

@@ -35,13 +35,13 @@ export function ApiKeysTab() {
   const [createdKey, setCreatedKey] = useState<string | null>(null);
   const [keyToRevoke, setKeyToRevoke] = useState<string | null>(null);
 
-  const { data: entitlements } = useOrgEntitlements();
+  const { data: entitlements, isError: entitlementsError } = useOrgEntitlements();
 
   const { data, isPending, error } = useQuery({
     queryKey: QUERY_KEY,
     enabled: !!scope,
     queryFn: async () => {
-      const result = await listApiKeys();
+      const result = await listApiKeys(scope?.accountId ?? '');
       if (result.error || !result.data) throw new Error(result.error ?? 'fetch_failed');
       return result.data;
     },
@@ -54,7 +54,7 @@ export function ApiKeysTab() {
 
   const create = useMutation({
     mutationFn: async () => {
-      const result = await createApiKey({
+      const result = await createApiKey(scope?.accountId ?? '', {
         name,
         expiresAt: expiresAt ? new Date(expiresAt).toISOString() : undefined,
       });
@@ -101,6 +101,11 @@ export function ApiKeysTab() {
       )}
 
       <div className="card space-y-5 p-6">
+        {entitlementsError && (
+          <p role="status" className="text-muted-foreground text-[13px]">
+            {t('entitlements_error')}
+          </p>
+        )}
         <div className="space-y-1">
           <h2 className="text-foreground text-[14px] font-semibold">{t('api_keys_title')}</h2>
           <p className="text-muted-foreground text-[12px]">{t('api_keys_lead')}</p>
@@ -138,7 +143,7 @@ export function ApiKeysTab() {
           </label>
           <button
             type="submit"
-            disabled={!name.trim() || create.isPending || atLimit}
+            disabled={!entitlements || !name.trim() || create.isPending || atLimit}
             className="rounded-lg px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
             style={{ background: 'var(--color-cobalt)' }}>
             {t('api_keys_create_btn')}

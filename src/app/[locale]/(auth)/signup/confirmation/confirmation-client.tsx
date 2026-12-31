@@ -54,10 +54,10 @@ export function ConfirmationClient({
       </div>
 
       <div className="max-w-sm space-y-4">
-        <h2 className="text-foreground text-4xl font-black tracking-tighter">
+        <h1 className="text-foreground text-4xl font-black tracking-tighter">
           {t('confirmation_title')}
-        </h2>
-        <p className="text-muted-foreground text-lg/relaxed opacity-80">
+        </h1>
+        <p className="text-muted-foreground text-lg/relaxed">
           {t.rich(emailOtpEnabled ? 'confirmation_code_desc' : 'confirmation_desc', {
             email: (chunks) => (
               <span className="text-primary decoration-primary/30 font-mono font-bold underline decoration-2 underline-offset-4">
@@ -79,7 +79,7 @@ export function ConfirmationClient({
         )}
         <div className="border-border bg-surface-2 rounded-lg border p-6">
           <form action={formAction}>
-            <input type="hidden" name="email" value={email} readOnly />
+            <input type="hidden" name="email" value={email} />
             {next && <input type="hidden" name="next" value={next} />}
             <Button type="submit" disabled={pending} className="h-11 w-full">
               {t('resend_email')}

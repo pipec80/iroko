@@ -82,7 +82,7 @@ const highlightPlugin = ViewPlugin.fromClass(
 const highlightTheme = EditorView.theme({
   '&': {
     height: '100%',
-    backgroundColor: 'var(--surface-base)',
+    backgroundColor: 'var(--surface-1)',
     color: 'var(--text-primary)',
     fontSize: '13px',
   },

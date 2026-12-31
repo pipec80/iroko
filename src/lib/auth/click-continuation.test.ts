@@ -95,7 +95,7 @@ describe('resolveClickContinuation — signup and magic link', () => {
 });
 
 describe('resolveClickContinuation — other types', () => {
-  it('passes the query next through for invite and email change', () => {
+  it('passes the query next through for invite', () => {
     expect(
       resolveClickContinuation({
         type: 'invite',
@@ -105,5 +105,27 @@ describe('resolveClickContinuation — other types', () => {
         siteUrl: SITE_URL,
       }),
     ).toEqual({ locale: 'es', next: '/dashboard' });
+  });
+
+  it('continues an email change in the requested locale using the fixed confirmation destination', () => {
+    expect(
+      resolveClickContinuation({
+        type: 'email_change',
+        redirectTo: `${SITE_URL}/pt/auth/confirm`,
+        locale: 'es',
+        siteUrl: SITE_URL,
+      }),
+    ).toEqual({ locale: 'pt', next: undefined });
+  });
+
+  it('keeps previously sent email change links on the current locale', () => {
+    expect(
+      resolveClickContinuation({
+        type: 'email_change',
+        next: '/dashboard/account',
+        locale: 'fr',
+        siteUrl: SITE_URL,
+      }),
+    ).toEqual({ locale: 'fr', next: '/dashboard/account' });
   });
 });

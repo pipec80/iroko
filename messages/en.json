@@ -80,6 +80,10 @@
     "quick_robot_desc": "AI-powered processing"
   },
   "Auth": {
+    "account_refresh_title": "Refresh your session",
+    "account_refresh_description": "Your change was saved. Refresh your session to open the dashboard with your current account.",
+    "account_refresh_failed": "We couldn't refresh your session. Try again.",
+    "account_refresh_retry": "Refresh session",
     "phone_otp_sign_in": "Sign in with an SMS code",
     "phone_otp_phone": "Phone number with country code",
     "phone_otp_sent": "If the number is eligible for sign-in, you’ll receive a code.",
@@ -602,6 +606,7 @@
   },
   "Errors": {
     "title": "Something went wrong",
+    "global_description": "An unexpected error occurred.",
     "description": "An unexpected error occurred. You can try again or go back to the home page.",
     "retry": "Try again",
     "dashboard_title": "Dashboard error",
@@ -643,6 +648,7 @@
   "LegalTerms": {
     "eyebrow": "Legal",
     "title": "Terms of Service",
+    "meta_description": "Read the terms of use for the Iroko service.",
     "last_updated": "Last updated: January 1, 2026",
     "sections": [
       {
@@ -692,6 +698,7 @@
   "LegalPrivacy": {
     "eyebrow": "Legal",
     "title": "Privacy Policy",
+    "meta_description": "Read Iroko's information about personal data and cookies.",
     "last_updated": "Last updated: January 1, 2026",
     "sections": [
       {
@@ -898,6 +905,7 @@
     "error_invalid_email_format": "Enter a valid email.",
     "error_message_required": "Write a message.",
     "error_message_too_long": "Message is too long.",
+    "error_rate_limited": "The submission limit has been reached. Please try again later.",
     "error_generic": "Something went wrong. Please try again.",
     "contact_section_title": "Direct contact",
     "location_label": "Location",
@@ -1120,6 +1128,7 @@
     "api_keys_empty": "No API keys yet.",
     "api_keys_not_authorized": "Only owners and admins can manage API keys.",
     "api_keys_error": "Could not load the API keys. Try again.",
+    "entitlements_error": "Could not check plan capabilities. Reload the page to try again.",
     "api_keys_create_error": "Could not create the key. Try again.",
     "api_keys_revoke_error": "Could not revoke the key. Try again.",
     "api_keys_loading": "Loading keys…",

@@ -1,3 +1,4 @@
+import type * as NextServer from 'next/server';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -5,6 +6,12 @@ const mocks = vi.hoisted(() => ({
   getActiveAccountId: vi.fn(),
   getClaims: vi.fn(),
   captureServer: vi.fn(),
+  after: vi.fn<(task: () => Promise<void>) => void>(),
+}));
+
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof NextServer>()),
+  after: mocks.after,
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -31,6 +38,23 @@ vi.mock('@/env', () => ({
 import { createApiKey, listApiKeys, revokeApiKey } from '../actions-api-keys';
 
 describe('api keys server actions', () => {
+  it('rejects a list request from a stale account before RPC', async () => {
+    await expect(listApiKeys('acct-2')).resolves.toEqual({
+      data: null,
+      error: 'account_changed',
+    });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('rejects creation from a stale account before RPC', async () => {
+    await expect(createApiKey('acct-2', { name: 'ci' })).resolves.toEqual({
+      data: null,
+      error: 'account_changed',
+    });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.after).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getActiveAccountId.mockResolvedValue('acct-1');
@@ -39,26 +63,27 @@ describe('api keys server actions', () => {
 
   it('should return no_account when there is no active account', async () => {
     mocks.getActiveAccountId.mockResolvedValue(null);
-    const result = await createApiKey({ name: 'ci' });
+    const result = await createApiKey('acct-1', { name: 'ci' });
     expect(result.data).toBeNull();
     expect(result.error).toBe('no_account');
   });
 
   it('should return validation_error for an empty name without calling the RPC', async () => {
-    const result = await createApiKey({ name: '  ' });
+    const result = await createApiKey('acct-1', { name: '  ' });
     expect(result.error).toBe('validation_error');
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
   it('should create a key, return the plaintext once, and capture api_key_created', async () => {
     mocks.rpc.mockResolvedValue({ data: [{ id: 'k1', key: 'irk_secret' }], error: null });
-    const result = await createApiKey({ name: 'ci' });
+    const result = await createApiKey('acct-1', { name: 'ci' });
     expect(result.data).toEqual({ id: 'k1', key: 'irk_secret' });
     expect(mocks.rpc).toHaveBeenCalledWith('create_api_key', {
       p_account_id: 'acct-1',
       p_name: 'ci',
       p_expires_at: undefined,
     });
+    await mocks.after.mock.calls[0]?.[0]();
     expect(mocks.captureServer).toHaveBeenCalledWith({
       event: 'api_key_created',
       properties: { has_expiration: false },
@@ -69,10 +94,34 @@ describe('api keys server actions', () => {
 
   it('should surface the RPC error message (not_authorized)', async () => {
     mocks.rpc.mockResolvedValue({ data: null, error: { message: 'not_authorized' } });
-    const result = await createApiKey({ name: 'ci' });
+    const result = await createApiKey('acct-1', { name: 'ci' });
     expect(result.data).toBeNull();
     expect(result.error).toBe('not_authorized');
     expect(mocks.captureServer).not.toHaveBeenCalled();
+  });
+
+  it('returns the new key once even when analytics fails after the response', async () => {
+    mocks.rpc.mockResolvedValue({ data: [{ id: 'k1', key: 'irk_secret' }], error: null });
+    mocks.captureServer.mockRejectedValueOnce(new Error('telemetry unavailable'));
+
+    await expect(createApiKey('acct-1', { name: 'ci' })).resolves.toEqual({
+      data: { id: 'k1', key: 'irk_secret' },
+    });
+    expect(mocks.captureServer).not.toHaveBeenCalled();
+    expect(mocks.after).toHaveBeenCalledOnce();
+    await expect(mocks.after.mock.calls[0]?.[0]()).rejects.toThrow('telemetry unavailable');
+    expect(mocks.rpc).toHaveBeenCalledOnce();
+  });
+
+  it('returns the new key when the lookup for its analytics actor fails', async () => {
+    mocks.getClaims.mockRejectedValueOnce(new Error('claims unavailable'));
+    mocks.rpc.mockResolvedValue({ data: [{ id: 'k1', key: 'irk_secret' }], error: null });
+
+    await expect(createApiKey('acct-1', { name: 'ci' })).resolves.toEqual({
+      data: { id: 'k1', key: 'irk_secret' },
+    });
+    expect(mocks.after).not.toHaveBeenCalled();
+    expect(mocks.rpc).toHaveBeenCalledOnce();
   });
 
   it('should map list rows to camelCase ApiKey objects', async () => {
@@ -90,7 +139,7 @@ describe('api keys server actions', () => {
       ],
       error: null,
     });
-    const result = await listApiKeys();
+    const result = await listApiKeys('acct-1');
     expect(result.data?.[0]).toEqual({
       id: 'k1',
       name: 'ci',

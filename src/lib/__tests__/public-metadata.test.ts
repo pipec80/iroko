@@ -6,6 +6,7 @@ import es from '../../../messages/es.json';
 import pt from '../../../messages/pt.json';
 import fr from '../../../messages/fr.json';
 import { appConfig } from '@/config/app.config';
+import { PUBLIC_PATHS } from '@/lib/seo/public-routes';
 
 const dictionaries = { en, es, pt, fr };
 vi.mock('next-intl/server', () => ({
@@ -14,16 +15,16 @@ vi.mock('next-intl/server', () => ({
     namespace,
   }: {
     locale: keyof typeof dictionaries;
-    namespace: string;
+    namespace?: string;
   }) =>
     createTranslator({
       locale,
-      messages: { HomePage: dictionaries[locale].HomePage } as AbstractIntlMessages,
+      messages: dictionaries[locale] as unknown as AbstractIntlMessages,
       namespace,
     }),
 }));
 
-import { getPublicMetadata } from '../public-metadata';
+import { getPublicMetadata, publicPageMetadata } from '../public-metadata';
 
 function publicTexts(value: unknown): string[] {
   if (typeof value === 'string') return [value];
@@ -56,7 +57,7 @@ describe('bounded public promises and metadata', () => {
         messages.Marketing,
       ]).join(' ');
       expect(publicCopy).not.toMatch(
-        /\b(?:SLA|SAML|Stripe)\b|production.ready|ready on day one|24 h|24 horas|24 hours|24 heures|30 min|tarde|afternoon|après-midi|Discord|tier_personal_price|tier_studio_price|tier_custom_price/i,
+        /\b(?:SLA|SAML|Stripe)\b|production.ready|ready on day one|24 h|24 horas|24 hours|24 heures|30 min|(?<!\b(?:más|mais) )\btarde\b|afternoon|après-midi|Discord|tier_personal_price|tier_studio_price|tier_custom_price/i,
       );
     },
   );
@@ -64,4 +65,31 @@ describe('bounded public promises and metadata', () => {
   it('uses a bounded fallback description in the app configuration', () => {
     expect(appConfig.description).toBe(descriptions.en);
   });
+
+  it.each(['es', 'en', 'pt', 'fr'] as const)(
+    'provides distinct titles, descriptions and canonical Open Graph URLs in %s',
+    async (locale) => {
+      const params = Promise.resolve({ locale });
+      const metadata = await Promise.all(
+        PUBLIC_PATHS.map(async (path) => ({
+          path,
+          page: await publicPageMetadata(path)({ params }),
+        })),
+      );
+
+      expect(new Set(metadata.map(({ page }) => page.openGraph?.title)).size).toBe(
+        PUBLIC_PATHS.length,
+      );
+      expect(new Set(metadata.map(({ page }) => page.description)).size).toBe(PUBLIC_PATHS.length);
+      for (const { path, page } of metadata) {
+        expect(page.title).toBeTruthy();
+        expect(page.description).toBeTruthy();
+        expect(page.description).not.toContain('{brand}');
+        expect(page.alternates?.canonical).toBe(`/${locale}${path}`);
+        expect(page.openGraph?.url).toBe(page.alternates?.canonical);
+        expect(page.openGraph?.description).toBe(page.description);
+        expect(Object.keys(page.alternates?.languages ?? {})).toHaveLength(5);
+      }
+    },
+  );
 });

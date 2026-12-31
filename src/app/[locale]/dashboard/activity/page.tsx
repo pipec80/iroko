@@ -31,6 +31,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ local
   if (error === 'not_authorized' || error === 'no_account') {
     notFound();
   }
+  if (error || !data) throw new Error('Could not load account activity');
 
   return (
     <div className="flex flex-col gap-6">
@@ -45,8 +46,8 @@ export default async function ActivityPage({ params }: { params: Promise<{ local
       </header>
 
       <AuditLogTable
-        initialEntries={data?.entries ?? []}
-        initialCursor={data?.nextCursor ?? null}
+        initialEntries={data.entries}
+        initialCursor={data.nextCursor}
         timezone={timezone}
       />
     </div>

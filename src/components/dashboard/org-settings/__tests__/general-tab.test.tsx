@@ -2,6 +2,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+vi.mock('@/components/providers/query-provider', () => ({
+  useIdentityScope: () => ({ accountId: 'acc-1' }),
+}));
+
 const mocks = vi.hoisted(() => ({
   getOrgLogo: vi.fn(),
   getOrgInfo: vi.fn(),
@@ -76,6 +80,7 @@ describe('GeneralTab logo section', () => {
     const form = formOf(input);
     fireEvent.submit(form);
     await waitFor(() => expect(screen.getByText('Logo actualizado.')).toBeDefined());
+    expect(mocks.updateOrgLogo.mock.calls[0]?.[1].get('accountId')).toBe('acc-1');
     expect(screen.getByAltText('logo')).toBeDefined();
     fireEvent.change(input, {
       target: { files: [new File(['x'], 'invalid.txt', { type: 'text/plain' })] },
@@ -83,6 +88,7 @@ describe('GeneralTab logo section', () => {
     expect((screen.getByAltText('logo') as HTMLImageElement).src).toContain('blob:updated-logo');
     fireEvent.click(screen.getByText('Quitar logo'));
     await waitFor(() => expect(screen.queryByAltText('logo')).toBeNull());
+    expect(mocks.removeOrgLogo).toHaveBeenCalledExactlyOnceWith('acc-1');
     expect(screen.queryByText('Logo actualizado.')).toBeNull();
     fireEvent.change(input, {
       target: { files: [new File(['x'], 'invalid.txt', { type: 'text/plain' })] },

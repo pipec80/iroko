@@ -7,32 +7,14 @@ allowBuilds:
   msw: true
   sharp: false
   unrs-resolver: false
-minimumReleaseAgeExclude:
-  # Exact Next 16.4.1 artifacts are temporarily exempted from the release-age
-  # delay for the upstream critical security fixes; keep this allowlist scoped.
-  - js-yaml@5.2.2
-  - hono@4.13.2 || 4.13.5
-  - '@next/bundle-analyzer@16.4.1'
-  - '@next/env@16.4.1'
-  - '@next/eslint-plugin-next@16.4.1'
-  - '@next/swc-darwin-arm64@16.4.1'
-  - '@next/swc-darwin-x64@16.4.1'
-  - '@next/swc-linux-arm64-gnu@16.4.1'
-  - '@next/swc-linux-arm64-musl@16.4.1'
-  - '@next/swc-linux-x64-gnu@16.4.1'
-  - '@next/swc-linux-x64-musl@16.4.1'
-  - '@next/swc-win32-arm64-msvc@16.4.1'
-  - '@next/swc-win32-x64-msvc@16.4.1'
-  - eslint-config-next@16.4.1
-  - next@16.4.1
-  - minimatch@11.0.6
 overrides:
   archiver: 7.0.1
   unzipper: 0.12.5
   readdir-glob: 3.0.0
   # GHSA-3g3m-2fjr-6pw4 / GHSA-g3hv-75wg-m249; Node24 supports these releases.
   'glob@>=9 <14.0.6': 14.0.6
-  'minimatch@>=7 <11.0.10': 11.0.10
+  # GHSA-p9q2-3w37-w9wr
+  'minimatch@>=7 <11.0.25': 11.0.25
   'cross-spawn@>=7.0.0 <7.1.1': 7.1.1
   'terser@>=5.0.0 <5.51.3': 5.51.3
   'minimatch@3>brace-expansion': 5.0.12

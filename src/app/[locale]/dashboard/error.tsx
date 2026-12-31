@@ -7,10 +7,10 @@ import { useEffect } from 'react';
 
 export default function DashboardError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   const t = useTranslations('Errors');
 
@@ -28,7 +28,7 @@ export default function DashboardError({
         <p className="text-on-surface-variant max-w-sm text-sm">{t('dashboard_description')}</p>
       </div>
       <button
-        onClick={reset}
+        onClick={retry}
         className="bg-primary text-on-primary rounded-xl px-6 py-2.5 text-sm font-bold shadow-md transition-all hover:shadow-lg active:scale-95">
         {t('retry')}
       </button>

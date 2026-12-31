@@ -42,7 +42,7 @@ test('warm account caches and notifications follow account switch and logout/log
       );
     const [a, b] = identities;
     execSqlAsPostgres(
-      `UPDATE public.profiles SET onboarding_completed=true, organization_entry_state='legacy' WHERE id IN ('${a}','${b}'); INSERT INTO public.notifications(user_id,type,title) VALUES ('${a}','info','NOTICE_A_${suffix}'),('${b}','info','NOTICE_B_${suffix}'); INSERT INTO public.api_keys(account_id,name,key_prefix,key_hash,created_by) VALUES ('${a}','CACHE_A_${suffix}','test','hash-a-${suffix}','${a}');`,
+      `UPDATE public.profiles SET onboarding_completed=true, organization_entry_state='legacy', active_account_id=id WHERE id IN ('${a}','${b}'); INSERT INTO public.notifications(user_id,type,title) VALUES ('${a}','info','NOTICE_A_${suffix}'),('${b}','info','NOTICE_B_${suffix}'); INSERT INTO public.api_keys(account_id,name,key_prefix,key_hash,created_by) VALUES ('${a}','CACHE_A_${suffix}','test','hash-a-${suffix}','${a}');`,
     );
     await loginViaUi(page, must(emails[0]), password);
     await page.evaluate(() => {
@@ -51,7 +51,9 @@ test('warm account caches and notifications follow account switch and logout/log
     await page.getByRole('button', { name: /^notificaciones$/i }).click();
     await expect(page.getByText(`NOTICE_A_${suffix}`)).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.locator('a[href="/es/dashboard/org/settings"]').first().click();
+    const settings = page.getByRole('link', { name: 'Ajustes de organización', exact: true });
+    await expect(settings).toBeVisible();
+    await settings.click();
     await page.getByRole('button', { name: /api keys/i }).click();
     await expect(page.getByText(`CACHE_A_${suffix}`)).toBeVisible({
       timeout: localE2eBudget(20_000, 'navigation'),
@@ -66,7 +68,8 @@ test('warm account caches and notifications follow account switch and logout/log
     execSqlAsPostgres(
       `INSERT INTO public.api_keys(account_id,name,key_prefix,key_hash,created_by) VALUES ('${team}','CACHE_B_${suffix}','test','hash-b-${suffix}','${a}');`,
     );
-    await page.locator('a[href="/es/dashboard/org/settings"]').first().click();
+    await expect(settings).toBeVisible();
+    await settings.click();
     await page.getByRole('button', { name: /api keys/i }).click();
     await expect(page.getByText(`CACHE_B_${suffix}`)).toBeVisible({
       timeout: localE2eBudget(20_000, 'navigation'),

@@ -19,6 +19,7 @@ import {
   type OrgLogoActionState,
 } from '@/app/[locale]/dashboard/org/settings/actions-logo';
 import { useFileDrop } from '@/hooks/use-file-drop';
+import { useIdentityScope } from '@/components/providers/query-provider';
 import { storageUrl } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { stripWebsiteScheme } from '@/lib/validation/website';
@@ -54,6 +55,7 @@ async function submitOrgLogo(
 export function GeneralTab() {
   const t = useTranslations('OrgSettings');
   const tSettings = useTranslations('Settings');
+  const accountId = useIdentityScope()?.accountId ?? '';
   const [logoState, logoAction, logoPending] = useActionState<OrgLogoActionState, FormData>(
     async (previous, formData) => {
       try {
@@ -124,25 +126,28 @@ export function GeneralTab() {
 
   useEffect(() => {
     let cancelled = false;
-    void getOrgLogo().then((result) => {
-      if (!cancelled && result.data && !hasLogoMutationCompleted.current) {
-        savedLogoPreview.current = storageUrl(result.data.logoUrl);
-        if (!hasValidLogoSelection.current) setLogoPreview(savedLogoPreview.current);
-      }
-    });
+    if (accountId) {
+      void getOrgLogo(accountId).then((result) => {
+        if (!cancelled && result.data && !hasLogoMutationCompleted.current) {
+          savedLogoPreview.current = storageUrl(result.data.logoUrl);
+          if (!hasValidLogoSelection.current) setLogoPreview(savedLogoPreview.current);
+        }
+      });
+    }
     void getOrgInfo().then((result) => {
       if (!cancelled && result.data) setOrgInfo(result.data);
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [accountId]);
 
   const handleRemove = async () => {
+    if (!accountId) return;
     setRemovePending(true);
     setLocalLogoError(null);
     try {
-      const result = await removeOrgLogo();
+      const result = await removeOrgLogo(accountId);
       if (result.error) {
         setLocalLogoError(result.error);
         return;
@@ -184,6 +189,7 @@ export function GeneralTab() {
             '-m-3 flex flex-col items-center gap-6 rounded-xl border-2 border-dashed border-transparent p-3 transition-colors sm:flex-row',
             isLogoDragging && 'border-primary bg-primary/5',
           )}>
+          <input type="hidden" name="accountId" value={accountId} />
           <div className="bg-muted relative size-16 overflow-hidden rounded-lg ring-2 ring-white">
             {displayedLogoPreview ?
               <Image
@@ -233,7 +239,7 @@ export function GeneralTab() {
               </button>
               <button
                 type="submit"
-                disabled={logoPending || !hasUnsavedFile}
+                disabled={!accountId || logoPending || !hasUnsavedFile}
                 className="rounded-lg px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
                 style={{ background: 'var(--color-cobalt)' }}>
                 {logoPending ? t('general_logo_saving') : t('general_save_btn')}
@@ -242,7 +248,7 @@ export function GeneralTab() {
                 <button
                   type="button"
                   onClick={() => void handleRemove()}
-                  disabled={removePending || logoPending || submissionInFlight}
+                  disabled={!accountId || removePending || logoPending || submissionInFlight}
                   className="rounded-lg border px-4 py-2 text-[13px] font-semibold transition-opacity hover:opacity-80 disabled:opacity-50"
                   style={{ borderColor: 'var(--color-poppy)', color: 'var(--color-poppy)' }}>
                   {t('general_logo_remove_btn')}

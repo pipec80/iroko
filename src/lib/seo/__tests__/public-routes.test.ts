@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  PUBLIC_PATHS,
-  buildRobots,
-  buildSitemap,
-  localizedAlternates,
-  publicPageMetadata,
-} from '../public-routes';
+import { PUBLIC_PATHS, buildRobots, buildSitemap, localizedAlternates } from '../public-routes';
 
 const ORIGIN = 'https://www.example.com';
 const LOCALES = ['en', 'es', 'pt', 'fr'];
@@ -52,7 +46,15 @@ describe('buildRobots', () => {
     const rules = Array.isArray(robots.rules) ? robots.rules[0] : robots.rules;
     expect(rules?.allow).toBe('/');
     expect(rules?.disallow).toEqual(
-      expect.arrayContaining(['/dashboard', '/es/dashboard', '/fr/login', '/api', '/en/auth']),
+      expect.arrayContaining([
+        '/dashboard',
+        '/es/dashboard',
+        '/fr/login',
+        '/api',
+        '/en/auth',
+        '/pt/billing',
+        '/es/sso',
+      ]),
     );
   });
 });
@@ -73,13 +75,5 @@ describe('localizedAlternates', () => {
 
   it('handles the localized home page', () => {
     expect(localizedAlternates('', 'en').canonical).toBe('/en');
-  });
-});
-
-describe('publicPageMetadata', () => {
-  it('resolves the locale from route params', async () => {
-    const generateMetadata = publicPageMetadata('/contact');
-    const metadata = await generateMetadata({ params: Promise.resolve({ locale: 'pt' }) });
-    expect(metadata.alternates?.canonical).toBe('/pt/contact');
   });
 });
