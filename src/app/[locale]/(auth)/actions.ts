@@ -368,6 +368,15 @@ function accountIndependentError(code: string | undefined): AuthActionState | nu
   return code && ACCOUNT_INDEPENDENT_ERRORS.has(code) ? { error: code } : null;
 }
 
+/**
+ * Discards the PKCE cookies Supabase stores before it contacts Auth: only registered
+ * addresses would set them, and the app's links carry a `token_hash` instead.
+ */
+async function emailRequestClient() {
+  const { supabase } = await createStagedClient();
+  return supabase;
+}
+
 async function lookupEmailAuthState(email: string) {
   const { data, error } = await createAdminClient().rpc('email_auth_recipient_state', {
     p_email: email,
@@ -409,7 +418,7 @@ export async function magicLinkAction(
   const recipient = await lookupEmailAuthState(parsed.data.email);
   if (recipient !== 'pending' && recipient !== 'confirmed') return { success: 'magic_link_sent' };
 
-  const supabase = await createClient();
+  const supabase = await emailRequestClient();
   const emailRedirectTo = `${env.SITE_URL}/${locale}/auth/confirm?next=${next}`;
   const { error } =
     recipient === 'pending' ?
@@ -590,7 +599,7 @@ export async function forgotPasswordAction(
   }
 
   const captchaToken = formData.get('captchaToken') as string | undefined;
-  const supabase = await createClient();
+  const supabase = await emailRequestClient();
   const locale = await getLocale();
 
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
@@ -645,7 +654,7 @@ export async function resendConfirmationAction(
   if (!parsed.success) return { error: 'invalid_email' };
   const email = parsed.data;
 
-  const supabase = await createClient();
+  const supabase = await emailRequestClient();
   const locale = await getLocale();
   const invite = invitationReturn(formData.get('next'), locale);
   const next = invite ? encodeURIComponent(invite) : `/${locale}/dashboard`;
