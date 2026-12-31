@@ -88,10 +88,10 @@ test('current password rejects a wrong value and accepts the correct value in lo
     await form.locator('input[name="confirm_password"]').fill(newPassword);
     await form.locator('button[type="submit"]').click();
     // Locator clicks wait for dispatch, not completion of the Server Action.
+    await expect(page.getByText('Contraseña actualizada.')).toBeVisible();
     await expect(form.locator('[role="alert"]')).toHaveCount(0);
     expect(await login(newPassword)).toBe(true);
     expect(await login(oldPassword)).toBe(false);
-    await expect(page.getByText('Contraseña actualizada.')).toBeVisible();
   } finally {
     await independent.dispose();
   }
