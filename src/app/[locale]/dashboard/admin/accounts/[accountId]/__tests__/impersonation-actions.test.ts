@@ -160,6 +160,29 @@ describe('startImpersonation', () => {
     expect((await startImpersonation('bad-id', 'support ticket')).error).toBe('validation_error');
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
+  it.each([
+    ['501 characters', 'a'.repeat(501)],
+    ['only spaces', '     '],
+    ['a number', 12_345],
+    ['an object', { length: 10, trim: 'x' }],
+    ['nothing', undefined],
+  ])('rejects a reason that is %s without opening a row', async (_name, reason) => {
+    expect(await startImpersonation(TARGET, reason as never)).toEqual({
+      error: 'validation_error',
+    });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it('sends a trimmed reason of up to 500 characters', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'mfa_required' } });
+    const reason = 'a'.repeat(500);
+
+    await startImpersonation(TARGET, `  ${reason}  `);
+
+    expect(mocks.rpc).toHaveBeenCalledWith('begin_impersonation_session', {
+      p_target_user_id: TARGET,
+      p_reason: reason,
+    });
+  });
   it('keeps database text in the log only', async () => {
     const message = 'duplicate key value violates unique constraint "accounts_private_idx"';
     mocks.rpc.mockResolvedValue({ data: null, error: { code: '23505', message } });

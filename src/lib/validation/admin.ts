@@ -55,6 +55,16 @@ export const platformAlertSchema = z.object({
 
 export type PlatformAlertInput = z.input<typeof platformAlertSchema>;
 
+export const IMPERSONATION_REASON_MIN_LENGTH = 3;
+export const IMPERSONATION_REASON_MAX_LENGTH = 500;
+
+/** Input for `startImpersonation` — the reason stored in the session record. */
+export const impersonationReasonSchema = z
+  .string()
+  .trim()
+  .min(IMPERSONATION_REASON_MIN_LENGTH)
+  .max(IMPERSONATION_REASON_MAX_LENGTH);
+
 export const ANNOUNCEMENT_TYPES = ['info', 'success', 'warning', 'error'] as const;
 
 /** Input for `publishAnnouncement` — matches the announcements_type_check constraint. */

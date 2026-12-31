@@ -146,7 +146,7 @@
     "magic_link_check_email": "Confira seu e-mail",
     "reset_link_sent": "Se pudermos enviar um link para redefinir sua senha, ele chegará por e-mail.",
     "confirmation_code_resend_requested": "Se pudermos reenviar um código, ele chegará por e-mail. Aguarde um momento antes de solicitar outro.",
-    "confirmation_resent": "E-mail de confirmação reenviado.",
+    "confirmation_resent": "Se a sua conta estiver aguardando confirmação, você receberá um e-mail.",
     "email_otp_continue": "Continuar",
     "email_otp_use_password": "Entrar com senha",
     "email_otp_send": "Enviar e-mail de acesso",

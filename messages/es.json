@@ -146,7 +146,7 @@
     "magic_link_check_email": "Revisa tu correo",
     "reset_link_sent": "Si podemos enviarte un enlace para restablecer tu contraseña, llegará a tu correo.",
     "confirmation_code_resend_requested": "Si podemos reenviarte un código, llegará a tu correo. Espera un momento antes de volver a solicitarlo.",
-    "confirmation_resent": "Correo de confirmación reenviado.",
+    "confirmation_resent": "Si tu cuenta está pendiente de confirmar, te llegará un correo.",
     "email_otp_continue": "Continuar",
     "email_otp_use_password": "Ingresar con contraseña",
     "email_otp_send": "Enviar correo de acceso",

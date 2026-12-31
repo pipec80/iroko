@@ -146,7 +146,7 @@
     "magic_link_check_email": "Check your inbox",
     "reset_link_sent": "If we can send you a password reset link, it will arrive by email.",
     "confirmation_code_resend_requested": "If we can resend a code, it will arrive by email. Wait a moment before requesting it again.",
-    "confirmation_resent": "Confirmation email resent.",
+    "confirmation_resent": "If your account is awaiting confirmation, you'll receive an email.",
     "email_otp_continue": "Continue",
     "email_otp_use_password": "Sign in with password",
     "email_otp_send": "Send sign-in email",

@@ -15,11 +15,13 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  IMPERSONATION_REASON_MAX_LENGTH,
+  IMPERSONATION_REASON_MIN_LENGTH,
+} from '@/lib/validation/admin';
 
 import { startImpersonation } from './impersonation-actions';
 import { useDocumentDraftTransition } from '@/components/providers/document-draft-provider';
-
-const MIN_REASON_LENGTH = 3;
 
 const ERROR_KEYS: Record<string, string> = {
   cannot_impersonate_self: 'error_cannot_impersonate_self',
@@ -78,6 +80,7 @@ export function ImpersonateButton({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder={t('reason_placeholder')}
+            maxLength={IMPERSONATION_REASON_MAX_LENGTH}
           />
         </div>
         {error && (
@@ -93,7 +96,7 @@ export function ImpersonateButton({
           </Button>
           <Button
             onClick={handleConfirm}
-            disabled={isPending || reason.trim().length < MIN_REASON_LENGTH}>
+            disabled={isPending || reason.trim().length < IMPERSONATION_REASON_MIN_LENGTH}>
             {t('confirm_button')}
           </Button>
         </DialogFooter>
