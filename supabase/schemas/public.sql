@@ -2400,6 +2400,11 @@ ALTER TABLE "public"."auth_recovery_codes" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "public"."documents" ENABLE ROW LEVEL SECURITY;
 
+CREATE POLICY require_session_assurance ON public.documents
+  AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT private.session_meets_mfa()))
+  WITH CHECK ((SELECT private.session_meets_mfa()));
+
 
 ALTER TABLE "public"."invitations" ENABLE ROW LEVEL SECURITY;
 
@@ -2422,8 +2427,18 @@ CREATE POLICY "owners_can_delete_projects" ON "public"."projects" FOR DELETE TO 
 
 ALTER TABLE "public"."profiles" ENABLE ROW LEVEL SECURITY;
 
+CREATE POLICY require_session_assurance ON public.profiles
+  AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT private.session_meets_mfa()))
+  WITH CHECK ((SELECT private.session_meets_mfa()));
+
 
 ALTER TABLE "public"."projects" ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY require_session_assurance ON public.projects
+  AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT private.session_meets_mfa()))
+  WITH CHECK ((SELECT private.session_meets_mfa()));
 
 
 GRANT USAGE ON SCHEMA "public" TO "postgres";
@@ -3327,6 +3342,21 @@ COMMENT ON COLUMN public.webhook_deliveries.delivered_at IS
 
 -- Columnas genéricas faltantes en las tablas del vertical de ejemplo "robot"
 -- (F1, ya tenían comentarios de negocio en sus columnas específicas).
+CREATE POLICY require_session_assurance ON public.robot_contacts
+  AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT private.session_meets_mfa()))
+  WITH CHECK ((SELECT private.session_meets_mfa()));
+
+CREATE POLICY require_session_assurance ON public.robot_memories
+  AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT private.session_meets_mfa()))
+  WITH CHECK ((SELECT private.session_meets_mfa()));
+
+CREATE POLICY require_session_assurance ON public.robot_routines
+  AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT private.session_meets_mfa()))
+  WITH CHECK ((SELECT private.session_meets_mfa()));
+
 COMMENT ON COLUMN public.robot_routines.id IS
   'Clave primaria UUID generada automáticamente.';
 COMMENT ON COLUMN public.robot_routines.account_id IS

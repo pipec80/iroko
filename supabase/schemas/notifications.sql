@@ -51,6 +51,11 @@ CREATE INDEX IF NOT EXISTS idx_notifications_user_unread
 
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 
+CREATE POLICY require_session_assurance ON public.notifications
+  AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT private.session_meets_mfa()))
+  WITH CHECK ((SELECT private.session_meets_mfa()));
+
 -- Solo el propio usuario puede leer sus notificaciones
 CREATE POLICY "notifications_select_own"
   ON public.notifications
