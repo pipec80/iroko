@@ -30,7 +30,10 @@ export function failureClass(output) {
     ['SYMLINK_OUTSIDE_ROOT', /symlink.*outside|outside.*root|outside.*filesystem/i],
     ['NETWORK_GUARD', /Plan0124 blocked network or child execution/],
     ['MODULE_RESOLUTION', /Module not found|Cannot find module/],
-    ['ENV_VALIDATION', /Invalid environment variables|environment validation/i],
+    [
+      'ENV_VALIDATION',
+      /Invalid environment variables|Configuración incompleta|environment validation/i,
+    ],
     ['TURBOPACK_PANIC', /Turbopack.*(?:panic|error)|FATAL.*Turbopack/i],
     ['PERMISSION', /EPERM|EACCES/],
     ['TYPECHECK', /Type error:|Failed to compile/],
@@ -873,7 +876,7 @@ export function createOwnedServerDiagnostics() {
         ['compiled-instrumentation', /Compiled[^\r\n]*instrumentation/i],
         [
           'environment-error',
-          /Invalid environment variables|environment validation|Missing required environment variables/i,
+          /Invalid environment variables|Configuración incompleta|environment validation|Missing required environment variables/i,
         ],
         ['module-error', /Module not found|Cannot find module|Can't resolve/i],
         ['compile-error', /Failed to compile|Compilation failed|Syntax error/i],

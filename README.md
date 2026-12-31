@@ -54,12 +54,13 @@ una instalación comercial ni todos los proveedores.
 # 1. Instalar dependencias
 pnpm install
 
-# 2. Copiar variables de entorno (PowerShell)
-Copy-Item .env.example .env.local
-# Editar .env.local con tus credenciales de Supabase local
-
-# 3. Levantar Supabase local (requiere Docker)
+# 2. Levantar Supabase local (requiere Docker); al final muestra sus claves
 pnpm supa:start
+
+# 3. Copiar variables de entorno (PowerShell) y llenar solo las líneas sin
+#    comentar: el resto es voluntario
+Copy-Item .env.example .env.local
+pnpm setup:check
 
 # 4. Arrancar dev server
 pnpm dev
@@ -72,6 +73,8 @@ Abre http://localhost:3000 — el dashboard de Supabase Studio está en http://l
 Usa `.env.example` como plantilla y `src/env.ts` como inventario validado y
 fuente de verdad. No dupliques aquí una lista que pueda quedar desactualizada.
 Las credenciales locales, Cloud y de proveedores nunca se versionan.
+[Servicios externos](docs/architecture/external-services.md) explica qué pasa con
+lo que dejes apagado.
 
 ## Scripts
 

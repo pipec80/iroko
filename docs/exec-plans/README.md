@@ -1,5 +1,8 @@
 # Execution Plan Lifecycle
 
+[Servicios voluntarios y avisos de configuración (IRO-55)](active/2026-12-31-servicios-voluntarios.md).
+En curso desde el 31 de diciembre.
+
 [Iroko funciona fuera de Vercel (IRO-26)](completed/2026-12-31-fuera-de-vercel.md).
 Implementado y comprobado en local el 31 de diciembre; aceptación en Vercel pendiente.
 
