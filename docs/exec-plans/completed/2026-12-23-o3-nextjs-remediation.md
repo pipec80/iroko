@@ -1,5 +1,21 @@
 # O3 · Perfeccionamiento de Next.js
 
+## Cierre formal · 2026-12-30
+
+El propietario aceptó O3 sobre `cf90eb49d629db8ee85fa12e94c0328719301119`. El
+[PR #347](https://github.com/pipec80/iroko/pull/347) se integró mediante squash en
+`main` como [84de8ba](https://github.com/pipec80/iroko/commit/84de8ba88f7a169805dc5fc01c2ca54cc315b480).
+El árbol Git del squash coincide con el candidato aceptado. Pasaron CI,
+Documentation y CodeQL sobre el candidato y sobre el squash. La regresión focal
+de Preview corresponde al SHA aceptado.
+
+El corte final es 153/226 (67,70 %). La
+[matriz original](https://drive.google.com/open?id=1263hp8o7qZS07YcneTHCuqxMcytqmD-i)
+conserva los 28 frentes, los 113 criterios aplicables, los siete N/A y los 45 IDs.
+Storage privado en Preview, portabilidad y las decisiones de política de
+observabilidad conservan las disposiciones registradas. Dependabot confirmó
+el aviso de `minimatch` corregido en `main`.
+
 **Estado.** Ejecución local autorizada. Base `ac31db992f6d9286d3ea7591abe5251ae28f28d0`, rama `codex/o3-nextjs`. O2 se formalizó con el PR #341. Los pasos de integración externa siguen las autorizaciones de AGENTS.md.
 
 ## Alcance y fuentes

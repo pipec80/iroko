@@ -2,43 +2,21 @@
 
 ## O3 · Perfeccionamiento de Next.js — 2026-12-23
 
-O3 está en ejecución en `codex/o3-nextjs`. El último candidato integrado
-verificado es `8de4037`, con CI y regresión focal en Preview registrados en el
-[PR borrador #347](https://github.com/pipec80/iroko/pull/347). El árbol local
-contiene ajustes posteriores. El plan activo conserva los 45 IDs, las pruebas
-por sublote y los criterios pendientes.
-[Plan de ejecución O3](exec-plans/active/2026-12-23-o3-nextjs-remediation.md)
+O3 está **aceptado e integrado**. El propietario aceptó `cf90eb4` el 30 de
+diciembre y el [PR #347](https://github.com/pipec80/iroko/pull/347) se integró
+en `main` como `84de8ba` mediante squash. Ambos commits tienen el mismo árbol.
+CI, Documentation y CodeQL pasaron en `main`.
 
-La [reconciliación tecnológica](exec-plans/active/2026-12-23-o3-nextjs-remediation.md#reconciliación-tecnológica-del-candidato) cruza los 28 frentes, los 113 criterios aplicables, los siete N/A y los 45 trabajos con la evidencia del árbol local y de los Preview por sublote. La prioridad pendiente es la baseline L11 de acceso a datos, RSC, caché y rendimiento, seguida de la revisión por consumidor. Las pruebas funcionales conservan su alcance de regresión. L14 permanece opcional bajo DevOps.
+El corte final registró **153/226 (67,70 %)**. La
+[matriz original](https://drive.google.com/open?id=1263hp8o7qZS07YcneTHCuqxMcytqmD-i)
+conserva los 28 frentes, 113 criterios aplicables, siete N/A y 45 IDs. L03 cerró
+la validación local de Auth y Administración. L11 completó la muestra local
+de caché, streaming, interacción e imágenes. El parche de `minimatch` quedó
+verificado y Dependabot cerró el aviso.
 
-El corte actual registra 153/226 (67,70 %) y la disposición individual de los 70 criterios que estaban abiertos en el corte de entrada. La inspección de las Server Actions acreditó DS12. L03 corrigió cuatro lecturas y dos altas de Configuración que podían ejecutarse bajo una cuenta distinta a la del panel. L11 completó su baseline local representativa de caché, streaming, interacción y carga raster en Chrome. Conserva las mediciones de Preview en su propio entorno. La [matriz original](https://drive.google.com/open?id=1263hp8o7qZS07YcneTHCuqxMcytqmD-i) recibió el corte de `8de4037`. El corte posterior registra las decisiones de tooling y observabilidad y la corrección de `minimatch`, sujetas a la validación del nuevo candidato integrado.
-
-La verificación posterior de L11 confirmó que Auth, público y Dashboard muestran el fallback localizado y recuperan el segmento con el mecanismo `retry` de Next 16.5.3. En L03 se revisaron los consumidores de Cuenta y Equipo y se corrigió la validación del nombre de sesión antes de procesarlo. La revisión de Cuentas de administración corrigió en local un fallo de primera carga que se mostraba como una lista vacía. Se conservan el vacío válido y los 404 por falta de autorización o MFA. El cambio es posterior al candidato de Preview.
-
-En L03 también se corrigió el borrado del teléfono en el stack local, conservando las actualizaciones parciales de idioma y avatar. Las pruebas locales de Equipo cubren el cambio de rol, la transferencia de propiedad y la revocación de invitaciones. La migración de teléfono está aplicada en Supabase compartido y la corrección está desplegada en Preview. Chrome confirmó en Preview el guardado de un teléfono sintético, la persistencia tras recargar, el borrado y el campo vacío tras una segunda recarga. Una consulta final de sólo lectura confirmó NULL en Supabase.
-
-La revisión posterior de Organización corrigió en local el alcance de cuenta del logo. Leer, guardar o quitar exige que la cuenta visible coincida con la cuenta activa del servidor. El Route Handler del worker de webhooks también limita el cuerpo a 4.096 bytes antes de parsear el JSON. Ambos cambios quedan pendientes de la regresión del candidato integrado.
-
-| Área                     | Avance verificado                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Next.js y calidad        | Typegen detecta los contratos de ruta inválidos, Playwright rechaza la reutilización accidental del puerto y el analizador nativo generó el grafo de Dashboard. El build local actualizado generó 134/134 páginas.                                                                                                                                                                                                                                                             |
-| Sesión y acceso          | La recuperación reintenta sólo la renovación de la sesión cuando el cambio de cuenta ya se guardó. Google y el código de correo conservan el destino protegido del mismo idioma en pruebas. Chrome y Mailpit confirmaron que los dos enlaces de cambio de correo conservan el idioma y que el nuevo correo permite iniciar sesión. La suplantación vencida usa el flujo de limpieza y el inicio aborta antes del cambio de identidad si la cookie de retorno excede el límite. |
-| Base de datos y webhooks | pgTAP verificó privilegios de funciones, aislamiento de API keys y webhooks, y pérdida de rol en la sesión. Los webhooks conservan la entrega del secreto si falla la analítica, devuelven códigos de error estables y limitan el cuerpo entrante antes de entregarlo al proveedor.                                                                                                                                                                                            |
-| Interfaz y SEO           | Alta y Contacto enfocan el campo inválido y conservan el borrador en Chrome local. Contacto reserva cuota antes de enviar correo y avisa cuando se agota. Miembros y Actividad muestran fallos de lectura recuperables. Se comprobaron el fallback global en cuatro idiomas, 28 URLs públicas con metadata localizada y `noindex` en rutas privadas representativas.                                                                                                           |
-| Realtime y telemetría    | Las pruebas de notificaciones cubren deduplicación, estado leído y reconciliación al reconectar. Chrome confirmó que la revocación individual y múltiple cierran Realtime y devuelven al login sólo las sesiones revocadas. Las cachés y los avisos siguen a la identidad activa. Sentry limita los orígenes de trazas y limpia parámetros y fragmentos de las URLs de eventos de error.                                                                                       |
-| Dependencias y Git       | La consulta autenticada devolvió cero alertas abiertas de Dependabot. Se retiraron excepciones históricas de pnpm y el lockfile quedó igual. GitHub devolvió `main` y `staging` con el mismo contenido.                                                                                                                                                                                                                                                                        |
-
-El checkpoint anterior pasó **2.227 pruebas** en 192 archivos, con una omitida y **91,38 %** de cobertura de sentencias. La corrida local más reciente pasó 2.240 pruebas, omitió una y detectó un mock de traducciones incompleto. El fixture corregido pasó la revalidación focal. La cobertura completa del delta integrado sigue pendiente.
-El plan
-registra 49 aserciones pgTAP en tres archivos, con rollback, y las pruebas en
-Chrome de sesión, logout, Alta y Contacto.
-
-1. **Contacto (DS-C).** Verificado en Preview con su migración aplicada al Supabase compartido. La RPC rechazó la cuarta solicitud por IP y la vigesimoprimera global en una prueba con rollback. Pasaron 42 pruebas dirigidas. Un envío real de QA creó una reserva cuya IP coincidió con la salida pública de la máquina durante la prueba. Vercel registró el POST exitoso y Gmail recibió el mensaje.
-2. **Acceso y Realtime.** SDK-11 pasó en Chrome local y en Preview. Ambas revocaciones cerraron los sockets afectados y devolvieron esas sesiones al login. En Cloud se aplicó la migración de SDK-11 al Supabase compartido. En Preview pasaron el acceso básico por código de Titan, las dos confirmaciones del cambio de correo en portugués y el acceso con el alias nuevo. El propietario completó el alta con CAPTCHA hasta la pantalla de confirmación. DS-E quedó desplegado en Preview. Chrome verificó el retorno directo a Conta → Segurança en portugués después de Google con MFA y después de un código nuevo de Titan. En Preview, el alias B aceptó la invitación desde la organización existente del alias A. Chrome verificó el cambio entre ambas organizaciones en los dos sentidos y la persistencia de cada selección al recargar. En Supabase se confirmó el registro de la migración de Storage. Chrome verificó que el avatar de QA se carga desde Storage después de guardar y recargar Perfil. Siguen pendientes la medición de la cookie con una sesión administrativa y el acceso real a Storage privado. La organización de B carece de objetos en el bucket privado y A carece de membresía en ella.
-3. **Rendimiento y dependencias.** La medición autenticada de L11 verificó que compartir `get_my_accounts` durante la renderización redujo las llamadas HTTP a Supabase de 5 a 3 en Dashboard y de 7 a 6 en Miembros. El RSC medido se mantuvo igual. Quedan las lecturas de Auth y perfil, los DTO y la medición ampliada de navegación, imágenes y caché. Revisar la alineación de tipos Node y el uso de Webpack antes de cambiar dependencias.
-4. **Integración.** El candidato de Preview verificó el cambio de organización con recarga, el rechazo de un envío desfasado del logo, el ciclo de creación y revocación de una clave QA, la restricción de webhooks en Free y las cabeceras HTTP, incluidos los estados 200 y 429 de la API. El build confirmó SSR dinámico para las páginas y prerender estático para robots y sitemap. Queda GitHub Actions para la revisión integrada. La aceptación integral de API keys, webhooks salientes y capacidades por plan corresponde a la regresión posterior a O3.
-
-[Verificaciones pendientes por ID](exec-plans/active/2026-12-23-o3-nextjs-remediation.md#verificaciones-y-decisiones-pendientes)
+El [plan de ejecución cerrado](exec-plans/completed/2026-12-23-o3-nextjs-remediation.md)
+conserva la evidencia por candidato, entorno y criterio. Storage privado en
+Preview conserva su disposición diferida al trabajo de Storage.
 
 ## Mercado Pago — 2026-12-22
 
