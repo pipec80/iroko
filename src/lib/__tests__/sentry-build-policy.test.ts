@@ -66,6 +66,21 @@ describe('Sentry build authorization', () => {
       }),
     ).toBe(false);
   });
+  it('trusts only the configured Vercel project', () => {
+    const vercel = {
+      uploadSourceMaps: 'true',
+      ci: 'true',
+      tokenPresent: true,
+      localValidation: false,
+      vercel: '1',
+      vercelEnv: 'production',
+      trustedVercelProjectId: 'prj_buyer',
+    };
+    expect(isSentryUploadAuthorized({ ...vercel, vercelProjectId: 'prj_buyer' })).toBe(true);
+    expect(
+      isSentryUploadAuthorized({ ...vercel, vercelProjectId: 'prj_gEe5cFBOgMxmCCNisaRzZW2xZBiL' }),
+    ).toBe(false);
+  });
   it('cannot override a GitHub PR with Vercel markers', () => {
     expect(
       isSentryUploadAuthorized({

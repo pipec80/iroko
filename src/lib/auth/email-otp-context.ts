@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { env } from '@/env';
 import { routing } from '@/i18n/routing-config';
+import { isHttpsOrigin } from '@/lib/config/site-origin';
 
 const TTL_SECONDS = 3600;
 type Surface = 'login' | 'signup';
@@ -50,7 +51,7 @@ export async function writeEmailOtpContext(
   store.set(cookieName(surface), `${body}.${signature}`, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: new URL(env.SITE_URL).protocol === 'https:',
+    secure: isHttpsOrigin(env.SITE_URL),
     path: '/',
     maxAge: TTL_SECONDS,
   });

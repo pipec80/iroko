@@ -1,6 +1,7 @@
 import { createEnv } from '@t3-oss/env-nextjs';
 import { z } from 'zod';
 import { appConfig } from '@/config/app.config';
+import { DEFAULT_POSTHOG_HOST } from '@/lib/analytics/posthog-hosts';
 import { isMockBillingOptedIn } from '@/lib/billing/mock-policy';
 import { missingIntegrationRequirements } from '@/lib/config/integration-requirements';
 import { LOCAL_SITE_ORIGIN, isSiteOrigin, parseSiteOrigin } from '@/lib/config/site-origin';
@@ -26,6 +27,15 @@ export const env = createEnv({
         message: 'SITE_URL must be an absolute HTTP(S) origin without path, query or credentials.',
       })
       .transform(parseSiteOrigin),
+    HSTS_PRELOAD: z.enum(['true', 'false']).default('false'),
+    TRUSTED_CLIENT_IP_HEADER: z
+      .string()
+      .toLowerCase()
+      .regex(/^[a-z0-9-]+$/)
+      .refine((header) => !['x-forwarded-for', 'forwarded'].includes(header), {
+        message: 'Use a header with a single IP that your proxy always overwrites.',
+      })
+      .optional(),
     SUPABASE_SECRET_KEY: z.string().min(1),
     IMPERSONATION_COOKIE_SECRET: z.string().regex(/^[0-9a-f]{64}$/i),
     SENTRY_AUTH_TOKEN: z.string().min(1).optional(),
@@ -103,9 +113,14 @@ export const env = createEnv({
     // Injected automatically by Vercel — never set manually. Absent outside Vercel.
     VERCEL_ENV: z.enum(['production', 'preview', 'development']).optional(),
     VERCEL_GIT_COMMIT_SHA: z.string().optional(),
-    // Server-side posthog-node client. The real ingest host — never the
-    // same-origin `/ingest` proxy path, which only exists inside a request.
-    POSTHOG_HOST: z.string().url().default('https://us.i.posthog.com'),
+    // Real ingest host for posthog-node and, at build time, for the `/ingest`
+    // rewrites in next.config.ts.
+    POSTHOG_HOST: z.string().url().default(DEFAULT_POSTHOG_HOST),
+    // Read by next.config.ts at build time; defaults live there.
+    SENTRY_ORG: z.string().optional(),
+    SENTRY_PROJECT: z.string().optional(),
+    SENTRY_UPLOAD_GITHUB_REPOSITORY: z.string().optional(),
+    SENTRY_UPLOAD_VERCEL_PROJECT_ID: z.string().optional(),
   },
   client: {
     NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
@@ -127,7 +142,11 @@ export const env = createEnv({
     // Same-origin reverse proxy path (see next.config.ts rewrites) — never
     // the raw PostHog host, so events aren't blocked by tracker blockers.
     NEXT_PUBLIC_POSTHOG_HOST: z.string().default('/ingest'),
-    // O2T-07: runs outside Vercel (`local`) send no browser analytics unless
+    // Derived from POSTHOG_HOST by next.config.ts; never set manually.
+    NEXT_PUBLIC_POSTHOG_UI_HOST: z.string().url().optional(),
+    // Deployment environment outside Vercel. Unset runs count as `local`.
+    NEXT_PUBLIC_APP_ENV: z.enum(['production', 'preview']).optional(),
+    // O2T-07: `local` runs send no browser analytics unless
     // opted in. Only CI E2E sets it; Playwright intercepts its /ingest traffic.
     NEXT_PUBLIC_ANALYTICS_LOCAL_CAPTURE: z.enum(['true', 'false']).optional(),
   },
@@ -135,6 +154,8 @@ export const env = createEnv({
     NODE_ENV: process.env.NODE_ENV,
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'info',
     SITE_URL: process.env.SITE_URL,
+    HSTS_PRELOAD: process.env.HSTS_PRELOAD,
+    TRUSTED_CLIENT_IP_HEADER: process.env.TRUSTED_CLIENT_IP_HEADER,
     SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
     IMPERSONATION_COOKIE_SECRET: process.env.IMPERSONATION_COOKIE_SECRET,
     SENTRY_AUTH_TOKEN: process.env.SENTRY_AUTH_TOKEN,
@@ -161,7 +182,11 @@ export const env = createEnv({
     WEBHOOK_WORKER_SECRET: process.env.WEBHOOK_WORKER_SECRET,
     VERCEL_ENV: process.env.VERCEL_ENV,
     VERCEL_GIT_COMMIT_SHA: process.env.VERCEL_GIT_COMMIT_SHA,
-    POSTHOG_HOST: process.env.POSTHOG_HOST ?? 'https://us.i.posthog.com',
+    POSTHOG_HOST: process.env.POSTHOG_HOST ?? DEFAULT_POSTHOG_HOST,
+    SENTRY_ORG: process.env.SENTRY_ORG,
+    SENTRY_PROJECT: process.env.SENTRY_PROJECT,
+    SENTRY_UPLOAD_GITHUB_REPOSITORY: process.env.SENTRY_UPLOAD_GITHUB_REPOSITORY,
+    SENTRY_UPLOAD_VERCEL_PROJECT_ID: process.env.SENTRY_UPLOAD_VERCEL_PROJECT_ID,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_AUTH_SAML_ENABLED: process.env.NEXT_PUBLIC_AUTH_SAML_ENABLED,
     NEXT_PUBLIC_AUTH_PASSKEYS_ENABLED: process.env.NEXT_PUBLIC_AUTH_PASSKEYS_ENABLED,
@@ -174,6 +199,8 @@ export const env = createEnv({
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
     NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN,
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST ?? '/ingest',
+    NEXT_PUBLIC_POSTHOG_UI_HOST: process.env.NEXT_PUBLIC_POSTHOG_UI_HOST,
+    NEXT_PUBLIC_APP_ENV: process.env.NEXT_PUBLIC_APP_ENV,
     NEXT_PUBLIC_ANALYTICS_LOCAL_CAPTURE: process.env.NEXT_PUBLIC_ANALYTICS_LOCAL_CAPTURE,
   },
 });

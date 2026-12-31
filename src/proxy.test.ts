@@ -29,14 +29,16 @@ vi.mock('@/i18n/routing', () => ({
   routing: { locales: ['en', 'es'], defaultLocale: 'es' },
 }));
 
-vi.mock('@/env', () => ({
-  env: {
+const { proxyEnv } = vi.hoisted(() => ({
+  proxyEnv: {
     NODE_ENV: 'test',
     SITE_URL: 'https://www.example.com',
+    HSTS_PRELOAD: 'false',
     NEXT_PUBLIC_SUPABASE_URL: 'http://localhost:54321',
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'test-anon-key',
   },
 }));
+vi.mock('@/env', () => ({ env: proxyEnv }));
 
 vi.mock('@/config/app.config', () => ({
   appConfig: { features: { onboarding: true } },
@@ -45,7 +47,7 @@ vi.mock('@/config/app.config', () => ({
 import { buildCspHeader as buildPolicy, config, isCanonicalHost, proxy } from './proxy';
 
 function buildCspHeader(isDev: boolean, isPreview: boolean, supabaseUrl: string) {
-  return buildPolicy({ nonce: 'fixture-nonce', isDev, isPreview, supabaseUrl });
+  return buildPolicy({ nonce: 'fixture-nonce', isDev, isPreview, httpsSite: true, supabaseUrl });
 }
 
 function makeRequest(path: string): NextRequest {
@@ -87,6 +89,7 @@ describe('buildCspHeader', () => {
     nonce: 'fixture-nonce',
     isDev: false,
     isPreview: false,
+    httpsSite: true,
     supabaseUrl: CLOUD_SUPABASE_URL,
   };
   it('removes inline/eval script execution while retaining the style exception', () => {
@@ -127,10 +130,10 @@ describe('buildCspHeader', () => {
       }),
     ).not.toContain('report-uri');
   });
-  it('keeps local HTTP navigation and prefetch on loopback during local validation', () => {
-    expect(
-      buildPolicy({ ...options, supabaseUrl: LOCAL_SUPABASE_URL, localValidation: true }),
-    ).not.toContain('upgrade-insecure-requests');
+  it('upgrades requests only when the site itself is served over HTTPS', () => {
+    expect(buildPolicy({ ...options, httpsSite: false })).not.toContain(
+      'upgrade-insecure-requests',
+    );
     expect(buildPolicy(options)).toContain('upgrade-insecure-requests');
   });
   it('should NOT allow vercel.live in production (isPreview=false)', () => {
@@ -316,6 +319,34 @@ describe('proxy', () => {
     const response = await proxy(request);
 
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+  });
+
+  it.each([
+    ['https://www.example.com', true],
+    ['http://intranet.example', false],
+  ])('derives the upgrade directive from SITE_URL %s', async (siteUrl, upgrades) => {
+    proxyEnv.SITE_URL = siteUrl;
+    try {
+      const response = await proxy(makeRequest('/api/missing'));
+      expect(
+        response.headers.get('Content-Security-Policy')?.includes('upgrade-insecure-requests'),
+      ).toBe(upgrades);
+    } finally {
+      proxyEnv.SITE_URL = 'https://www.example.com';
+    }
+  });
+
+  it.each([
+    ['false', 'max-age=63072000; includeSubDomains'],
+    ['true', 'max-age=63072000; includeSubDomains; preload'],
+  ])('sends HSTS with HSTS_PRELOAD=%s', async (preload, expected) => {
+    proxyEnv.HSTS_PRELOAD = preload;
+    try {
+      const response = await proxy(makeRequest('/api/missing'));
+      expect(response.headers.get('Strict-Transport-Security')).toBe(expected);
+    } finally {
+      proxyEnv.HSTS_PRELOAD = 'false';
+    }
   });
 
   it('keeps the canonical SITE_URL host indexable', async () => {

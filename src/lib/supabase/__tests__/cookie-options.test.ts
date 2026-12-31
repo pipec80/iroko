@@ -15,21 +15,32 @@ const CLIENT_SITES = [
 describe('supabaseCookieOptions (Lote 4)', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     vi.resetModules();
   });
 
-  it('should mark the session cookie Secure on a Vercel deployment', async () => {
-    vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', 'production');
-    const { supabaseCookieOptions } = await import('../cookie-options');
-
-    expect(supabaseCookieOptions.secure).toBe(true);
-  });
-
-  it('should omit Secure on local http runs so the browser keeps the cookie', async () => {
+  it.each([
+    ['https://www.example.com', true],
+    ['http://localhost:3000', false],
+    [undefined, false],
+  ])('should follow the SITE_URL scheme on the server: %s', async (siteUrl, secure) => {
+    vi.stubEnv('SITE_URL', siteUrl);
     vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', undefined);
     const { supabaseCookieOptions } = await import('../cookie-options');
 
-    expect(supabaseCookieOptions.secure).toBe(false);
+    expect(supabaseCookieOptions.secure).toBe(secure);
+  });
+
+  it.each([
+    ['https:', true],
+    ['http:', false],
+  ])('should follow the page scheme in the browser: %s', async (protocol, secure) => {
+    // SITE_URL is server-only, so the browser bundle never sees it.
+    vi.stubEnv('SITE_URL', undefined);
+    vi.stubGlobal('window', { location: { protocol } });
+    const { supabaseCookieOptions } = await import('../cookie-options');
+
+    expect(supabaseCookieOptions.secure).toBe(secure);
   });
 
   it('should be passed by every SSR client that writes session cookies', () => {

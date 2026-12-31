@@ -1,12 +1,14 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { createClient, signOut, logError } = vi.hoisted(() => ({
+const { createClient, env, signOut, logError } = vi.hoisted(() => ({
+  env: { SITE_URL: 'http://localhost:3000' },
   createClient: vi.fn(),
   signOut: vi.fn(),
   logError: vi.fn(),
 }));
 
+vi.mock('@/env', () => ({ env }));
 vi.mock('@/lib/supabase/server', () => ({ createClient }));
 vi.mock('@/lib/logger', () => ({ logger: { error: logError } }));
 
@@ -27,6 +29,8 @@ function logoutRequest(requestOrigin?: string, next?: string): NextRequest {
 
 describe('logout route', () => {
   beforeEach(() => {
+    env.SITE_URL = origin;
+    createClient.mockClear();
     createClient.mockResolvedValue({ auth: { signOut } });
     signOut.mockResolvedValue({ error: null });
   });
@@ -37,6 +41,16 @@ describe('logout route', () => {
     expect(response.status).toBe(403);
     expect(createClient).not.toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('accepts the public origin behind a proxy and rejects the internal one', async () => {
+    env.SITE_URL = 'https://www.example.com';
+
+    const accepted = await POST(logoutRequest('https://www.example.com'), context);
+    expect(accepted.status).toBe(303);
+    expect(accepted.headers.get('location')).toBe('https://www.example.com/es/login');
+
+    expect((await POST(logoutRequest(origin), context)).status).toBe(403);
   });
 
   it('signs out and preserves a valid same-locale invitation', async () => {

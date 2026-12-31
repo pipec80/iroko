@@ -3,6 +3,7 @@ import withBundleAnalyzer from '@next/bundle-analyzer';
 import { withSentryConfig } from '@sentry/nextjs/config';
 import createNextIntlPlugin from 'next-intl/plugin';
 
+import { DEFAULT_POSTHOG_HOST, posthogHosts } from './src/lib/analytics/posthog-hosts';
 import { isLocalValidation } from './src/lib/local-validation';
 import { isSentryUploadAuthorized } from './src/lib/sentry-build-policy';
 
@@ -27,17 +28,19 @@ const sentryUploadAuthorized = isSentryUploadAuthorized({
   vercel: process.env.VERCEL,
   vercelEnv: process.env.VERCEL_ENV,
   vercelProjectId: process.env.VERCEL_PROJECT_ID,
+  trustedGithubRepository: process.env.SENTRY_UPLOAD_GITHUB_REPOSITORY,
+  trustedVercelProjectId: process.env.SENTRY_UPLOAD_VERCEL_PROJECT_ID,
 });
+const posthog = posthogHosts(process.env.POSTHOG_HOST ?? DEFAULT_POSTHOG_HOST);
 
 const nextConfig: NextConfig = {
-  env: { NEXT_PUBLIC_LOCAL_VALIDATION: String(localValidation) },
-  // cacheComponents (PPR) deshabilitado: incompatibilidad confirmada y documentada
-  // por next-intl (github.com/amannn/next-intl/issues/1493) — con cacheComponents
-  // activo, el shell estático se genera una sola vez y sirve el mismo locale para
-  // TODAS las URLs de idioma (bug real detectado en F3-C5). next/root-params
-  // resolvería esto manteniendo PPR, pero aún tiene un issue abierto del lado
-  // cliente (BaseLink/usePathname + Suspense) al momento de este fix — se prefiere
-  // la opción estable (SSR normal) hasta que la integración madure.
+  env: {
+    NEXT_PUBLIC_LOCAL_VALIDATION: String(localValidation),
+    NEXT_PUBLIC_POSTHOG_UI_HOST: posthog.ui,
+  },
+  // Off because the CSP in src/proxy.ts uses a per-request nonce: scripts in a
+  // prerendered static shell have no access to it, so the browser would block them
+  // (nextjs.org/docs/app/guides/content-security-policy, "Static vs Dynamic Rendering").
   cacheComponents: false,
   poweredByHeader: false,
   devIndicators: {
@@ -74,11 +77,8 @@ const nextConfig: NextConfig = {
   skipTrailingSlashRedirect: true,
   async rewrites() {
     return [
-      {
-        source: '/ingest/static/:path*',
-        destination: 'https://us-assets.i.posthog.com/static/:path*',
-      },
-      { source: '/ingest/:path*', destination: 'https://us.i.posthog.com/:path*' },
+      { source: '/ingest/static/:path*', destination: `${posthog.assets}/static/:path*` },
+      { source: '/ingest/:path*', destination: `${posthog.ingest}/:path*` },
     ];
   },
   typescript: {
@@ -101,8 +101,8 @@ const baseConfig = withBundleAnalyzer({
 
 export default localValidation ? baseConfig : (
   withSentryConfig(baseConfig, {
-    org: 'iroko',
-    project: 'iroko',
+    org: process.env.SENTRY_ORG || 'iroko',
+    project: process.env.SENTRY_PROJECT || 'iroko',
 
     // Route Sentry requests through your server (avoids ad-blockers)
     tunnelRoute: '/sentry-tunnel',

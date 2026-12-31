@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { LOCAL_SITE_ORIGIN, isSiteOrigin, parseSiteOrigin } from '../site-origin';
+import { LOCAL_SITE_ORIGIN, isHttpsOrigin, isSiteOrigin, parseSiteOrigin } from '../site-origin';
 
 describe('parseSiteOrigin', () => {
   it('returns the bare origin, dropping a trailing slash', () => {
@@ -23,5 +23,16 @@ describe('parseSiteOrigin', () => {
 
   it('accepts valid origins through isSiteOrigin', () => {
     expect(isSiteOrigin('https://www.example.com')).toBe(true);
+  });
+});
+
+describe('isHttpsOrigin', () => {
+  it.each([
+    ['https://www.example.com', true],
+    ['http://localhost:3000', false],
+    ['not-a-url', false],
+    [undefined, false],
+  ])('classifies %s as %s', (origin, expected) => {
+    expect(isHttpsOrigin(origin)).toBe(expected);
   });
 });

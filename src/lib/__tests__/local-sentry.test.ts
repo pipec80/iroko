@@ -22,6 +22,7 @@ beforeEach(() => {
     'VERCEL',
     'VERCEL_ENV',
     'NEXT_PUBLIC_VERCEL_ENV',
+    'NEXT_PUBLIC_APP_ENV',
     'NETLIFY',
     'CF_PAGES',
     'LOCAL_VALIDATION',
@@ -113,7 +114,19 @@ describe('local Sentry isolation', () => {
       else await import('../../instrumentation-client');
       expect(sentry.init).toHaveBeenCalledOnce();
       expect(sentry.init).toHaveBeenCalledWith(
-        expect.objectContaining({ dsn: 'https://test@example.com/1' }),
+        expect.objectContaining({ dsn: 'https://test@example.com/1', environment: 'local' }),
+      );
+    },
+  );
+  it.each(['server', 'edge', 'client'])(
+    'tags %s events with the environment declared outside Vercel',
+    async (runtime) => {
+      vi.stubEnv('NEXT_PUBLIC_APP_ENV', 'production');
+      if (runtime === 'server') await import('../../../sentry.server.config');
+      else if (runtime === 'edge') await import('../../../sentry.edge.config');
+      else await import('../../instrumentation-client');
+      expect(sentry.init).toHaveBeenCalledWith(
+        expect.objectContaining({ environment: 'production' }),
       );
     },
   );

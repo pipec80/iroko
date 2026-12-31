@@ -1,5 +1,8 @@
 # Execution Plan Lifecycle
 
+[Iroko funciona fuera de Vercel (IRO-26)](completed/2026-12-31-fuera-de-vercel.md).
+Implementado y comprobado en local el 31 de diciembre; aceptación en Vercel pendiente.
+
 [O3 · Perfeccionamiento de Next.js](completed/2026-12-23-o3-nextjs-remediation.md).
 Aceptado el 30 de diciembre sobre `cf90eb4` e integrado en `main` como `84de8ba`.
 

@@ -49,6 +49,7 @@ const { envMock } = vi.hoisted(() => ({
   envMock: {
     NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: 'phc_test_token' as string | undefined,
     NEXT_PUBLIC_POSTHOG_HOST: '/ingest',
+    NEXT_PUBLIC_POSTHOG_UI_HOST: 'https://eu.posthog.com',
     NEXT_PUBLIC_ANALYTICS_LOCAL_CAPTURE: undefined as 'true' | 'false' | undefined,
   },
 }));
@@ -61,6 +62,7 @@ describe('analytics/client', () => {
     envMock.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN = 'phc_test_token';
     envMock.NEXT_PUBLIC_ANALYTICS_LOCAL_CAPTURE = undefined;
     vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_APP_ENV', undefined);
     cookieRecords.clear();
     localRecords.clear();
     localStoreMock._is_supported.mockReturnValue(true);
@@ -86,6 +88,20 @@ describe('analytics/client', () => {
       expect(posthogMock.init).not.toHaveBeenCalled();
       expect(warn).toHaveBeenCalledOnce();
       warn.mockRestore();
+    });
+
+    it('initializes outside Vercel when the deployment declares its environment', async () => {
+      vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', undefined);
+      vi.stubEnv('NEXT_PUBLIC_APP_ENV', 'production');
+      const { initAnalytics } = await import('../client');
+
+      await initAnalytics();
+
+      expect(posthogMock.init).toHaveBeenCalledWith(
+        'phc_test_token',
+        expect.objectContaining({ ui_host: 'https://eu.posthog.com' }),
+      );
+      expect(posthogMock.register).toHaveBeenCalledWith({ environment: 'production' });
     });
 
     it('should initialize locally with the opt-in and tag events as local', async () => {

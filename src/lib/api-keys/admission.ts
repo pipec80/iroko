@@ -34,7 +34,7 @@ export type AccountApiAdmission =
   | { decision: 'missing_key' | 'invalid_key' | 'unavailable' }
   | { decision: 'ip_limited' | 'account_limited'; retryAfterSeconds: number };
 
-/** Only the hosting provider's canonical identity or explicit isolated local mode is trusted. */
+/** Null when no trusted source identifies the client. */
 export function resolveAccountApiClientIp(request: Request): string | null {
   try {
     return resolveTrustedClientIp(request.headers);

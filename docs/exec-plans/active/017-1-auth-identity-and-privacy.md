@@ -259,7 +259,7 @@ decisión en la evidencia de ejecución 017.1, sin modificar SDK/layout en esta 
 FOLLOW-CONSENT; implementador y revisor preservan ese contrato y su evidencia.
 
 - [ ] Inspeccionar wrapper existente `src/components/providers/vercel-analytics-consent.tsx` y fila FOLLOW-CONSENT: opt-in y browser local ya registrados. Conservar esa decisión; solo revalidar si cambia su superficie.
-- [ ] Si hay regresión, los controles siguen siendo cero script/envío sin consentimiento, evento positivo aceptado y cero eventos después de revocar, con SDK interceptado. Desmontar por sí solo no basta. Comando: `node scripts/run-plan-017-local.mjs vercel-analytics-consent.spec.ts`; no acredita proveedor ni cumplimiento legal.
+- [ ] Si hay regresión, los controles siguen siendo cero script/envío sin consentimiento, evento positivo aceptado y cero eventos después de revocar, con el SDK real. Desmontar por sí solo no basta. Comando: `pnpm test vercel-analytics`; desde IRO-26 los SDK solo se montan en Vercel y la E2E `vercel-analytics-consent.spec.ts` comprueba que fuera de Vercel no se pida ningún archivo suyo; no acredita proveedor ni cumplimiento legal.
 
 ### 017.1-T9: triage de confianza IP Data API — RL-F01
 

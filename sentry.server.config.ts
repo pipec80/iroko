@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/nextjs';
 
 import { isLocalValidation } from './src/lib/local-validation';
 
+import { deploymentEnvironment } from '@/lib/deployment-environment';
 import {
   sanitizeSentryErrorUrls,
   selectServerLog,
@@ -17,8 +18,8 @@ if (!isLocalValidation(process.env)) {
 
     // Separa production / preview / development en issues y alertas.
     // Fallback 'local' (no NODE_ENV): los builds de producción locales (E2E de
-    // Playwright) no deben mezclarse con la producción real de Vercel.
-    environment: process.env.VERCEL_ENV ?? 'local',
+    // Playwright) no deben mezclarse con la producción real.
+    environment: process.env.VERCEL_ENV ?? deploymentEnvironment(),
 
     // Release explícito: con la subida de source maps desactivada el plugin de
     // build no inyecta uno, y los eventos quedarían sin versión (O2T-05).
