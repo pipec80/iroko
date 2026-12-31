@@ -11,41 +11,41 @@ SET file_size_limit = 4194304, -- 4 MiB
     allowed_mime_types = ARRAY['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
 WHERE id = 'robot_configs';
 
--- Storage checks a bucket's limits only while receiving a file, not when it copies or
--- moves one. These policies read the same bucket row, so there is one place to configure.
--- Only a stored file has a size: before that, metadata describes the request, and
--- signing an upload carries the request's own content type.
+-- Every stored file respects the limits of its bucket, whichever way it arrives.
+-- A trigger instead of a row policy: the Storage service writes the final row as its own role.
 -- SECURITY DEFINER: RLS hides storage.buckets from authenticated.
-CREATE OR REPLACE FUNCTION private.storage_object_within_limits(p_bucket_id text, p_metadata jsonb)
-RETURNS boolean
-LANGUAGE sql
-STABLE
+CREATE OR REPLACE FUNCTION private.enforce_storage_bucket_limits()
+RETURNS trigger
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT p_metadata ->> 'size' IS NULL OR EXISTS (
+BEGIN
+  IF NOT EXISTS (
     SELECT 1
     FROM storage.buckets AS bucket
-    WHERE bucket.id = p_bucket_id
+    WHERE bucket.id = NEW.bucket_id
       AND (
         bucket.allowed_mime_types IS NULL
-        OR p_metadata ->> 'mimetype' = ANY (bucket.allowed_mime_types)
+        OR NEW.metadata ->> 'mimetype' = ANY (bucket.allowed_mime_types)
       )
       AND (
         bucket.file_size_limit IS NULL
-        OR (p_metadata ->> 'size')::bigint <= bucket.file_size_limit
+        OR (NEW.metadata ->> 'size')::bigint <= bucket.file_size_limit
       )
-  );
+  ) THEN
+    RAISE EXCEPTION 'storage_bucket_limits' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN NEW;
+END;
 $$;
 
-REVOKE EXECUTE ON FUNCTION private.storage_object_within_limits(text, jsonb) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION private.storage_object_within_limits(text, jsonb) TO authenticated;
+REVOKE EXECUTE ON FUNCTION private.enforce_storage_bucket_limits() FROM PUBLIC;
 
-CREATE POLICY storage_limits_insert ON storage.objects
-  AS RESTRICTIVE FOR INSERT TO authenticated
-  WITH CHECK (private.storage_object_within_limits(bucket_id, metadata));
-
-CREATE POLICY storage_limits_update ON storage.objects
-  AS RESTRICTIVE FOR UPDATE TO authenticated
-  USING (true)
-  WITH CHECK (private.storage_object_within_limits(bucket_id, metadata));
+-- Only a stored file has a size: earlier rows describe the request, not the file.
+CREATE TRIGGER enforce_bucket_limits
+  BEFORE INSERT OR UPDATE OF bucket_id, metadata ON storage.objects
+  FOR EACH ROW
+  WHEN (NEW.metadata ->> 'size' IS NOT NULL)
+  EXECUTE FUNCTION private.enforce_storage_bucket_limits();

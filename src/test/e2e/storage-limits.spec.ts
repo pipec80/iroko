@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
+import { AVATAR_MAX_BYTES } from '@/lib/validation/profile';
 import { MAX_UPLOAD_BYTES } from '@/lib/validation/upload-limits';
 
 import { isCloudBrowserTarget } from '../cloud-protection';
@@ -10,7 +11,6 @@ import { PERSON_PASSWORD, signIn, TINY_PNG, withPerson } from './owned-person';
 
 const SVG_TYPE = 'image/svg+xml';
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 const svg = Buffer.from(
   '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8"/></svg>',
 );
@@ -53,7 +53,7 @@ async function storageAsPerson(request: APIRequestContext, client: SupabaseClien
           },
         })
       ).ok(),
-    resumable: async (bucket: string, name: string, body: Buffer, contentType: string) =>
+    resumable: async (bucket: string, name: string, body: Buffer, contentType?: string) =>
       (
         await request.post(`${SUPABASE_URL}/storage/v1/upload/resumable`, {
           headers: {
@@ -61,7 +61,11 @@ async function storageAsPerson(request: APIRequestContext, client: SupabaseClien
             'Tus-Resumable': '1.0.0',
             'Upload-Length': String(body.length),
             'Content-Type': 'application/offset+octet-stream',
-            'Upload-Metadata': `bucketName ${encode(bucket)},objectName ${encode(name)},contentType ${encode(contentType)}`,
+            'Upload-Metadata': [
+              `bucketName ${encode(bucket)}`,
+              `objectName ${encode(name)}`,
+              ...(contentType ? [`contentType ${encode(contentType)}`] : []),
+            ].join(','),
           },
           data: body,
         })
@@ -88,6 +92,7 @@ test('direct uploads respect the types and size of each bucket', async ({ reques
         svgAvatar: await upload('avatars', 'a.svg', svg, SVG_TYPE),
         svgLogo: await upload('org-assets', 'a.svg', svg, SVG_TYPE),
         resumableSvg: await storage.resumable('avatars', `${id}/b.svg`, svg, SVG_TYPE),
+        resumableUndeclared: await storage.resumable('avatars', `${id}/c`, svg),
         htmlConfig: await upload('robot_configs', 'a.html', svg, 'text/html'),
         largeConfig: await upload(
           'robot_configs',
@@ -99,6 +104,7 @@ test('direct uploads respect the types and size of each bucket', async ({ reques
         svgAvatar: false,
         svgLogo: false,
         resumableSvg: false,
+        resumableUndeclared: false,
         htmlConfig: false,
         largeConfig: false,
       });
