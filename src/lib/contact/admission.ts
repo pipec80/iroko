@@ -11,11 +11,10 @@ import { createAdminClient } from '@/lib/supabase/admin';
 /** Reserves contact quota before the separate email operation. */
 export async function admitContactSubmission(): Promise<'allowed' | 'limited' | 'unavailable'> {
   try {
-    const hostedIp = resolveTrustedClientIp(await headers());
     const localDevelopment =
       process.env.NODE_ENV === 'development' &&
       isUnhostedLoopbackEnvironment({ ...process.env, ...env });
-    const ip = hostedIp ?? (localDevelopment ? '127.0.0.1' : null);
+    const ip = localDevelopment ? '127.0.0.1' : resolveTrustedClientIp(await headers());
     if (!ip) return 'unavailable';
 
     const { data, error } = await createAdminClient().rpc('admit_contact_submission', {

@@ -26,6 +26,15 @@ export const env = createEnv({
         message: 'SITE_URL must be an absolute HTTP(S) origin without path, query or credentials.',
       })
       .transform(parseSiteOrigin),
+    HSTS_PRELOAD: z.enum(['true', 'false']).default('false'),
+    TRUSTED_CLIENT_IP_HEADER: z
+      .string()
+      .toLowerCase()
+      .regex(/^[a-z0-9-]+$/)
+      .refine((header) => !['x-forwarded-for', 'forwarded'].includes(header), {
+        message: 'Use a header with a single IP that your proxy always overwrites.',
+      })
+      .optional(),
     SUPABASE_SECRET_KEY: z.string().min(1),
     IMPERSONATION_COOKIE_SECRET: z.string().regex(/^[0-9a-f]{64}$/i),
     SENTRY_AUTH_TOKEN: z.string().min(1).optional(),
@@ -135,6 +144,8 @@ export const env = createEnv({
     NODE_ENV: process.env.NODE_ENV,
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'info',
     SITE_URL: process.env.SITE_URL,
+    HSTS_PRELOAD: process.env.HSTS_PRELOAD,
+    TRUSTED_CLIENT_IP_HEADER: process.env.TRUSTED_CLIENT_IP_HEADER,
     SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
     IMPERSONATION_COOKIE_SECRET: process.env.IMPERSONATION_COOKIE_SECRET,
     SENTRY_AUTH_TOKEN: process.env.SENTRY_AUTH_TOKEN,

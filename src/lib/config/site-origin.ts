@@ -30,3 +30,8 @@ export function isSiteOrigin(value: string): boolean {
     return false;
   }
 }
+
+/** False when the origin is absent or malformed. */
+export function isHttpsOrigin(origin: string | undefined): boolean {
+  return origin !== undefined && isSiteOrigin(origin) && new URL(origin).protocol === 'https:';
+}

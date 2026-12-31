@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { env } from '@/env';
 import { routing } from './i18n/routing';
+import { isHttpsOrigin } from './lib/config/site-origin';
 import { isPrivateIndexingPath } from './lib/seo/public-routes';
 import { updateSession } from './lib/supabase/middleware';
 
@@ -12,6 +13,7 @@ export type CspOptions = {
   nonce: string;
   isDev: boolean;
   isPreview: boolean;
+  httpsSite: boolean;
   supabaseUrl: string;
   sentryDsn?: string;
   localValidation?: boolean;
@@ -138,7 +140,8 @@ export function buildCspHeader(options: CspOptions): string {
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-    ...(options.localValidation && local ? [] : ['upgrade-insecure-requests']),
+    // On a plain HTTP site this would send every request to a port without TLS.
+    ...(options.httpsSite ? ['upgrade-insecure-requests'] : []),
     ...(report ? [`report-uri ${report}`, 'report-to csp-endpoint'] : []),
   ];
 
@@ -165,7 +168,11 @@ function applySecurityHeaders(
     response.headers.delete('Report-To');
     response.headers.delete('Reporting-Endpoints');
   }
-  response.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+  // Preloading affects every subdomain and is slow to undo (hstspreload.org): opt-in only.
+  response.headers.set(
+    'Strict-Transport-Security',
+    `max-age=63072000; includeSubDomains${env.HSTS_PRELOAD === 'true' ? '; preload' : ''}`,
+  );
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('X-Frame-Options', 'DENY');
   // Same-origin analytics requests must not receive Auth query tokens in Referer.
@@ -264,6 +271,7 @@ export async function proxy(request: NextRequest) {
     nonce,
     isDev: env.NODE_ENV === 'development',
     isPreview: env.VERCEL_ENV === 'preview',
+    httpsSite: isHttpsOrigin(env.SITE_URL),
     supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
     sentryDsn: env.NEXT_PUBLIC_SENTRY_DSN,
     localValidation: env.LOCAL_VALIDATION === 'true' || env.NEXT_PUBLIC_LOCAL_VALIDATION === 'true',
