@@ -11,8 +11,9 @@ overrides:
   archiver: 7.0.1
   unzipper: 0.12.5
   readdir-glob: 3.0.0
-  # GHSA-3g3m-2fjr-6pw4 / GHSA-g3hv-75wg-m249; Node24 supports these releases.
-  'glob@>=9 <14.0.6': 14.0.6
+  # GHSA-3g3m-2fjr-6pw4 / GHSA-g3hv-75wg-m249 / GHSA-hp5p-9wvv-f553 / GHSA-c2rc-mfgr-7g6v /
+  # GHSA-ph72-6qx5-m2gq / GHSA-w4g8-mp59-hhc3. Only 15.x clears all; Node24 supports it.
+  'glob@>=9 <15.0.14': 15.0.14
   # GHSA-p9q2-3w37-w9wr
   'minimatch@>=7 <11.0.25': 11.0.25
   'cross-spawn@>=7.0.0 <7.1.1': 7.1.1
@@ -27,7 +28,8 @@ overrides:
   'fast-uri@3': '3.1.9'
   nanoid: '3.3.18'
   'engine.io@>=6 <6.6.13': 6.6.13
-  ws: '>=8.23.0 <9'
+  # GHSA-25qv-j4h4-x525
+  ws: '>=8.23.4 <9'
   postcss: 8.5.34
   hono: 4.13.11
   '@hono/node-server': '>=2.1.3'
