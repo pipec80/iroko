@@ -156,7 +156,26 @@ DECLARE
   v_total   integer;
   v_now     timestamptz;
 BEGIN
-  -- GET/HEAD run on read replicas and never reach this hook.
+  -- Closed by default: a new table or RPC is protected without being listed.
+  -- The exceptions must work before the code is entered.
+  IF NOT private.session_meets_mfa()
+     AND COALESCE(current_setting('request.path', true), '') NOT IN (
+       '/rpc/begin_mfa_recovery',
+       '/rpc/end_impersonation_session',
+       '/rpc/get_active_plans',
+       '/rpc/saml_admission_status'
+     ) THEN
+    RAISE SQLSTATE 'PGRST' USING
+      message = json_build_object(
+        'code',    '42501',
+        'message', 'mfa_required')::text,
+      detail = json_build_object(
+        'status',      403,
+        'status_text', 'Forbidden',
+        'headers',     json_build_object())::text;
+  END IF;
+
+  -- Reads do reach this hook; only writes consume the per-IP budget.
   IF v_method IN ('GET', 'HEAD') OR v_method IS NULL THEN
     RETURN;
   END IF;
@@ -243,7 +262,7 @@ $$;
 ALTER FUNCTION "public"."check_request"() OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "public"."check_request"() IS 'Hook db_pre_request registrado en el rol authenticator. Limita POST/PUT/PATCH/DELETE a 100 peticiones por IP en 5 minutos. GET/HEAD están exentos. IP resuelta desde CF-Connecting-IP (Cloudflare, no falsificable) o, si falta, desde el último hop de X-Forwarded-For (tampoco falsificable por el cliente). Umbral ajustable en producción según la carga real.';
+COMMENT ON FUNCTION "public"."check_request"() IS 'Hook db_pre_request registrado en el rol authenticator. Corre en cada petición de la Data API, no en Storage ni Realtime. Primero rechaza con 403 mfa_required a quien tiene un factor verificado y no llegó a aal2, salvo cuatro RPC. Después limita POST/PUT/PATCH/DELETE a 100 peticiones por IP en 5 minutos; GET/HEAD no consumen ese límite. IP resuelta desde CF-Connecting-IP (Cloudflare, no falsificable) o, si falta, desde el último hop de X-Forwarded-For. Umbral ajustable en producción según la carga real.';
 
 
 

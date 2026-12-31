@@ -614,6 +614,29 @@ REVOKE ALL ON FUNCTION "private"."within_plan_limit"("p_account_id" "uuid", "p_k
 
 
 -- ============================================================================
+-- Session assurance (IRO-29)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION "private"."session_meets_mfa"() RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  SELECT COALESCE((SELECT auth.jwt()) ->> 'aal' = 'aal2', false)
+    OR NOT EXISTS (
+      SELECT 1 FROM auth.mfa_factors
+      WHERE user_id = (SELECT auth.uid()) AND status = 'verified'
+    );
+$$;
+
+
+ALTER FUNCTION "private"."session_meets_mfa"() OWNER TO "postgres";
+
+COMMENT ON FUNCTION "private"."session_meets_mfa"() IS 'True si la sesión es aal2 o si la persona no tiene un factor verificado. Consulta auth.mfa_factors porque el claim mfa_enrolled puede estar desactualizado. Única fuente de esta regla: la usan check_request y las políticas RLS.';
+
+REVOKE ALL ON FUNCTION "private"."session_meets_mfa"() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION "private"."session_meets_mfa"() TO "authenticated";
+
+
+-- ============================================================================
 -- Super-admin back-office guard functions (F3-C1)
 -- ============================================================================
 -- authenticated previously had no USAGE on schema private (nothing there was
