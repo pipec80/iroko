@@ -3340,8 +3340,7 @@ COMMENT ON COLUMN public.webhook_deliveries.created_at IS
 COMMENT ON COLUMN public.webhook_deliveries.delivered_at IS
   'Timestamp en que se confirmó la entrega exitosa. NULL si todavía no se entregó.';
 
--- Columnas genéricas faltantes en las tablas del vertical de ejemplo "robot"
--- (F1, ya tenían comentarios de negocio en sus columnas específicas).
+-- Session assurance for the example "robot" tables (IRO-29).
 CREATE POLICY require_session_assurance ON public.robot_contacts
   AS RESTRICTIVE FOR ALL TO authenticated
   USING ((SELECT private.session_meets_mfa()))
@@ -3357,6 +3356,8 @@ CREATE POLICY require_session_assurance ON public.robot_routines
   USING ((SELECT private.session_meets_mfa()))
   WITH CHECK ((SELECT private.session_meets_mfa()));
 
+-- Columnas genéricas faltantes en las tablas del vertical de ejemplo "robot"
+-- (F1, ya tenían comentarios de negocio en sus columnas específicas).
 COMMENT ON COLUMN public.robot_routines.id IS
   'Clave primaria UUID generada automáticamente.';
 COMMENT ON COLUMN public.robot_routines.account_id IS
