@@ -609,12 +609,12 @@ describe('uploadAvatarAction', () => {
     expect(result.success).toBe('avatar_updated');
     // Path namespaced por usuario: evita sobrescribir avatares ajenos.
     expect(mocks.storageUpload).toHaveBeenCalledWith(
-      expect.stringMatching(/^user-uuid-123\/avatar-[a-f0-9-]+\.png$/),
-      expect.any(File),
-      expect.objectContaining({ upsert: false }),
+      expect.stringMatching(/^user-uuid-123\/avatar-[a-f0-9-]+\.webp$/),
+      expect.objectContaining({ type: 'image/webp' }),
+      expect.objectContaining({ upsert: false, contentType: 'image/webp' }),
     );
     expect(mocks.rpc).toHaveBeenCalledWith('update_my_profile', {
-      p_avatar_url: expect.stringMatching(/^avatars\/user-uuid-123\/avatar-[a-f0-9-]+\.png$/),
+      p_avatar_url: expect.stringMatching(/^avatars\/user-uuid-123\/avatar-[a-f0-9-]+\.webp$/),
     });
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/[locale]/dashboard/account', 'page');
   });

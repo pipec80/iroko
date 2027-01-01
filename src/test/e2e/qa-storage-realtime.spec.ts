@@ -96,17 +96,16 @@ test.describe('QA — avatar', () => {
       const firstPath = querySqlAsPostgres(
         `SELECT avatar_url FROM public.profiles WHERE id='${userId}'`,
       );
-      expect(firstPath).toMatch(new RegExp(`^avatars/${userId}/avatar-[a-f0-9-]+\\.png$`));
+      expect(firstPath).toMatch(new RegExp(`^avatars/${userId}/avatar-[a-f0-9-]+\\.webp$`));
       const boundaryStored = await request.get(
         `${SUPABASE_URL}/storage/v1/object/public/${firstPath}`,
       );
       expect(boundaryStored.ok()).toBe(true);
-      expect(await boundaryStored.body()).toEqual(boundaryImage);
-      const secondBytes = Buffer.concat([TINY_PNG, Buffer.from('second-upload')]);
+      expect(boundaryStored.headers()['content-type']).toBe('image/webp');
       await selectValidFile(avatarForm.locator('input[name="avatar"]'), submitButton, {
         name: 'second.png',
         mimeType: 'image/png',
-        buffer: secondBytes,
+        buffer: TINY_PNG,
       });
       await expect(avatarForm.getByRole('status')).toHaveCount(0);
       await submitButton.click();
@@ -120,10 +119,12 @@ test.describe('QA — avatar', () => {
       const avatarUrl = new URL(source, page.url());
       expect(['localhost', '127.0.0.1']).toContain(avatarUrl.hostname);
       expect(avatarUrl.pathname).not.toContain(firstPath);
-      expect(avatarUrl.pathname).toMatch(new RegExp(`/avatars/${userId}/avatar-[a-f0-9-]+\\.png$`));
+      expect(avatarUrl.pathname).toMatch(
+        new RegExp(`/avatars/${userId}/avatar-[a-f0-9-]+\\.webp$`),
+      );
       const stored = await request.get(avatarUrl.href);
       expect(stored.ok()).toBe(true);
-      expect(await stored.body()).toEqual(secondBytes);
+      expect(stored.headers()['content-type']).toBe('image/webp');
     } finally {
       const serviceKey = process.env.SUPABASE_SECRET_KEY ?? '';
       const names = querySqlAsPostgres(

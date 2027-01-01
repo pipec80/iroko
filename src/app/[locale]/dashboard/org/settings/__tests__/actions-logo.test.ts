@@ -128,9 +128,9 @@ describe('updateOrgLogo', () => {
     await updateOrgLogo({}, makeLogoForm());
     await updateOrgLogo({}, makeLogoForm());
     const [first, second] = mocks.storageUpload.mock.calls;
-    expect(first?.[0]).toMatch(/^acc-1\/logo-[a-f0-9-]+\.png$/);
+    expect(first?.[0]).toMatch(/^acc-1\/logo-[a-f0-9-]+\.webp$/);
     expect(second?.[0]).not.toBe(first?.[0]);
-    expect(second?.[2]).toMatchObject({ upsert: false, contentType: 'image/png' });
+    expect(second?.[2]).toMatchObject({ upsert: false, contentType: 'image/webp' });
     expect(mocks.rpc).toHaveBeenLastCalledWith('set_account_logo', {
       p_account_id: 'acc-1',
       p_path: `org-assets/${second?.[0]}`,
@@ -230,7 +230,7 @@ describe('updateOrgLogo', () => {
     { width: 1, outcome: 'logo_updated' },
     { width: 5000, outcome: 'invalid_mime' },
   ])(
-    'validates SVG dimensions and publishes accepted SVG as PNG ($width)',
+    'validates SVG dimensions and publishes accepted SVG as WebP ($width)',
     async ({ width, outcome }) => {
       mocks.getActiveAccountId.mockResolvedValue('acc-1');
       mocks.storageUpload.mockResolvedValue({ error: null });
@@ -243,9 +243,9 @@ describe('updateOrgLogo', () => {
       } else {
         expect(result.success).toBe(outcome);
         expect(mocks.storageUpload).toHaveBeenCalledWith(
-          expect.stringMatching(/\.png$/),
-          expect.objectContaining({ type: 'image/png' }),
-          expect.objectContaining({ contentType: 'image/png' }),
+          expect.stringMatching(/\.webp$/),
+          expect.objectContaining({ type: 'image/webp' }),
+          expect.objectContaining({ contentType: 'image/webp' }),
         );
       }
     },

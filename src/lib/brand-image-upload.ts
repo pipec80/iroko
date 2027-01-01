@@ -6,58 +6,50 @@ import { logger } from '@/lib/logger';
 import type { createClient } from '@/lib/supabase/server';
 
 const MAX_IMAGE_PIXELS = 16_777_216;
+/** Longest side of a published image: the largest one on screen is 80 px. */
+const PUBLISHED_SIDE = 512;
 
-const formats: Readonly<Record<string, { format: string; extension: string }>> = {
-  'image/png': { format: 'png', extension: 'png' },
-  'image/jpeg': { format: 'jpeg', extension: 'jpg' },
-  'image/webp': { format: 'webp', extension: 'webp' },
-  'image/svg+xml': { format: 'svg', extension: 'png' },
+const formats: Readonly<Record<string, string>> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpeg',
+  'image/webp': 'webp',
+  'image/svg+xml': 'svg',
 };
 
-type PreparedImage = { body: Blob; extension: string; contentType: string };
-type ImageResult = { image: PreparedImage } | { error: 'invalid_mime' | 'file_too_large' };
-
-/** Verify the decoded image and publish SVG uploads as inert PNG pixels. */
-export async function prepareBrandImage(file: File, maxBytes: number): Promise<ImageResult> {
+/** Redraw the image upright as a small WebP without its metadata, or null if it is not valid. */
+async function redrawImage(file: File): Promise<Blob | null> {
   const expected = formats[file.type];
-  if (!expected) return { error: 'invalid_mime' };
+  if (!expected) return null;
 
   try {
     const decoder = sharp(Buffer.from(await file.arrayBuffer()), {
-      animated: true,
       failOn: 'warning',
       limitInputPixels: MAX_IMAGE_PIXELS,
     });
-    const metadata = await decoder.metadata();
-    const { width, height, format } = metadata;
-    if (format !== expected.format || !width || !height || width * height > MAX_IMAGE_PIXELS) {
-      return { error: 'invalid_mime' };
+    const { width, height, format } = await decoder.metadata();
+    if (format !== expected || !width || !height || width * height > MAX_IMAGE_PIXELS) {
+      return null;
     }
 
-    if (format === 'svg') {
-      const raster = await decoder.png().toBuffer();
-      if (raster.length > maxBytes) return { error: 'file_too_large' };
-      return {
-        image: {
-          body: new Blob([new Uint8Array(raster)], { type: 'image/png' }),
-          extension: expected.extension,
-          contentType: 'image/png',
-        },
-      };
-    }
-
-    await decoder.stats();
-    return {
-      image: { body: file, extension: expected.extension, contentType: file.type },
-    };
+    const pixels = await decoder
+      .autoOrient()
+      .resize({
+        width: PUBLISHED_SIDE,
+        height: PUBLISHED_SIDE,
+        fit: 'inside',
+        withoutEnlargement: true,
+      })
+      .webp()
+      .toBuffer();
+    return new Blob([new Uint8Array(pixels)], { type: 'image/webp' });
   } catch {
-    return { error: 'invalid_mime' };
+    return null;
   }
 }
 
 type Bucket = 'avatars' | 'org-assets';
 type ReferenceError = { code: string };
-type PublishError = 'upload_failed' | 'file_too_large' | 'reference_failed';
+type PublishError = 'invalid_mime' | 'upload_failed' | 'file_too_large' | 'reference_failed';
 type StorageFailure = { status?: number; statusCode?: string; code?: string };
 
 function isTooLarge(error: StorageFailure): boolean {
@@ -69,16 +61,19 @@ function isTooLarge(error: StorageFailure): boolean {
   );
 }
 
-/** Publish the reference only after uploading to a fresh path. */
+/** Publish the reference only after uploading the redrawn image to a fresh path. */
 export async function publishBrandImage(
   supabase: Awaited<ReturnType<typeof createClient>>,
   bucket: Bucket,
   ownerId: string,
-  image: PreparedImage,
+  file: File,
   setReference: (path: string) => PromiseLike<{ error: ReferenceError | null }>,
 ): Promise<{ ok: true } | { error: PublishError }> {
+  const image = await redrawImage(file);
+  if (!image) return { error: 'invalid_mime' };
+
   const prefix = bucket === 'avatars' ? 'avatar' : 'logo';
-  const path = `${ownerId}/${prefix}-${randomUUID()}.${image.extension}`;
+  const path = `${ownerId}/${prefix}-${randomUUID()}.webp`;
   const storage = supabase.storage.from(bucket);
   const startedAt = performance.now();
   const operationId = randomUUID();
@@ -99,10 +94,10 @@ export async function publishBrandImage(
   }
 
   try {
-    const { error } = await storage.upload(path, image.body, {
+    const { error } = await storage.upload(path, image, {
       cacheControl: '3600',
       upsert: false,
-      contentType: image.contentType,
+      contentType: image.type,
     });
     if (error) {
       const reason = isTooLarge(error) ? 'file_too_large' : 'upload_failed';

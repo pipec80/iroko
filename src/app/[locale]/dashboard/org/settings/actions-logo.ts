@@ -3,10 +3,10 @@
 import { revalidatePath } from 'next/cache';
 
 import { getActiveAccountId, requireAccountRole } from '@/lib/active-account';
-import { prepareBrandImage, publishBrandImage } from '@/lib/brand-image-upload';
+import { publishBrandImage } from '@/lib/brand-image-upload';
 import { withServerAction } from '@/lib/server-action';
 import { createClient } from '@/lib/supabase/server';
-import { ORG_LOGO_MAX_BYTES, validateOrgLogoFile } from '@/lib/validation/profile';
+import { validateOrgLogoFile } from '@/lib/validation/profile';
 import { hasOversizedUploadFields } from '@/lib/validation/upload-limits';
 
 export type OrgLogoActionState = { error?: string; success?: string };
@@ -54,16 +54,9 @@ export const updateOrgLogo = withServerAction(async function updateOrgLogo(
     return { error: 'upload_failed' };
   }
 
-  const prepared = await prepareBrandImage(file, ORG_LOGO_MAX_BYTES);
-  if ('error' in prepared) return { error: prepared.error };
-
   const supabase = await createClient();
-  const result = await publishBrandImage(
-    supabase,
-    'org-assets',
-    accountId,
-    prepared.image,
-    (path) => supabase.rpc('set_account_logo', { p_account_id: accountId, p_path: path }),
+  const result = await publishBrandImage(supabase, 'org-assets', accountId, file, (path) =>
+    supabase.rpc('set_account_logo', { p_account_id: accountId, p_path: path }),
   );
   if ('error' in result) {
     return { error: result.error === 'reference_failed' ? 'update_failed' : result.error };

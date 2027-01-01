@@ -1,10 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import sharp from 'sharp';
 
 import { AVATAR_MAX_BYTES } from '@/lib/validation/profile';
 import { MAX_UPLOAD_BYTES } from '@/lib/validation/upload-limits';
 
 import { isCloudBrowserTarget } from '../cloud-protection';
+import { phonePhoto } from '../phone-photo';
 import { selectValidFile } from './file-selection';
 import { loginViaUi, querySqlAsPostgres, SUPABASE_URL } from './helpers';
 import { PERSON_PASSWORD, signIn, TINY_PNG, withPerson } from './owned-person';
@@ -182,30 +184,53 @@ test('copying or moving a file respects the limits of its destination', async ({
   });
 });
 
-test('an SVG chosen on the profile page is stored as PNG', async ({ page, request }) => {
-  test.setTimeout(90_000);
-  await withPerson(request, async ({ id, email }) => {
-    expect((await (await signIn(email)).rpc('complete_onboarding')).error).toBeNull();
-    try {
-      await loginViaUi(page, email, PERSON_PASSWORD);
-      await page.goto('/es/dashboard/account?tab=profile');
-      const form = page.getByTestId('avatar-form');
-      const submit = form.locator('button[type="submit"]');
-      await selectValidFile(form.locator('input[name="avatar"]'), submit, {
-        name: 'avatar.svg',
-        mimeType: SVG_TYPE,
-        buffer: svg,
-      });
-      await submit.click();
-      await expect(form.getByRole('status')).toContainText('Foto actualizada.');
+for (const { title, name, mimeType, create, size } of [
+  {
+    title: 'an SVG',
+    name: 'avatar.svg',
+    mimeType: SVG_TYPE,
+    create: async () => svg,
+    size: { width: 8, height: 8 },
+  },
+  {
+    title: 'a phone photo with its location',
+    name: 'photo.jpg',
+    mimeType: 'image/jpeg',
+    create: phonePhoto,
+    size: { width: 384, height: 512 },
+  },
+]) {
+  test(`${title} chosen on the profile page is stored as clean WebP`, async ({ page, request }) => {
+    test.setTimeout(90_000);
+    await withPerson(request, async ({ id, email }) => {
+      expect((await (await signIn(email)).rpc('complete_onboarding')).error).toBeNull();
+      try {
+        await loginViaUi(page, email, PERSON_PASSWORD);
+        await page.goto('/es/dashboard/account?tab=profile');
+        const form = page.getByTestId('avatar-form');
+        const submit = form.locator('button[type="submit"]');
+        await selectValidFile(form.locator('input[name="avatar"]'), submit, {
+          name,
+          mimeType,
+          buffer: await create(),
+        });
+        await submit.click();
+        await expect(form.getByRole('status')).toContainText('Foto actualizada.');
 
-      const path = querySqlAsPostgres(`SELECT avatar_url FROM public.profiles WHERE id='${id}'`);
-      const stored = await request.get(`${SUPABASE_URL}/storage/v1/object/public/${path}`);
-      expect(stored.headers()['content-type']).toBe('image/png');
-      await page.reload();
-      await expect(page.locator('img[alt="avatar"]')).toBeVisible();
-    } finally {
-      await removeOwnedFiles(request, id);
-    }
+        const path = querySqlAsPostgres(`SELECT avatar_url FROM public.profiles WHERE id='${id}'`);
+        const stored = await request.get(`${SUPABASE_URL}/storage/v1/object/public/${path}`);
+        const { format, width, height, exif } = await sharp(await stored.body()).metadata();
+        expect({
+          contentType: stored.headers()['content-type'],
+          format,
+          size: { width, height },
+          hasHiddenData: exif !== undefined,
+        }).toEqual({ contentType: 'image/webp', format: 'webp', size, hasHiddenData: false });
+        await page.reload();
+        await expect(page.locator('img[alt="avatar"]')).toBeVisible();
+      } finally {
+        await removeOwnedFiles(request, id);
+      }
+    });
   });
-});
+}
