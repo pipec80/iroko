@@ -940,6 +940,9 @@ isOneToOne: false
 "email_auth_recipient_state":
 { Args: { "p_email": string }; Returns: string
                            },
+"email_recipient_locale":
+{ Args: { "p_email": string }; Returns: string
+                           },
 "end_impersonation_session":
 { Args: { "p_reason"?: string,"p_session_id": string }; Returns: undefined
                            },

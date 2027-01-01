@@ -127,6 +127,15 @@ the base templates (link flow) serve the local profile. Recovery, email change
 and invitations use links in both profiles. Per-method evidence lives in the
 `docs/audits/2026-12-01-iroko-auth-0*` audits.
 
+Every email is written in the recipient's language (`es`, `en`, `pt`, `fr`;
+Spanish when unknown). `profiles.locale` is the source. A database trigger copies
+it to `raw_user_meta_data.app_locale`, the only account field the Supabase Auth
+templates and subjects can read. App emails (`src/lib/email`) take their texts from
+the `Emails` messages. The user can edit that metadata: it picks a text, never a
+permission. A new language needs its texts in `messages/`, in every file of
+`supabase/templates/` and in the subjects of `supabase/config.toml`;
+`auth-templates.test.ts` fails when one is missing.
+
 ## Key runtime flows
 
 1. `src/proxy.ts` establishes locale and security headers before route

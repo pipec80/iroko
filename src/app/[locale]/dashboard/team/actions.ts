@@ -4,8 +4,9 @@ import { getLocale } from 'next-intl/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
-import { appConfig } from '@/config/app.config';
+import { appConfig, type AppLocale } from '@/config/app.config';
 import { env } from '@/env';
+import { toLocale } from '@/i18n/to-locale';
 import { readActiveAccountId } from '@/lib/active-account';
 import { captureServer } from '@/lib/analytics/server';
 import { emailEnabled, sendInvitationEmail } from '@/lib/email';
@@ -56,6 +57,20 @@ type ActionResult = {
 // --------------------------------------------------------------------------
 // Helpers
 // --------------------------------------------------------------------------
+
+/** Never throws: the invitation already exists and its link is only known once. */
+async function recipientLocale(email: string, fallback: AppLocale): Promise<AppLocale> {
+  try {
+    const { data, error } = await createAdminClient().rpc('email_recipient_locale', {
+      p_email: email,
+    });
+    if (error) throw error;
+    return data ? toLocale(data) : fallback;
+  } catch {
+    logger.warn({ action: 'team.invite.recipient_locale' }, 'Recipient language lookup failed');
+    return fallback;
+  }
+}
 
 /** Extract the active account_id from the JWT app_metadata. */
 async function getAccountId(): Promise<string | null> {
@@ -180,7 +195,8 @@ export const inviteMembers = withServerAction(async function inviteMembers(
   // sin haber entregado nunca nada. Por eso la telemetría va después.
   const results = await Promise.allSettled(
     (invitations ?? []).map(async (inv) => {
-      const next = `/${locale}/auth/accept-invitation?token=${inv.token}`;
+      const language = await recipientLocale(inv.email, toLocale(locale));
+      const next = `/${language}/auth/accept-invitation?token=${inv.token}`;
       let destination = new URL(next, env.SITE_URL);
 
       if (!appConfig.features.saml) {
@@ -190,7 +206,7 @@ export const inviteMembers = withServerAction(async function inviteMembers(
           });
           if (error) throw error;
           if (data !== null) {
-            destination = new URL(`/${locale}/${data ? 'login' : 'signup'}`, env.SITE_URL);
+            destination = new URL(`/${language}/${data ? 'login' : 'signup'}`, env.SITE_URL);
             destination.searchParams.set('next', next);
           }
         } catch {
@@ -205,6 +221,7 @@ export const inviteMembers = withServerAction(async function inviteMembers(
         inviterEmail,
         teamRole: parsed.data.role,
         inviteUrl: destination.toString(),
+        locale: language,
       });
     }),
   );

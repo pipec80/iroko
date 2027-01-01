@@ -305,8 +305,8 @@ export async function signUpAction(
     email,
     password,
     options: {
-      // Keys must match what private.handle_new_profile() reads from raw_user_meta_data.
-      data: { given_name: first_name, family_name: last_name },
+      // Keys must match what private.handle_new_user() reads from raw_user_meta_data.
+      data: { given_name: first_name, family_name: last_name, app_locale: locale },
       emailRedirectTo: `${env.SITE_URL}/${locale}/auth/confirm?next=${next}`,
       ...(captchaToken ? { captchaToken } : {}),
     },
@@ -465,7 +465,7 @@ async function verifyEmailOtp(
   if (error || !data.user || !data.session) return { error: 'invalid_email_otp' };
 
   await clearEmailOtpContext(surface);
-  if (type === 'signup') await scheduleWelcomeEmail(supabase, data.user);
+  if (type === 'signup') await scheduleWelcomeEmail(supabase, data.user, context.locale);
   const next = safeRedirectPath(context.next, context.locale);
   const { data: factors } = await supabase.auth.mfa.listFactors();
   const factor = factors?.all.find((item) => item.status === 'verified');

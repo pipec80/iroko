@@ -137,6 +137,6 @@ describe('NotificationEmail', () => {
       siteUrl: 'https://app.example.com',
     });
     const serialized = JSON.stringify(tree);
-    expect(serialized).toContain('https://app.example.com/files/123');
+    expect(serialized).toContain('https://app.example.com/es/files/123');
   });
 });

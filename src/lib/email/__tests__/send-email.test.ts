@@ -107,7 +107,7 @@ describe('sendEmail', () => {
     mockSend.mockResolvedValue({ data: { id: 'email-2' }, error: null });
     const { sendWelcomeEmail } = await import('@/lib/email');
 
-    await sendWelcomeEmail('alice@example.com', 'Alice');
+    await sendWelcomeEmail('alice@example.com', 'Alice', 'es');
 
     expect(mockSend).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -125,6 +125,7 @@ describe('sendEmail', () => {
       inviterEmail: 'admin@example.com',
       teamRole: 'member',
       inviteUrl: 'http://localhost:3000/es/auth/accept-invitation?token=abc123',
+      locale: 'es',
     });
 
     // El inviteUrl no viaja en subject/body — sendEmail solo acepta
@@ -154,6 +155,7 @@ describe('sendEmail', () => {
       title: 'Tu archivo está listo',
       body: 'Descárgalo aquí',
       link: '/files/123',
+      locale: 'es',
     });
 
     expect(mockSend).toHaveBeenCalledWith(

@@ -383,9 +383,14 @@ describe('inviteMembers', () => {
     mocks.rpc.mockResolvedValue({ data: fakeInvitations, error: null });
     mockGetUser.mockResolvedValue({ data: { user: { id: 'user-1', email: 'owner@example.com' } } });
     const fd = makeFormData({ emails: 'alice@example.com,bob@example.com', role: 'member' });
-    mocks.adminRpc
-      .mockResolvedValueOnce({ data: true, error: null })
-      .mockResolvedValueOnce({ data: false, error: null });
+    const accounts: Record<string, string> = { 'alice@example.com': 'fr' };
+    mocks.adminRpc.mockImplementation(async (name: string, args: { p_email: string }) => ({
+      data:
+        name === 'email_recipient_locale' ?
+          (accounts[args.p_email] ?? null)
+        : args.p_email in accounts,
+      error: null,
+    }));
 
     // Act
     await inviteMembers(fd);
@@ -397,9 +402,10 @@ describe('inviteMembers', () => {
       expect.objectContaining({
         inviterEmail: 'owner@example.com',
         teamRole: 'member',
-        // URL uses the inviter's locale (mocked 'en'), not the hardcoded default.
+        // An existing account keeps its own language.
+        locale: 'fr',
         inviteUrl:
-          'http://localhost:3000/en/login?next=%2Fen%2Fauth%2Faccept-invitation%3Ftoken%3Dtok-a',
+          'http://localhost:3000/fr/login?next=%2Ffr%2Fauth%2Faccept-invitation%3Ftoken%3Dtok-a',
       }),
     );
     expect(mockSendInvitationEmail).toHaveBeenCalledWith(
@@ -407,21 +413,46 @@ describe('inviteMembers', () => {
       expect.objectContaining({
         inviterEmail: 'owner@example.com',
         teamRole: 'member',
+        // A new person gets the inviter's locale (mocked 'en'), not the hardcoded default.
+        locale: 'en',
         inviteUrl:
           'http://localhost:3000/en/signup?next=%2Fen%2Fauth%2Faccept-invitation%3Ftoken%3Dtok-b',
       }),
     );
   });
 
+  it('should still send the invitation when the language lookup fails', async () => {
+    mockAuthenticatedWithAccount();
+    mocks.rpc.mockResolvedValue({
+      data: [{ email: 'alice@example.com', token: 'tok-a' }],
+      error: null,
+    });
+    mocks.adminRpc.mockRejectedValue(new Error('network down'));
+
+    await inviteMembers(makeFormData({ emails: 'alice@example.com', role: 'member' }));
+
+    expect(mockSendInvitationEmail).toHaveBeenCalledWith(
+      'alice@example.com',
+      expect.objectContaining({
+        locale: 'en',
+        inviteUrl: 'http://localhost:3000/en/auth/accept-invitation?token=tok-a',
+      }),
+    );
+  });
+
   it('sends a link to the invitation entry when SAML is enabled', async () => {
     mockAuthenticatedWithAccount();
+    mocks.adminRpc.mockResolvedValue({ data: null, error: null });
     const token = 'a'.repeat(64);
     mocks.rpc.mockResolvedValue({ data: [{ email: 'alice@example.com', token }], error: null });
     mockGetUser.mockResolvedValue({ data: { user: { id: 'user-1', email: 'owner@example.com' } } });
     mocks.features.saml = true;
     try {
       await inviteMembers(makeFormData({ emails: 'alice@example.com', role: 'member' }));
-      expect(mocks.adminRpc).not.toHaveBeenCalled();
+      expect(mocks.adminRpc).not.toHaveBeenCalledWith(
+        'invitation_recipient_exists',
+        expect.anything(),
+      );
       expect(mockSendInvitationEmail).toHaveBeenCalledWith(
         'alice@example.com',
         expect.objectContaining({

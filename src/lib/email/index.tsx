@@ -2,23 +2,26 @@ import { render } from '@react-email/components';
 import React from 'react';
 import { Resend } from 'resend';
 
-import { appConfig } from '@/config/app.config';
+import { appConfig, type AppLocale } from '@/config/app.config';
 import { env } from '@/env';
 import { isEmailConfigured } from '@/lib/config/services';
 import { logger } from '@/lib/logger';
 
-import { InvitationEmail } from './templates/invitation';
+import { InvitationEmail, type InvitationEmailProps } from './templates/invitation';
 import { NotificationEmail } from './templates/notification';
 import { WelcomeEmail } from './templates/welcome';
+import { emailTranslator } from './translator';
 
 /** Opciones para el email de invitación de equipo. */
 export type InvitationEmailOpts = {
   /** Email de quien invita. */
   inviterEmail: string;
   /** Rol asignado al invitado en el equipo. */
-  teamRole: string;
+  teamRole: InvitationEmailProps['teamRole'];
   /** URL de aceptación con el token. */
   inviteUrl: string;
+  /** Idioma de quien recibe. */
+  locale: AppLocale;
 };
 
 /** Opciones para el email de notificación. */
@@ -31,6 +34,8 @@ export type NotificationEmailOpts = {
   body?: string;
   /** URL de acción opcional. */
   link?: string;
+  /** Idioma de quien recibe; el título y el detalle llegan ya escritos. */
+  locale: AppLocale;
 };
 
 /** False when this installation has no mail service: check it before promising an email. */
@@ -168,15 +173,21 @@ export async function sendEmail(
  *
  * @param to - Email del nuevo usuario
  * @param firstName - Nombre de pila para personalizar el saludo
+ * @param locale - Idioma de quien recibe
  */
-export async function sendWelcomeEmail(to: string, firstName: string): Promise<void> {
+export async function sendWelcomeEmail(
+  to: string,
+  firstName: string,
+  locale: AppLocale,
+): Promise<void> {
   await sendEmail(
     to,
-    `¡Bienvenido a ${appConfig.name}!`,
+    emailTranslator(locale)('welcome.subject', { app: appConfig.name }),
     React.createElement(WelcomeEmail, {
       firstName,
+      locale,
       appName: appConfig.name,
-      dashboardUrl: `${env.SITE_URL}/${appConfig.defaultLocale}/dashboard`,
+      dashboardUrl: `${env.SITE_URL}/${locale}/dashboard`,
       supportEmail: appConfig.supportEmail,
     }),
   );
@@ -191,7 +202,7 @@ export async function sendWelcomeEmail(to: string, firstName: string): Promise<v
 export async function sendInvitationEmail(to: string, opts: InvitationEmailOpts): Promise<void> {
   await sendEmail(
     to,
-    `Te han invitado a unirte a ${appConfig.name}`,
+    emailTranslator(opts.locale)('invitation.subject', { app: appConfig.name }),
     React.createElement(InvitationEmail, {
       ...opts,
       appName: appConfig.name,
@@ -217,7 +228,6 @@ export async function sendNotificationEmail(
       ...opts,
       appName: appConfig.name,
       siteUrl: env.SITE_URL,
-      defaultLocale: appConfig.defaultLocale,
     }),
   );
 }

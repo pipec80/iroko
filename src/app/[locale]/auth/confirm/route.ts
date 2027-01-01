@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { env } from '@/env';
+import { toLocale } from '@/i18n/to-locale';
 import { supabaseCookieOptions } from '@/lib/supabase/cookie-options';
 import { emailOtpEnabled } from '@/lib/auth/email-otp-context';
 import { invitationReturn } from '@/lib/auth/invitation-return';
@@ -93,7 +94,8 @@ export async function GET(
     return response;
   }
 
-  if (type === 'signup' && data.user) await scheduleWelcomeEmail(supabase, data.user);
+  if (type === 'signup' && data.user)
+    await scheduleWelcomeEmail(supabase, data.user, toLocale(locale));
 
   return response;
 }

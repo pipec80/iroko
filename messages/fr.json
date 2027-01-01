@@ -1327,5 +1327,34 @@
     "unspecified": "Non précisé",
     "included": "Inclus",
     "excluded": "Non inclus"
+  },
+  "Emails": {
+    "welcome": {
+      "subject": "Bienvenue sur {app} !",
+      "preview": "Votre compte {app} est prêt à être exploré !",
+      "greeting": "Bonjour {name} ! 👋",
+      "greeting_no_name": "Bonjour ! 👋",
+      "body": "Votre compte <b>{app}</b> est prêt. Explorez votre tableau de bord et commencez à utiliser toutes les fonctionnalités.",
+      "button": "Accéder au tableau de bord",
+      "help": "Une question ? Écrivez-nous à <link>{email}</link>"
+    },
+    "invitation": {
+      "subject": "Vous êtes invité à rejoindre {app}",
+      "title": "Vous êtes invité sur {app}",
+      "body": "<b>{inviter}</b> vous invite à rejoindre l’équipe avec le rôle <badge>{role}</badge>.",
+      "expiry": "Ouvrez l’invitation pour rejoindre l’équipe. Le lien expire dans 7 jours.",
+      "button": "Accepter l’invitation",
+      "ignore": "Si vous n’attendiez pas cette invitation, vous pouvez ignorer cet e-mail.",
+      "help": "Des questions ?",
+      "role_owner": "Propriétaire",
+      "role_admin": "Administrateur",
+      "role_member": "Membre",
+      "role_viewer": "Lecteur"
+    },
+    "notification": {
+      "button": "Voir les détails",
+      "footer": "Cette notification a été envoyée depuis <b>{app}</b>. Vous pouvez aussi la consulter dans votre tableau de bord.",
+      "plan_active": "Votre forfait {plan} est actif"
+    }
   }
 }

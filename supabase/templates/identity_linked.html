@@ -1,9 +1,15 @@
 <!doctype html>
-<html lang="es">
+{{ $l := printf `%v` .Data.app_locale }}
+<html
+  lang="{{ if eq $l `en` }}en{{ else if eq $l `pt` }}pt{{ else if eq $l `fr` }}fr{{ else }}es{{ end }}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <title>Identidad vinculada — IROKO</title>
+    <title>
+      {{ if eq $l `en` }}Identity linked — IROKO{{ else if eq $l `pt` }}Identidade vinculada —
+      IROKO{{ else if eq $l `fr` }}Identité associée — IROKO{{ else }}Identidad vinculada — IROKO{{
+      end }}
+    </title>
   </head>
   <body
     style="
@@ -84,11 +90,18 @@
                     color: #0e1117;
                     line-height: 1.3;
                   ">
-                  Se vinculó una identidad a tu cuenta
+                  {{ if eq $l `en` }}An identity was linked to your account{{ else if eq $l `pt`
+                  }}Uma identidade foi vinculada à sua conta{{ else if eq $l `fr` }}Une identité a
+                  été associée à votre compte{{ else }}Se vinculó una identidad a tu cuenta{{ end }}
                 </h1>
                 <p style="margin: 0 0 32px; font-size: 15px; color: #52525b; line-height: 1.65">
-                  Se vinculó un nuevo proveedor de inicio de sesión a tu cuenta. Si fuiste tú, no
-                  necesitas hacer nada más.
+                  {{ if eq $l `en` }}A new sign-in provider was linked to your account. If it was
+                  you, there is nothing else to do.{{ else if eq $l `pt` }}Um novo provedor de
+                  acesso foi vinculado à sua conta. Se foi você, não precisa fazer mais nada.{{ else
+                  if eq $l `fr` }}Un nouveau fournisseur de connexion a été associé à votre compte.
+                  Si c’était vous, vous n’avez rien d’autre à faire.{{ else }}Se vinculó un nuevo
+                  proveedor de inicio de sesión a tu cuenta. Si fuiste tú, no necesitas hacer nada
+                  más.{{ end }}
                 </p>
               </td>
             </tr>
@@ -114,8 +127,12 @@
             <tr>
               <td align="center" style="padding: 16px 40px 36px">
                 <p style="margin: 0; font-size: 12px; color: #a8a9ad; line-height: 1.6">
-                  Si no reconoces esta actividad, cambia tu contraseña de inmediato y contacta a
-                  soporte.
+                  {{ if eq $l `en` }}If you do not recognize this activity, change your password
+                  right away and contact support.{{ else if eq $l `pt` }}Se você não reconhece esta
+                  atividade, altere sua senha imediatamente e entre em contato com o suporte.{{ else
+                  if eq $l `fr` }}Si vous ne reconnaissez pas cette activité, changez votre mot de
+                  passe immédiatement et contactez le support.{{ else }}Si no reconoces esta
+                  actividad, cambia tu contraseña de inmediato y contacta a soporte.{{ end }}
                 </p>
               </td>
             </tr>

@@ -10,6 +10,9 @@ import {
 } from '@react-email/components';
 import type React from 'react';
 
+import type { AppLocale } from '@/config/app.config';
+
+import { emailTranslator } from '../translator';
 import { EmailLogo, EmailOrnament, S } from './_shared';
 
 export type WelcomeEmailProps = {
@@ -20,43 +23,57 @@ export type WelcomeEmailProps = {
   dashboardUrl?: string;
   /** Support email address. Default shown in preview server. */
   supportEmail?: string;
+  /** Reader's language. Default shown in preview server. */
+  locale?: AppLocale;
 };
 
 /** Email de bienvenida enviado tras el primer login confirmado. */
 export function WelcomeEmail({
-  firstName = 'allí',
+  firstName,
   appName = 'Iroko',
   dashboardUrl = 'http://localhost:3000/es/dashboard',
   supportEmail = 'support@example.com',
+  locale = 'es',
 }: WelcomeEmailProps): React.ReactElement {
+  const t = emailTranslator(locale);
   return (
-    <Html lang="es">
+    <Html lang={locale}>
       <Head />
-      <Preview>¡Tu cuenta en {appName} está lista para explorar!</Preview>
+      <Preview>{t('welcome.preview', { app: appName })}</Preview>
       <Body style={S.body}>
         <Container style={S.container}>
           <div style={S.header}>
             <EmailLogo brand={appName} />
           </div>
           <div style={S.content}>
-            <Text style={S.h1}>¡Hola, {firstName}! 👋</Text>
+            <Text style={S.h1}>
+              {firstName ?
+                t('welcome.greeting', { name: firstName })
+              : t('welcome.greeting_no_name')}
+            </Text>
             <Text style={S.p}>
-              Tu cuenta en <strong>{appName}</strong> está lista. Explora tu dashboard y empieza a
-              usar todas las funcionalidades.
+              {t.rich('welcome.body', {
+                app: appName,
+                b: (chunks) => <strong>{chunks}</strong>,
+              })}
             </Text>
             <Section style={S.section}>
               <Button href={dashboardUrl} style={S.button}>
-                Ir al Dashboard
+                {t('welcome.button')}
               </Button>
             </Section>
           </div>
           <EmailOrnament />
           <div style={S.footerWrap}>
             <Text style={S.footerText}>
-              ¿Tienes alguna duda? Escríbenos a{' '}
-              <a href={`mailto:${supportEmail}`} style={S.link}>
-                {supportEmail}
-              </a>
+              {t.rich('welcome.help', {
+                email: supportEmail,
+                link: (chunks) => (
+                  <a href={`mailto:${supportEmail}`} style={S.link}>
+                    {chunks}
+                  </a>
+                ),
+              })}
             </Text>
           </div>
         </Container>

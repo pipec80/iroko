@@ -121,10 +121,10 @@ describe('notify', () => {
     );
   });
 
-  it('envía email cuando emailDelivery es true y el usuario tiene email', async () => {
+  it('envía email en el idioma de la cuenta cuando emailDelivery es true', async () => {
     mocks.insertResult.current = { error: null };
     mocks.mockGetUserById.mockResolvedValue({
-      data: { user: { email: 'user@example.com' } },
+      data: { user: { email: 'user@example.com', user_metadata: { app_locale: 'fr' } } },
       error: null,
     });
 
@@ -142,6 +142,7 @@ describe('notify', () => {
       title: 'Título',
       body: 'Cuerpo',
       link: undefined,
+      locale: 'fr',
     });
   });
 

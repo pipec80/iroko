@@ -1,9 +1,15 @@
 <!doctype html>
-<html lang="es">
+{{ $l := printf `%v` .Data.app_locale }}
+<html
+  lang="{{ if eq $l `en` }}en{{ else if eq $l `pt` }}pt{{ else if eq $l `fr` }}fr{{ else }}es{{ end }}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <title>Confirma el cambio de correo — IROKO</title>
+    <title>
+      {{ if eq $l `en` }}Confirm your email change — IROKO{{ else if eq $l `pt` }}Confirme a
+      alteração de e-mail — IROKO{{ else if eq $l `fr` }}Confirmez le changement d’e-mail — IROKO{{
+      else }}Confirma el cambio de correo — IROKO{{ end }}
+    </title>
   </head>
   <body
     style="
@@ -84,21 +90,51 @@
                     color: #0e1117;
                     line-height: 1.3;
                   ">
-                  {{ if eq .SendingTo .NewEmail }}Confirma tu nuevo correo{{ else }}Confirma que
-                  quieres dejar este correo{{ end }}
+                  {{ if eq .SendingTo .NewEmail }}{{ if eq $l `en` }}Confirm your new email{{ else
+                  if eq $l `pt` }}Confirme seu novo e-mail{{ else if eq $l `fr` }}Confirmez votre
+                  nouvelle adresse e-mail{{ else }}Confirma tu nuevo correo{{ end }}{{ else }}{{ if
+                  eq $l `en` }}Confirm that you want to stop using this email{{ else if eq $l `pt`
+                  }}Confirme que deseja deixar este e-mail{{ else if eq $l `fr` }}Confirmez que vous
+                  souhaitez abandonner cette adresse e-mail{{ else }}Confirma que quieres dejar este
+                  correo{{ end }}{{ end }}
                 </h1>
                 <p style="margin: 0 0 16px; font-size: 15px; color: #52525b; line-height: 1.65">
-                  Recibimos una solicitud para cambiar el correo de tu cuenta de
-                  <strong style="color: #0e1117">{{ .Email }}</strong> a
+                  {{ if eq $l `en` }}We received a request to change the email of your account
+                  from{{ else if eq $l `pt` }}Recebemos uma solicitação para alterar o e-mail da sua
+                  conta de{{ else if eq $l `fr` }}Nous avons reçu une demande de changement de
+                  l’adresse e-mail de votre compte, de{{ else }}Recibimos una solicitud para cambiar
+                  el correo de tu cuenta de{{ end }}
+                  <strong style="color: #0e1117">{{ .Email }}</strong>
+                  {{ if eq $l `en` }}to{{ else if eq $l `pt` }}para{{ else if eq $l `fr` }}vers{{
+                  else }}a{{ end }}
                   <strong style="color: #0e1117">{{ .NewEmail }}</strong>.
                 </p>
                 <p style="margin: 0 0 32px; font-size: 15px; color: #52525b; line-height: 1.65">
-                  {{ if eq .SendingTo .NewEmail }}Este correo llegó a tu nueva dirección. Confírmala
-                  para empezar a usarla en tu cuenta. También enviamos un aviso a {{ .Email }}: el
-                  cambio se completa cuando ambas direcciones lo confirman.{{ else }}Este correo
-                  llegó a tu dirección actual. Confirma que autorizas que tu cuenta deje de usarla y
-                  pase a {{ .NewEmail }}. También enviamos un aviso a la nueva dirección: el cambio
-                  se completa cuando ambas lo confirman.{{ end }}
+                  {{ if eq .SendingTo .NewEmail }}{{ if eq $l `en` }}This email was sent to your new
+                  address. Confirm it to start using it in your account. We also sent a notice to {{
+                  .Email }}: the change is complete once both addresses confirm it.{{ else if eq $l
+                  `pt` }}Este e-mail chegou ao seu novo endereço. Confirme-o para começar a usá-lo
+                  na sua conta. Também enviamos um aviso para {{ .Email }}: a alteração é concluída
+                  quando os dois endereços a confirmam.{{ else if eq $l `fr` }}Cet e-mail est arrivé
+                  à votre nouvelle adresse. Confirmez-la pour commencer à l’utiliser dans votre
+                  compte. Nous avons aussi envoyé un avis à {{ .Email }} : le changement est
+                  effectif lorsque les deux adresses l’ont confirmé.{{ else }}Este correo llegó a tu
+                  nueva dirección. Confírmala para empezar a usarla en tu cuenta. También enviamos
+                  un aviso a {{ .Email }}: el cambio se completa cuando ambas direcciones lo
+                  confirman.{{ end }}{{ else }}{{ if eq $l `en` }}This email was sent to your
+                  current address. Confirm that you authorize your account to stop using it and
+                  switch to {{ .NewEmail }}. We also sent a notice to the new address: the change is
+                  complete once both confirm it.{{ else if eq $l `pt` }}Este e-mail chegou ao seu
+                  endereço atual. Confirme que autoriza sua conta a deixar de usá-lo e passar para
+                  {{ .NewEmail }}. Também enviamos um aviso para o novo endereço: a alteração é
+                  concluída quando os dois a confirmam.{{ else if eq $l `fr` }}Cet e-mail est arrivé
+                  à votre adresse actuelle. Confirmez que vous autorisez votre compte à ne plus
+                  l’utiliser et à passer à {{ .NewEmail }}. Nous avons aussi envoyé un avis à la
+                  nouvelle adresse : le changement est effectif lorsque les deux l’ont confirmé.{{
+                  else }}Este correo llegó a tu dirección actual. Confirma que autorizas que tu
+                  cuenta deje de usarla y pase a {{ .NewEmail }}. También enviamos un aviso a la
+                  nueva dirección: el cambio se completa cuando ambas lo confirman.{{ end }}{{ end
+                  }}
                 </p>
 
                 {{ $clickOrigin := .SiteURL }} {{ $preview := "https://preview.chelipe.com" }} {{ if
@@ -125,8 +161,12 @@
                           text-decoration: none;
                           letter-spacing: 0.02em;
                         ">
-                        {{ if eq .SendingTo .NewEmail }}Confirmar mi nuevo correo{{ else }}Autorizar
-                        el cambio{{ end }}
+                        {{ if eq .SendingTo .NewEmail }}{{ if eq $l `en` }}Confirm my new email{{
+                        else if eq $l `pt` }}Confirmar meu novo e-mail{{ else if eq $l `fr`
+                        }}Confirmer ma nouvelle adresse{{ else }}Confirmar mi nuevo correo{{ end
+                        }}{{ else }}{{ if eq $l `en` }}Authorize the change{{ else if eq $l `pt`
+                        }}Autorizar a alteração{{ else if eq $l `fr` }}Autoriser le changement{{
+                        else }}Autorizar el cambio{{ end }}{{ end }}
                       </a>
                     </td>
                   </tr>
@@ -155,8 +195,15 @@
             <tr>
               <td align="center" style="padding: 16px 40px 36px">
                 <p style="margin: 0; font-size: 12px; color: #a8a9ad; line-height: 1.6">
-                  Si no solicitaste este cambio, no confirmes y cambia tu contraseña. Mientras no se
-                  confirme desde ambas direcciones, tu correo actual sigue siendo el mismo.
+                  {{ if eq $l `en` }}If you did not request this change, do not confirm it and
+                  change your password. Until both addresses confirm it, your current email stays
+                  the same.{{ else if eq $l `pt` }}Se você não solicitou esta alteração, não
+                  confirme e altere sua senha. Enquanto os dois endereços não confirmarem, seu
+                  e-mail atual continua o mesmo.{{ else if eq $l `fr` }}Si vous n’avez pas demandé
+                  ce changement, ne confirmez pas et changez votre mot de passe. Tant que les deux
+                  adresses ne l’ont pas confirmé, votre adresse actuelle reste la même.{{ else }}Si
+                  no solicitaste este cambio, no confirmes y cambia tu contraseña. Mientras no se
+                  confirme desde ambas direcciones, tu correo actual sigue siendo el mismo.{{ end }}
                 </p>
               </td>
             </tr>

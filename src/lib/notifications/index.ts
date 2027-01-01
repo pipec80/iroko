@@ -1,5 +1,6 @@
 import { after } from 'next/server';
 
+import { accountLocale } from '@/i18n/to-locale';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/lib/logger';
 import { emailEnabled, sendNotificationEmail } from '@/lib/email';
@@ -64,6 +65,7 @@ export async function notify(userId: string, payload: NotificationPayload): Prom
             title: payload.title,
             body: payload.body,
             link,
+            locale: accountLocale(user),
           });
         }
       } catch (err: unknown) {
