@@ -126,15 +126,19 @@ CREATE OR REPLACE FUNCTION "private"."handle_new_user"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
+DECLARE
+  v_locale text := NEW.raw_user_meta_data ->> 'app_locale';
 BEGIN
   RAISE LOG 'handle_new_user: creating profile for user_id=%', NEW.id;
 
-  INSERT INTO public.profiles (id, given_name, family_name, avatar_url)
+  INSERT INTO public.profiles (id, given_name, family_name, avatar_url, locale)
   VALUES (
     NEW.id,
     NEW.raw_user_meta_data ->> 'given_name',
     NEW.raw_user_meta_data ->> 'family_name',
-    NEW.raw_user_meta_data ->> 'avatar_url'
+    NEW.raw_user_meta_data ->> 'avatar_url',
+    -- The caller writes this value: an invalid one must not block the sign-up.
+    CASE WHEN v_locale ~ '^[a-z]{2,3}(-[A-Z]{2})?$' THEN v_locale ELSE 'es' END
   );
 
   RETURN NEW;
@@ -1175,3 +1179,24 @@ REVOKE ALL ON private.session_details FROM PUBLIC, anon, authenticated;
 
 COMMENT ON TABLE private.session_details IS
   'Device name chosen by the user and approximate city (from the hosting provider IP geolocation) per auth session. Only reachable through SECURITY DEFINER RPCs scoped to auth.uid().';
+
+CREATE OR REPLACE FUNCTION private.sync_profile_locale_to_auth() RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  UPDATE auth.users
+  SET raw_user_meta_data =
+    COALESCE(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('app_locale', NEW.locale)
+  WHERE id = NEW.id
+    AND raw_user_meta_data ->> 'app_locale' IS DISTINCT FROM NEW.locale;
+  RETURN NULL;
+END;
+$$;
+
+ALTER FUNCTION private.sync_profile_locale_to_auth() OWNER TO postgres;
+REVOKE ALL ON FUNCTION private.sync_profile_locale_to_auth() FROM PUBLIC;
+
+COMMENT ON FUNCTION private.sync_profile_locale_to_auth() IS
+  'Copies profiles.locale to raw_user_meta_data.app_locale, where the Auth email templates read it. Display only: the user can edit that metadata.';

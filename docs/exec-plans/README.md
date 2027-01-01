@@ -1,5 +1,8 @@
 # Execution Plan Lifecycle
 
+[Correos en el idioma de cada persona (IRO-35)](completed/2027-01-01-correos-por-idioma.md).
+Implementado y comprobado en local el 1 de enero; aceptación en Cloud y Vercel pendiente.
+
 [Servicios voluntarios y avisos de configuración (IRO-55)](completed/2026-12-31-servicios-voluntarios.md).
 Implementado y comprobado en local el 31 de diciembre; aceptación en Vercel pendiente.
 

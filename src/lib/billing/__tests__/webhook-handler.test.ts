@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   maybeSingle: vi.fn(),
   captureServer: vi.fn(),
   notify: vi.fn(async () => {}),
+  getUserById: vi.fn(),
   logger: {
     info: vi.fn(),
     warn: vi.fn(),
@@ -26,6 +27,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/supabase/admin', () => ({
   createAdminClient: vi.fn(() => ({
     rpc: mocks.adminRpc,
+    auth: { admin: { getUserById: mocks.getUserById } },
     from: vi.fn(() => ({
       select: vi.fn(() => ({
         eq: vi.fn(() => ({
@@ -109,6 +111,7 @@ describe('handleProviderWebhook', () => {
       verifyWebhook: mocks.verifyWebhook,
     }));
     mocks.maybeSingle.mockResolvedValue({ data: { user_id: 'owner-1' } });
+    mocks.getUserById.mockResolvedValue({ data: { user: null }, error: null });
     mocks.resolvePlanByExternalPrice.mockResolvedValue({
       planId: 'plan-pro-month',
       planSlug: 'pro',
@@ -730,6 +733,23 @@ describe('handleProviderWebhook', () => {
       link: '/dashboard/billing',
       emailDelivery: true,
     });
+  });
+
+  it('writes the activation notice in the language of the owner', async () => {
+    mocks.verifyWebhook.mockResolvedValue(validEvent);
+    mocks.reduceBillingEvent.mockResolvedValue({ status: 'applied' });
+    mocks.getUserById.mockResolvedValue({
+      data: { user: { user_metadata: { app_locale: 'en' } } },
+      error: null,
+    });
+
+    await handleProviderWebhook('mock', JSON.stringify(validEvent), 'mock');
+
+    expect(mocks.getUserById).toHaveBeenCalledExactlyOnceWith('owner-1');
+    expect(mocks.notify).toHaveBeenCalledWith(
+      'owner-1',
+      expect.objectContaining({ title: 'Your Plus plan is active' }),
+    );
   });
 
   it('does not link the notice to the billing page when payments are off', async () => {

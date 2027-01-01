@@ -260,23 +260,23 @@ otp_expiry = 3600
 # cuando GOTRUE_MAILER_URLPATHS_CONFIRMATION=/verify en Kong local.
 # ----------------------------------------------------------------------------
 [auth.email.template.confirmation]
-subject = "Confirma tu cuenta"
+subject = '{{ $l := printf `%v` .Data.app_locale }}{{ if eq $l `en` }}Confirm your account{{ else if eq $l `pt` }}Confirme sua conta{{ else if eq $l `fr` }}Confirmez votre compte{{ else }}Confirma tu cuenta{{ end }}'
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.magic_link]
-subject = "Tu acceso a Iroko"
+subject = '{{ $l := printf `%v` .Data.app_locale }}{{ if eq $l `en` }}Your Iroko sign-in{{ else if eq $l `pt` }}Seu acesso ao Iroko{{ else if eq $l `fr` }}Votre accès à Iroko{{ else }}Tu acceso a Iroko{{ end }}'
 content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.recovery]
-subject = "Restablece tu contraseña"
+subject = '{{ $l := printf `%v` .Data.app_locale }}{{ if eq $l `en` }}Reset your password{{ else if eq $l `pt` }}Redefina sua senha{{ else if eq $l `fr` }}Réinitialisez votre mot de passe{{ else }}Restablece tu contraseña{{ end }}'
 content_path = "./supabase/templates/recovery.html"
 
 [auth.email.template.email_change]
-subject = "Confirma el cambio de correo de tu cuenta"
+subject = '{{ $l := printf `%v` .Data.app_locale }}{{ if eq $l `en` }}Confirm the email change for your account{{ else if eq $l `pt` }}Confirme a alteração de e-mail da sua conta{{ else if eq $l `fr` }}Confirmez le changement d’e-mail de votre compte{{ else }}Confirma el cambio de correo de tu cuenta{{ end }}'
 content_path = "./supabase/templates/email_change.html"
 
 [auth.email.template.invite]
-subject = "Te invitaron a Iroko"
+subject = '{{ $l := printf `%v` .Data.app_locale }}{{ if eq $l `en` }}You have been invited to Iroko{{ else if eq $l `pt` }}Você recebeu um convite para o Iroko{{ else if eq $l `fr` }}Vous êtes invité sur Iroko{{ else }}Te invitaron a Iroko{{ end }}'
 content_path = "./supabase/templates/invite.html"
 
 # ----------------------------------------------------------------------------
@@ -284,37 +284,37 @@ content_path = "./supabase/templates/invite.html"
 # ----------------------------------------------------------------------------
 [auth.email.notification.password_changed]
 enabled = true
-subject = "Tu contraseña fue cambiada"
+subject = '{{ $l := printf `%v` .Data.app_locale }}{{ if eq $l `en` }}Your password was changed{{ else if eq $l `pt` }}Sua senha foi alterada{{ else if eq $l `fr` }}Votre mot de passe a été modifié{{ else }}Tu contraseña fue cambiada{{ end }}'
 content_path = "./templates/password_changed.html"
 
 [auth.email.notification.email_changed]
 enabled = true
-subject = "Tu email fue cambiado"
+subject = '{{ $l := printf `%v` .Data.app_locale }}{{ if eq $l `en` }}Your email was changed{{ else if eq $l `pt` }}Seu e-mail foi alterado{{ else if eq $l `fr` }}Votre adresse e-mail a été modifiée{{ else }}Tu email fue cambiado{{ end }}'
 content_path = "./templates/email_changed.html"
 
 [auth.email.notification.phone_changed]
 enabled = true
-subject = "Tu teléfono fue cambiado"
+subject = '{{ $l := printf `%v` .Data.app_locale }}{{ if eq $l `en` }}Your phone number was changed{{ else if eq $l `pt` }}Seu telefone foi alterado{{ else if eq $l `fr` }}Votre numéro de téléphone a été modifié{{ else }}Tu teléfono fue cambiado{{ end }}'
 content_path = "./templates/phone_changed.html"
 
 [auth.email.notification.mfa_factor_enrolled]
 enabled = true
-subject = "Un nuevo factor MFA fue agregado"
+subject = '{{ $l := printf `%v` .Data.app_locale }}{{ if eq $l `en` }}A new MFA factor was added{{ else if eq $l `pt` }}Um novo fator MFA foi adicionado{{ else if eq $l `fr` }}Un nouveau facteur MFA a été ajouté{{ else }}Un nuevo factor MFA fue agregado{{ end }}'
 content_path = "./templates/mfa_factor_enrolled.html"
 
 [auth.email.notification.mfa_factor_unenrolled]
 enabled = true
-subject = "Un factor MFA fue removido"
+subject = '{{ $l := printf `%v` .Data.app_locale }}{{ if eq $l `en` }}An MFA factor was removed{{ else if eq $l `pt` }}Um fator MFA foi removido{{ else if eq $l `fr` }}Un facteur MFA a été supprimé{{ else }}Un factor MFA fue removido{{ end }}'
 content_path = "./templates/mfa_factor_unenrolled.html"
 
 [auth.email.notification.identity_linked]
 enabled = true
-subject = "Una identidad fue vinculada a tu cuenta"
+subject = '{{ $l := printf `%v` .Data.app_locale }}{{ if eq $l `en` }}An identity was linked to your account{{ else if eq $l `pt` }}Uma identidade foi vinculada à sua conta{{ else if eq $l `fr` }}Une identité a été associée à votre compte{{ else }}Una identidad fue vinculada a tu cuenta{{ end }}'
 content_path = "./templates/identity_linked.html"
 
 [auth.email.notification.identity_unlinked]
 enabled = true
-subject = "Una identidad fue desvinculada de tu cuenta"
+subject = '{{ $l := printf `%v` .Data.app_locale }}{{ if eq $l `en` }}An identity was unlinked from your account{{ else if eq $l `pt` }}Uma identidade foi desvinculada da sua conta{{ else if eq $l `fr` }}Une identité a été dissociée de votre compte{{ else }}Una identidad fue desvinculada de tu cuenta{{ end }}'
 content_path = "./templates/identity_unlinked.html"
 
 # ----------------------------------------------------------------------------

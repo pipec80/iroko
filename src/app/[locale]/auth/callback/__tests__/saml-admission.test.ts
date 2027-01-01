@@ -120,6 +120,7 @@ describe('SAML callback admission', () => {
     expect(mocks.welcome).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ rpc: mocks.rpc }),
       expect.objectContaining({ identities: [{ provider: 'google' }] }),
+      'es',
     );
   });
 

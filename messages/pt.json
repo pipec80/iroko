@@ -1325,5 +1325,34 @@
     "unspecified": "Não especificado",
     "included": "Incluído",
     "excluded": "Não incluído"
+  },
+  "Emails": {
+    "welcome": {
+      "subject": "Boas-vindas ao {app}!",
+      "preview": "Sua conta no {app} está pronta para explorar!",
+      "greeting": "Olá, {name}! 👋",
+      "greeting_no_name": "Olá! 👋",
+      "body": "Sua conta no <b>{app}</b> está pronta. Explore seu painel e comece a usar todos os recursos.",
+      "button": "Ir para o painel",
+      "help": "Ficou com alguma dúvida? Escreva para <link>{email}</link>"
+    },
+    "invitation": {
+      "subject": "Você recebeu um convite para entrar no {app}",
+      "title": "Você recebeu um convite para o {app}",
+      "body": "<b>{inviter}</b> convidou você para entrar como <badge>{role}</badge>.",
+      "expiry": "Abra o convite para entrar na equipe. O link expira em 7 dias.",
+      "button": "Aceitar convite",
+      "ignore": "Se você não esperava este convite, pode ignorar este e-mail.",
+      "help": "Dúvidas?",
+      "role_owner": "Proprietário",
+      "role_admin": "Administrador",
+      "role_member": "Membro",
+      "role_viewer": "Visualizador"
+    },
+    "notification": {
+      "button": "Ver detalhes",
+      "footer": "Esta notificação foi enviada pelo <b>{app}</b>. Você também pode vê-la no seu painel.",
+      "plan_active": "Seu plano {plan} está ativo"
+    }
   }
 }

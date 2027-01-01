@@ -8,10 +8,14 @@ import {
   Section,
   Text,
 } from '@react-email/components';
+import { hasLocale } from 'next-intl';
 import type React from 'react';
 
+import type { AppLocale } from '@/config/app.config';
+import { routing } from '@/i18n/routing-config';
 import { getSafeNavigationHref } from '@/lib/validation/navigation-link';
 
+import { emailTranslator } from '../translator';
 import { BRAND, EmailLogo, EmailOrnament, S } from './_shared';
 
 export type NotificationEmailProps = {
@@ -23,8 +27,8 @@ export type NotificationEmailProps = {
   appName?: string;
   /** Base site URL for relative links. Default shown in preview server. */
   siteUrl?: string;
-  /** Retained for caller compatibility; absent links do not create a fallback CTA. */
-  defaultLocale?: string;
+  /** Reader's language. Default shown in preview server. */
+  locale?: AppLocale;
 };
 
 const TYPE_COLOR: Record<NotificationEmailProps['type'], string> = {
@@ -42,7 +46,9 @@ export function NotificationEmail({
   link,
   appName = 'Iroko',
   siteUrl = 'http://localhost:3000',
+  locale = 'es',
 }: NotificationEmailProps): React.ReactElement {
+  const t = emailTranslator(locale);
   const accent = TYPE_COLOR[type];
 
   const href = getSafeNavigationHref(link);
@@ -59,7 +65,8 @@ export function NotificationEmail({
           !base.password &&
           (base.protocol === 'https:' || (loopback && base.protocol === 'http:'))
         ) {
-          actionUrl = new URL(href, base.origin).href;
+          const hasLanguage = hasLocale(routing.locales, href.split(/[/?#]/)[1]);
+          actionUrl = new URL(hasLanguage ? href : `/${locale}${href}`, base.origin).href;
         }
       } catch {
         // A broken base URL must not turn a valid relative link into an unsafe CTA.
@@ -68,7 +75,7 @@ export function NotificationEmail({
   }
 
   return (
-    <Html lang="es">
+    <Html lang={locale}>
       <Head />
       <Preview>
         {title} — {appName}
@@ -92,7 +99,7 @@ export function NotificationEmail({
             {actionUrl && (
               <Section style={S.section}>
                 <Button href={actionUrl} style={{ ...S.button, backgroundColor: accent }}>
-                  Ver detalles
+                  {t('notification.button')}
                 </Button>
               </Section>
             )}
@@ -100,8 +107,10 @@ export function NotificationEmail({
           <EmailOrnament />
           <div style={S.footerWrap}>
             <Text style={S.footerText}>
-              Esta notificación fue enviada desde <strong>{appName}</strong>. También puedes verla
-              en tu dashboard.
+              {t.rich('notification.footer', {
+                app: appName,
+                b: (chunks) => <strong>{chunks}</strong>,
+              })}
             </Text>
           </div>
         </Container>

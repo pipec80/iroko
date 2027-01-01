@@ -2,7 +2,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const emailChange = readFileSync('supabase/templates/email_change.html', 'utf8');
+import { resolveLanguage } from '@/test/auth-email-language';
+
+const emailChange = resolveLanguage(
+  readFileSync('supabase/templates/email_change.html', 'utf8'),
+  'es',
+);
 
 const CURRENT = 'antes@example.com';
 const NEW = 'despues@example.com';

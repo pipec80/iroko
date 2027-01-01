@@ -1323,5 +1323,34 @@
     "unspecified": "Not specified",
     "included": "Included",
     "excluded": "Not included"
+  },
+  "Emails": {
+    "welcome": {
+      "subject": "Welcome to {app}!",
+      "preview": "Your {app} account is ready to explore!",
+      "greeting": "Hi, {name}! 👋",
+      "greeting_no_name": "Hi! 👋",
+      "body": "Your <b>{app}</b> account is ready. Explore your dashboard and start using every feature.",
+      "button": "Go to the dashboard",
+      "help": "Any questions? Write to us at <link>{email}</link>"
+    },
+    "invitation": {
+      "subject": "You have been invited to join {app}",
+      "title": "You have been invited to {app}",
+      "body": "<b>{inviter}</b> invited you to join as <badge>{role}</badge>.",
+      "expiry": "Open the invitation to join the team. The link expires in 7 days.",
+      "button": "Accept invitation",
+      "ignore": "If you were not expecting this invitation, you can ignore this email.",
+      "help": "Questions?",
+      "role_owner": "Owner",
+      "role_admin": "Admin",
+      "role_member": "Member",
+      "role_viewer": "Viewer"
+    },
+    "notification": {
+      "button": "View details",
+      "footer": "This notification was sent from <b>{app}</b>. You can also see it in your dashboard.",
+      "plan_active": "Your {plan} plan is active"
+    }
   }
 }

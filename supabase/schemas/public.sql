@@ -5319,6 +5319,31 @@ $$;
 revoke all on function public.invitation_recipient_exists(text) from public, anon, authenticated;
 grant execute on function public.invitation_recipient_exists(text) to service_role;
 
+CREATE TRIGGER trg_profiles_sync_locale_to_auth
+  AFTER INSERT OR UPDATE OF locale ON public.profiles
+  FOR EACH ROW WHEN (NEW.locale IS NOT NULL)
+  EXECUTE FUNCTION private.sync_profile_locale_to_auth();
+
+CREATE OR REPLACE FUNCTION public.email_recipient_locale(p_email text) RETURNS text
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT p.locale
+  FROM auth.users u
+  JOIN public.profiles p ON p.id = u.id
+  WHERE lower(u.email) = lower(p_email) AND u.deleted_at IS NULL AND p.deleted_at IS NULL
+  LIMIT 1;
+$$;
+
+ALTER FUNCTION public.email_recipient_locale(text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.email_recipient_locale(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.email_recipient_locale(text) TO service_role;
+
+COMMENT ON FUNCTION public.email_recipient_locale(text) IS
+  'Language of an existing account, or NULL. Server only: its answer reveals whether the address is registered.';
+
 CREATE OR REPLACE FUNCTION public.email_auth_recipient_state(p_email text)
 RETURNS text
 LANGUAGE sql

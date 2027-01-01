@@ -1,9 +1,15 @@
 <!doctype html>
-<html lang="es">
+{{ $l := printf `%v` .Data.app_locale }}
+<html
+  lang="{{ if eq $l `en` }}en{{ else if eq $l `pt` }}pt{{ else if eq $l `fr` }}fr{{ else }}es{{ end }}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <title>Te invitaron a IROKO</title>
+    <title>
+      {{ if eq $l `en` }}You have been invited to IROKO{{ else if eq $l `pt` }}Você recebeu um
+      convite para o IROKO{{ else if eq $l `fr` }}Vous êtes invité sur IROKO{{ else }}Te invitaron a
+      IROKO{{ end }}
+    </title>
   </head>
   <body
     style="
@@ -84,11 +90,18 @@
                     color: #0e1117;
                     line-height: 1.3;
                   ">
-                  Te invitaron a unirte
+                  {{ if eq $l `en` }}You have been invited to join{{ else if eq $l `pt` }}Você
+                  recebeu um convite{{ else if eq $l `fr` }}Vous êtes invité à nous rejoindre{{ else
+                  }}Te invitaron a unirte{{ end }}
                 </h1>
                 <p style="margin: 0 0 32px; font-size: 15px; color: #52525b; line-height: 1.65">
-                  Has recibido una invitación para unirte a un equipo en IROKO. Acepta la invitación
-                  para comenzar a colaborar.
+                  {{ if eq $l `en` }}You have received an invitation to join a team on IROKO. Accept
+                  the invitation to start collaborating.{{ else if eq $l `pt` }}Você recebeu um
+                  convite para entrar em uma equipe no IROKO. Aceite o convite para começar a
+                  colaborar.{{ else if eq $l `fr` }}Vous avez reçu une invitation à rejoindre une
+                  équipe sur IROKO. Acceptez l’invitation pour commencer à collaborer.{{ else }}Has
+                  recibido una invitación para unirte a un equipo en IROKO. Acepta la invitación
+                  para comenzar a colaborar.{{ end }}
                 </p>
 
                 <!-- CTA -->
@@ -110,7 +123,9 @@
                           text-decoration: none;
                           letter-spacing: 0.02em;
                         ">
-                        Aceptar invitación
+                        {{ if eq $l `en` }}Accept invitation{{ else if eq $l `pt` }}Aceitar
+                        convite{{ else if eq $l `fr` }}Accepter l’invitation{{ else }}Aceptar
+                        invitación{{ end }}
                       </a>
                     </td>
                   </tr>
@@ -125,7 +140,10 @@
                     margin-bottom: 32px;
                   ">
                   <p style="margin: 0; font-size: 13px; color: #8b6645; line-height: 1.5">
-                    Este enlace es de uso único y expira en 24 horas.
+                    {{ if eq $l `en` }}This link can only be used once and expires in 24 hours.{{
+                    else if eq $l `pt` }}Este link é de uso único e expira em 24 horas.{{ else if eq
+                    $l `fr` }}Ce lien est à usage unique et expire dans 24 heures.{{ else }}Este
+                    enlace es de uso único y expira en 24 horas.{{ end }}
                   </p>
                 </div>
               </td>
@@ -152,7 +170,11 @@
             <tr>
               <td align="center" style="padding: 16px 40px 36px">
                 <p style="margin: 0; font-size: 12px; color: #a8a9ad; line-height: 1.6">
-                  Si no esperabas esta invitación, puedes ignorar este correo con seguridad.
+                  {{ if eq $l `en` }}If you were not expecting this invitation, you can safely
+                  ignore this email.{{ else if eq $l `pt` }}Se você não esperava este convite, pode
+                  ignorar este e-mail com segurança.{{ else if eq $l `fr` }}Si vous n’attendiez pas
+                  cette invitation, vous pouvez ignorer cet e-mail en toute sécurité.{{ else }}Si no
+                  esperabas esta invitación, puedes ignorar este correo con seguridad.{{ end }}
                 </p>
               </td>
             </tr>

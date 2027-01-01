@@ -41,6 +41,7 @@ export const submitContactForm = withServerAction(async function submitContactFo
   try {
     await sendNotificationEmail(appConfig.supportEmail, {
       type: 'info',
+      locale: appConfig.defaultLocale,
       title: `Nuevo mensaje de contacto de ${parsed.data.name}`,
       body: [
         `Email: ${parsed.data.email}`,

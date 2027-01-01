@@ -1323,5 +1323,34 @@
     "unspecified": "No especificado",
     "included": "Incluido",
     "excluded": "No incluido"
+  },
+  "Emails": {
+    "welcome": {
+      "subject": "¡Bienvenido a {app}!",
+      "preview": "¡Tu cuenta en {app} está lista para explorar!",
+      "greeting": "¡Hola, {name}! 👋",
+      "greeting_no_name": "¡Hola! 👋",
+      "body": "Tu cuenta en <b>{app}</b> está lista. Explora tu dashboard y empieza a usar todas las funcionalidades.",
+      "button": "Ir al Dashboard",
+      "help": "¿Tienes alguna duda? Escríbenos a <link>{email}</link>"
+    },
+    "invitation": {
+      "subject": "Te han invitado a unirte a {app}",
+      "title": "Te han invitado a {app}",
+      "body": "<b>{inviter}</b> te invitó a unirte como <badge>{role}</badge>.",
+      "expiry": "Abre la invitación para unirte al equipo. El enlace vence en 7 días.",
+      "button": "Aceptar invitación",
+      "ignore": "Si no esperabas esta invitación, puedes ignorar este correo.",
+      "help": "¿Preguntas?",
+      "role_owner": "Propietario",
+      "role_admin": "Administrador",
+      "role_member": "Miembro",
+      "role_viewer": "Visualizador"
+    },
+    "notification": {
+      "button": "Ver detalles",
+      "footer": "Esta notificación fue enviada desde <b>{app}</b>. También puedes verla en tu dashboard.",
+      "plan_active": "Tu plan {plan} está activo"
+    }
   }
 }

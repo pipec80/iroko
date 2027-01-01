@@ -175,6 +175,22 @@ describe('signUpAction', () => {
     });
   });
 
+  it('should save the language of the page with the new account', async () => {
+    mocks.signUp.mockResolvedValue({ data: { user: null }, error: null });
+
+    await expect(signUpAction(PREV, makeFormData(validSignupData))).rejects.toThrow(
+      'NEXT_REDIRECT',
+    );
+
+    expect(mocks.signUp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({
+          data: expect.objectContaining({ app_locale: 'es' }),
+        }),
+      }),
+    );
+  });
+
   describe('anti-enumeration (F3-02)', () => {
     it('redirects to /signup/confirmation when user_already_exists — same UX as new signup', async () => {
       mocks.signUp.mockResolvedValue({
@@ -883,6 +899,7 @@ describe('email OTP verification', () => {
     expect(mocks.scheduleWelcomeEmail).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ rpc: mocks.rpc }),
       user,
+      'es',
     );
   });
 

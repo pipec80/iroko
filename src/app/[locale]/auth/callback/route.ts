@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { appConfig } from '@/config/app.config';
 import { env } from '@/env';
+import { toLocale } from '@/i18n/to-locale';
 import { publicOrigin } from '@/lib/config/public-origin';
 import { supabaseCookieOptions } from '@/lib/supabase/cookie-options';
 import { getRecentIdentitySession, verifyLinkIntent } from '@/lib/auth/identity-linking';
@@ -141,11 +142,11 @@ export async function GET(
       return samlDenied();
 
     const destination = new URL(invitation?.path ?? `/${locale}/dashboard`, env.SITE_URL);
-    if (data.user) await scheduleWelcomeEmail(supabase, data.user);
+    if (data.user) await scheduleWelcomeEmail(supabase, data.user, toLocale(locale));
     return withSession(NextResponse.redirect(destination));
   }
 
   // First OAuth sign-in creates the account; the DB claim keeps later logins silent (O2T-19).
-  if (data.user) await scheduleWelcomeEmail(supabase, data.user);
+  if (data.user) await scheduleWelcomeEmail(supabase, data.user, toLocale(locale));
   return withSession(NextResponse.redirect(`${origin}${next}`));
 }

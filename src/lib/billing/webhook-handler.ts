@@ -1,5 +1,7 @@
 import { appConfig } from '@/config/app.config';
+import { accountLocale } from '@/i18n/to-locale';
 import { captureServer } from '@/lib/analytics/server';
+import { emailTranslator } from '@/lib/email/translator';
 import { logger } from '@/lib/logger';
 import { notify } from '@/lib/notifications';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -83,17 +85,21 @@ async function reportSubscriptionActivated(event: SubscriptionCreatedEvent): Pro
     );
   }
 
-  await notify(ownerId, {
-    type: 'success',
-    title: `Tu plan ${plan.planName} está activo`,
-    link: appConfig.features.billing ? '/dashboard/billing' : undefined,
-    emailDelivery: true,
-  }).catch((error: unknown) => {
+  try {
+    const { data: owner } = await admin.auth.admin.getUserById(ownerId);
+    const t = emailTranslator(accountLocale(owner.user));
+    await notify(ownerId, {
+      type: 'success',
+      title: t('notification.plan_active', { plan: plan.planName }),
+      link: appConfig.features.billing ? '/dashboard/billing' : undefined,
+      emailDelivery: true,
+    });
+  } catch (error) {
     logger.error(
       { action: 'billing.webhook.notify', accountId: event.accountId },
       error instanceof Error ? error.message : 'Unknown error',
     );
-  });
+  }
 }
 
 /**
