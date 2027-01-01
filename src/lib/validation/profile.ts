@@ -84,7 +84,6 @@ export function validateAvatarFile(file: File): { ok: true } | { ok: false; erro
 }
 
 // Organization logo upload: validated client-side before FormData is sent.
-export { MAX_UPLOAD_BYTES as ORG_LOGO_MAX_BYTES } from './upload-limits';
 export const ORG_LOGO_ALLOWED_MIME = [
   'image/png',
   'image/jpeg',

@@ -56,7 +56,7 @@ test('logo accepts its 4 MiB transport boundary and persists a second upload wit
     await expect(submit).toBeDisabled();
     const boundary = Buffer.concat([png, Buffer.alloc(MAX_UPLOAD_BYTES - png.length)]);
     let previousPath = '';
-    for (const bytes of [boundary, Buffer.concat([png, Buffer.from('second-logo')])]) {
+    for (const bytes of [boundary, png]) {
       await selectValidFile(input, submit, {
         name: 'logo.png',
         mimeType: 'image/png',
@@ -77,18 +77,18 @@ test('logo accepts its 4 MiB transport boundary and persists a second upload wit
       await expect(submit).toBeDisabled();
       await expect(input).toHaveValue('');
       const path = querySqlAsPostgres(`SELECT logo_url FROM public.accounts WHERE id='${teamId}'`);
-      expect(path).toMatch(new RegExp(`^org-assets/${teamId}/logo-[a-f0-9-]+\\.png$`));
+      expect(path).toMatch(new RegExp(`^org-assets/${teamId}/logo-[a-f0-9-]+\\.webp$`));
       expect(path).not.toBe(previousPath);
       previousPath = path;
       const result = await request.get(`${SUPABASE_URL}/storage/v1/object/public/${path}`);
       expect(result.ok()).toBe(true);
-      expect(await result.body()).toEqual(bytes);
+      expect(result.headers()['content-type']).toBe('image/webp');
     }
     await page.reload();
     const saved = form.locator('img[alt="logo"]');
     await expect(saved).toHaveAttribute(
       'src',
-      new RegExp(`/org-assets/${teamId}/logo-[a-f0-9-]+\\.png`),
+      new RegExp(`/org-assets/${teamId}/logo-[a-f0-9-]+\\.webp`),
     );
   } catch (error) {
     failures.push(error);

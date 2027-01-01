@@ -8,7 +8,7 @@ import { routing } from '@/i18n/routing-config';
 
 import { env } from '@/env';
 import { redirect } from '@/i18n/routing';
-import { prepareBrandImage, publishBrandImage } from '@/lib/brand-image-upload';
+import { publishBrandImage } from '@/lib/brand-image-upload';
 import { SESSION_NAME_MAX_LENGTH } from '@/lib/auth/session-details';
 import { knownRpcError } from '@/lib/known-rpc-error';
 import { logger } from '@/lib/logger';
@@ -19,7 +19,6 @@ import {
   updateEmailSchema,
   updatePasswordFromSettingsSchema,
   updateProfileSchema,
-  AVATAR_MAX_BYTES,
   validateAvatarFile,
 } from '@/lib/validation/profile';
 import { hasOversizedUploadFields } from '@/lib/validation/upload-limits';
@@ -209,10 +208,7 @@ export const uploadAvatarAction = withServerAction(async function uploadAvatarAc
   const { supabase, userId } = await requireUserId();
   if (!userId) return { error: 'not_authenticated' };
 
-  const prepared = await prepareBrandImage(file, AVATAR_MAX_BYTES);
-  if ('error' in prepared) return { error: prepared.error };
-
-  const result = await publishBrandImage(supabase, 'avatars', userId, prepared.image, (path) =>
+  const result = await publishBrandImage(supabase, 'avatars', userId, file, (path) =>
     supabase.rpc('update_my_profile', { p_avatar_url: path }),
   );
   if ('error' in result) {

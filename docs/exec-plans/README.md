@@ -1,5 +1,8 @@
 # Execution Plan Lifecycle
 
+[Imágenes subidas: formato, tamaño y datos ocultos (IRO-40)](completed/2027-01-01-imagenes-subidas.md).
+Implementado y comprobado en local el 1 de enero; aceptación en Vercel pendiente.
+
 [Correos en el idioma de cada persona (IRO-35)](completed/2027-01-01-correos-por-idioma.md).
 Implementado y comprobado en local el 1 de enero; aceptación en Cloud y Vercel pendiente.
 

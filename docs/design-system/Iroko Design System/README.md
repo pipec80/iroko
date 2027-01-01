@@ -65,6 +65,27 @@ Lucide es el set de producción mediante `lucide-react`. Use un icono semántico
 existente antes de crear SVG propio. No use emoji ni caracteres Unicode como
 sustitutos de iconos de interfaz.
 
+### Imágenes
+
+| Uso                                           | Formato                       |
+| --------------------------------------------- | ----------------------------- |
+| Logos, iconos e ilustraciones propias         | SVG                           |
+| Fotos en páginas                              | WebP, mediante `next/image`   |
+| Capturas y dibujos con transparencia          | WebP sin pérdida o PNG        |
+| Favicon, icono de Apple e imagen al compartir | PNG                           |
+| Avatares y logos que suben las personas       | WebP de hasta 512 px por lado |
+
+- JPG sirve solo como archivo de origen o de respaldo.
+- Las personas pueden subir PNG, JPG, WebP o SVG. La app endereza la imagen, la
+  achica, la convierte y le quita los metadatos, que pueden incluir la ubicación.
+  El SVG también se convierte, porque puede llevar scripts. Una animación se
+  publica como imagen fija.
+- Los avatares y logos llevan `unoptimized`: ya se publican livianos, la vista
+  previa usa una dirección `blob:` y Next.js no optimiza imágenes de una IP local,
+  como la de Supabase en desarrollo.
+- AVIF queda apagado en `next.config.ts`. Hoy ninguna foto pasa por el optimizador;
+  conviene medirlo cuando una página pública incorpore fotos.
+
 ### Temas y accesibilidad
 
 Los tokens semánticos deben funcionar en claro y oscuro. Todo cambio necesita
